@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
@@ -12,6 +13,18 @@ import { graph } from "@/lib/graph";
 // Some editors/tsserver setups can temporarily fail to pick up newly generated Prisma model delegates.
 // Keep runtime behavior unchanged while avoiding false-positive type errors.
 const prismaAny = prisma as any;
+
+async function setToast(message: string) {
+  const cookieStore = await cookies();
+  cookieStore.set({
+    name: "pn_toast",
+    value: JSON.stringify({ message, kind: "success" }),
+    httpOnly: false,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 30,
+  });
+}
 
 type Visibility = "PRIVATE" | "FRIENDS" | "PUBLIC" | "PUBLIC_EXCEPT";
 
@@ -401,6 +414,7 @@ export async function createProject(formData: FormData) {
   });
 
   revalidatePath(`/u/${me.username}`);
+  await setToast("Project created");
   redirect(`/u/${me.username}`);
 }
 
@@ -485,6 +499,7 @@ export async function createPost(formData: FormData) {
   });
 
   revalidatePath("/");
+  await setToast("Post created");
   redirect("/");
 }
 
@@ -499,6 +514,7 @@ export async function deletePost(formData: FormData) {
   await prisma.post.delete({ where: { id: postId } });
   await graph.logEvent({ userId: me.id, type: "DELETE_POST", targetLabel: "Post", targetId: postId, delta: -2 });
   revalidatePath("/");
+  await setToast("Post deleted");
   redirect("/");
 }
 
@@ -512,6 +528,7 @@ export async function deleteProject(formData: FormData) {
 
   await prisma.project.delete({ where: { id: projectId } });
   revalidatePath(`/u/${me.username}`);
+  await setToast("Project deleted");
   redirect(`/u/${me.username}`);
 }
 
@@ -598,6 +615,7 @@ export async function updatePost(postId: string, formData: FormData) {
   }
 
   revalidatePath("/");
+  await setToast("Post updated");
   redirect("/");
 }
 
@@ -681,6 +699,7 @@ export async function updateProject(projectId: string, formData: FormData) {
   }
 
   revalidatePath(`/u/${me.username}`);
+  await setToast("Project updated");
   redirect(`/u/${me.username}`);
 }
 
@@ -856,6 +875,7 @@ export async function updateMyProfile(formData: FormData) {
 
   revalidatePath("/");
   revalidatePath(`/u/${me.username}`);
+  await setToast("Profile updated");
   redirect(`/u/${me.username}`);
 }
 
@@ -1053,6 +1073,7 @@ export async function createSpace(formData: FormData) {
   await graph.joinSpace(me.id, space.id);
 
   revalidatePath("/");
+  await setToast("Space created");
   redirect(`/spaces/${space.slug}`);
 }
 

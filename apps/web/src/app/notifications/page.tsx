@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { markAllNotificationsRead, markNotificationRead } from "@/app/actions";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { SubmitButton } from "@/components/SubmitButton";
 
 const prismaAny = prisma as any;
 
@@ -51,9 +52,9 @@ export default async function NotificationsPage() {
             Back
           </Link>
           <form action={markAllNotificationsRead}>
-            <button className="rounded-md border border-border/60 bg-card px-3 py-2 text-sm transition-colors hover:bg-muted">
+            <SubmitButton className="ui-btn ui-btn-secondary" pendingText="Marking…">
               Mark all read
-            </button>
+            </SubmitButton>
           </form>
         </div>
       </div>
@@ -110,9 +111,9 @@ export default async function NotificationsPage() {
                     <form action={markNotificationRead}>
                       <input type="hidden" name="id" value={n.id} />
                       <input type="hidden" name="returnTo" value="/notifications" />
-                      <button className="shrink-0 rounded-md border border-border/60 bg-card px-3 py-2 text-sm transition-colors hover:bg-muted">
+                      <SubmitButton className="ui-btn ui-btn-secondary shrink-0" pendingText="Marking…">
                         Mark read
-                      </button>
+                      </SubmitButton>
                     </form>
                   ) : null}
                 </div>

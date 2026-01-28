@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createPost } from "@/app/actions";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { SubmitButton } from "@/components/SubmitButton";
 
 export default async function NewPostPage() {
   const session = await getServerSession(authOptions);
@@ -150,9 +151,9 @@ export default async function NewPostPage() {
           />
         </label>
 
-        <button className="ui-btn ui-btn-primary px-4">
+        <SubmitButton className="ui-btn ui-btn-primary px-4" pendingText="Posting…">
           Post
-        </button>
+        </SubmitButton>
       </form>
     </main>
   );

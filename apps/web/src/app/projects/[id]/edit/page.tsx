@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { updateProject } from "@/app/actions";
+import { SubmitButton } from "@/components/SubmitButton";
 
 export default async function EditProjectPage({
   params,
@@ -163,9 +164,9 @@ export default async function EditProjectPage({
           />
         </label>
 
-        <button className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90">
+        <SubmitButton className="ui-btn ui-btn-primary px-4" pendingText="Saving…">
           Save
-        </button>
+        </SubmitButton>
       </form>
     </main>
   );

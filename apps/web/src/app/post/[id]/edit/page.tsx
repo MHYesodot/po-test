@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { updatePost } from "@/app/actions";
+import { SubmitButton } from "@/components/SubmitButton";
 
 export default async function EditPostPage({
   params,
@@ -177,9 +178,9 @@ export default async function EditPostPage({
           />
         </label>
 
-        <button className="ui-btn ui-btn-primary px-4">
+        <SubmitButton className="ui-btn ui-btn-primary px-4" pendingText="Saving…">
           Save
-        </button>
+        </SubmitButton>
       </form>
     </main>
   );

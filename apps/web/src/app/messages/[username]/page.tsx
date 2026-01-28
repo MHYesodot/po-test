@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { sendDirectMessage } from "@/app/actions";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { SubmitButton } from "@/components/SubmitButton";
 
 const prismaAny = prisma as any;
 
@@ -131,12 +132,12 @@ export default async function MessageThreadPage({
           name="content"
           rows={3}
           required
-          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+          className="ui-textarea"
           placeholder="Write a message…"
         />
-        <button className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary/90">
+        <SubmitButton className="ui-btn ui-btn-primary px-4" pendingText="Sending…">
           Send
-        </button>
+        </SubmitButton>
       </form>
     </main>
   );

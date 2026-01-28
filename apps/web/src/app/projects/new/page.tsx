@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { createProject } from "@/app/actions";
 import { authOptions } from "@/lib/auth";
+import { SubmitButton } from "@/components/SubmitButton";
 
 export default async function NewProjectPage() {
   const session = await getServerSession(authOptions);
@@ -131,9 +132,9 @@ export default async function NewProjectPage() {
           />
         </label>
 
-        <button className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90">
+        <SubmitButton className="ui-btn ui-btn-primary px-4" pendingText="Creating…">
           Create project
-        </button>
+        </SubmitButton>
       </form>
     </main>
   );

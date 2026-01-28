@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { createSpace } from "@/app/actions";
 import { authOptions } from "@/lib/auth";
+import { SubmitButton } from "@/components/SubmitButton";
 
 export default async function NewSpacePage() {
   const session = await getServerSession(authOptions);
@@ -68,9 +69,9 @@ export default async function NewSpacePage() {
           />
         </label>
 
-        <button className="ui-btn ui-btn-primary px-4">
+        <SubmitButton className="ui-btn ui-btn-primary px-4" pendingText="Creating…">
           Create
-        </button>
+        </SubmitButton>
       </form>
     </main>
   );

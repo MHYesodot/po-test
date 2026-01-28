@@ -6,6 +6,7 @@ import "./globals.css";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { AppNav } from "@/components/AppNav";
+import { ToastHost } from "@/components/ToastHost";
 
 const prismaAny = prisma as any;
 
@@ -51,6 +52,7 @@ export default async function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <AppNav me={me} unreadNotifications={unreadNotifications} unreadMessages={unreadMessages} />
+        <ToastHost />
 
         <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 sm:pb-6 lg:px-8">
           {children}
