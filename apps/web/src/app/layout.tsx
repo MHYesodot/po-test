@@ -8,8 +8,6 @@ import { prisma } from "@/lib/prisma";
 import { AppNav } from "@/components/AppNav";
 import { ToastHost } from "@/components/ToastHost";
 
-const prismaAny = prisma as any;
-
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
@@ -41,8 +39,8 @@ export default async function RootLayout({
 
   const [unreadNotifications, unreadMessages] = me
     ? await Promise.all([
-        prismaAny.notification.count({ where: { userId: me.id, readAt: null } }),
-        prismaAny.directMessage.count({ where: { recipientId: me.id, readAt: null } }),
+        prisma.notification.count({ where: { userId: me.id, readAt: null } }),
+        prisma.directMessage.count({ where: { recipientId: me.id, readAt: null } }),
       ])
     : [0, 0];
 
@@ -56,6 +54,29 @@ export default async function RootLayout({
 
         <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 sm:pb-6 lg:px-8">
           {children}
+
+          <footer className="mt-10 border-t border-border/60 pt-6 text-sm text-muted-foreground">
+            <div className="flex flex-wrap gap-x-4 gap-y-2">
+              <a className="ui-link" href="/accessibility">
+                Accessibility
+              </a>
+              <a className="ui-link" href="/privacy">
+                Privacy
+              </a>
+              <a className="ui-link" href="/terms">
+                Terms
+              </a>
+              <a className="ui-link" href="/about">
+                About
+              </a>
+              <a className="ui-link" href="/advertising">
+                Advertising
+              </a>
+              <a className="ui-link" href="/business">
+                Business opportunities
+              </a>
+            </div>
+          </footer>
         </div>
       </body>
     </html>

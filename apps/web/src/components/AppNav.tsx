@@ -364,6 +364,32 @@ export function AppNav({
                 Edit profile
               </Link>
             </div>
+
+            <div className="mt-5 border-t border-border/60 pt-4">
+              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Info
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-2 text-sm">
+                <Link href="/accessibility" className="ui-link" onClick={() => setProfileOpen(false)}>
+                  Accessibility
+                </Link>
+                <Link href="/privacy" className="ui-link" onClick={() => setProfileOpen(false)}>
+                  Privacy
+                </Link>
+                <Link href="/terms" className="ui-link" onClick={() => setProfileOpen(false)}>
+                  Terms
+                </Link>
+                <Link href="/about" className="ui-link" onClick={() => setProfileOpen(false)}>
+                  About
+                </Link>
+                <Link href="/advertising" className="ui-link" onClick={() => setProfileOpen(false)}>
+                  Advertising
+                </Link>
+                <Link href="/business" className="ui-link" onClick={() => setProfileOpen(false)}>
+                  Business
+                </Link>
+              </div>
+            </div>
           </div>
         </div>
       ) : null}
