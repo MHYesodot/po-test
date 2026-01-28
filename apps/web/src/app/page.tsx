@@ -4,7 +4,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { graph } from "@/lib/graph";
-import { addPostComment, deletePost, togglePostLike } from "@/app/actions";
+import { addPostComment, createPost, deletePost, togglePostLike } from "@/app/actions";
+import { CreatePostWidget } from "@/components/CreatePostWidget";
 
 export default async function Home() {
   const session = await getServerSession(authOptions);
@@ -111,8 +112,11 @@ export default async function Home() {
       .map(([slug]) => slug),
   );
 
+  const now = new Date();
+
   const rawPosts = await prisma.post.findMany({
     where: {
+      createdAt: { lte: now },
       OR: [
         { authorId: me.id, visibility: "PRIVATE" },
         { authorId: { in: allowedAuthorIds }, visibility: "FRIENDS" },
@@ -171,6 +175,7 @@ export default async function Home() {
       ? await prisma.post.findMany({
           where: {
             id: { in: missingRecommended },
+            createdAt: { lte: now },
             OR: [
               { authorId: me.id, visibility: "PRIVATE" },
               { authorId: { in: allowedAuthorIds }, visibility: "FRIENDS" },
@@ -205,15 +210,10 @@ export default async function Home() {
 
   return (
     <main className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Feed</h1>
-        <Link
-          href="/post/new"
-          className="ui-btn ui-btn-primary"
-        >
-          New post
-        </Link>
-      </div>
+      <CreatePostWidget
+        me={{ username: me.username, name: me.name, avatarUrl: me.avatarUrl }}
+        createPostAction={createPost}
+      />
 
       {merged.length === 0 ? (
         <p className="text-muted-foreground">No posts yet.</p>
@@ -305,6 +305,20 @@ export default async function Home() {
                     className="ui-link"
                   >
                     {p.audioUrl}
+                  </a>
+                </p>
+              ) : null}
+
+              {(p as any).attachmentUrl ? (
+                <p className="mt-2 text-sm">
+                  Attachment: {" "}
+                  <a
+                    href={(p as any).attachmentUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="ui-link"
+                  >
+                    {(p as any).attachmentName || (p as any).attachmentUrl}
                   </a>
                 </p>
               ) : null}

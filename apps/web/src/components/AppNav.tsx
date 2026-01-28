@@ -117,12 +117,25 @@ function Avatar({ me, className }: { me: Me; className?: string }) {
   );
 }
 
-function UnreadDot() {
+const UNREAD_BADGE_CAP = 99;
+
+function formatUnreadCount(count: number) {
+  const safe = Number(count ?? 0);
+  if (!Number.isFinite(safe) || safe <= 0) return "";
+  if (safe > UNREAD_BADGE_CAP) return `${UNREAD_BADGE_CAP}+`;
+  return String(Math.floor(safe));
+}
+
+function UnreadBadge({ count }: { count: number }) {
+  const text = formatUnreadCount(count);
+  if (!text) return null;
   return (
     <span
       aria-hidden="true"
-      className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-background"
-    />
+      className="absolute -right-2 -top-2 inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary-foreground ring-2 ring-background"
+    >
+      {text}
+    </span>
   );
 }
 
@@ -216,18 +229,23 @@ export function AppNav({
               Portfolio Network
             </Link>
           ) : (
+            (() => {
+              const label = unreadMessagesState > 0 ? `Messages (${formatUnreadCount(unreadMessagesState)} unread)` : "Messages";
+              return (
             <Link
               href="/messages"
               className="inline-flex items-center gap-2 rounded-md border border-border/60 bg-card px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted"
-              aria-label="Messages"
-              title="Messages"
+              aria-label={label}
+              title={label}
             >
               <span className="relative inline-flex h-5 w-5 items-center justify-center">
                 {IconMessage({ className: "h-5 w-5" })}
-                {unreadMessagesState > 0 ? <UnreadDot /> : null}
+                <UnreadBadge count={unreadMessagesState} />
               </span>
               <span className="hidden sm:inline">Messages</span>
             </Link>
+              );
+            })()
           )}
 
           {!me ? (
@@ -248,22 +266,34 @@ export function AppNav({
                     ? "border-border/60 bg-muted text-foreground"
                     : "border-border/60 bg-card text-muted-foreground hover:bg-muted";
 
+                  const ariaLabel =
+                    it.key === "notifications" && unreadNotificationsState > 0
+                      ? `${it.label} (${formatUnreadCount(unreadNotificationsState)} unread)`
+                      : it.label;
+
                   const iconEl = (
                     <span className="relative inline-flex h-4 w-4 items-center justify-center">
                       {it.icon({ className: "h-4 w-4" })}
-                      {it.key === "notifications" && unreadNotificationsState > 0 ? <UnreadDot /> : null}
+                      {it.key === "notifications" ? <UnreadBadge count={unreadNotificationsState} /> : null}
                     </span>
                   );
                   if (it.href) {
                     return (
-                      <Link key={it.key} href={it.href} className={cn(base, cls)}>
+                      <Link key={it.key} href={it.href} className={cn(base, cls)} aria-label={ariaLabel} title={ariaLabel}>
                         {iconEl}
                         {it.label}
                       </Link>
                     );
                   }
                   return (
-                    <button key={it.key} type="button" onClick={it.onClick} className={cn(base, cls)}>
+                    <button
+                      key={it.key}
+                      type="button"
+                      onClick={it.onClick}
+                      className={cn(base, cls)}
+                      aria-label={ariaLabel}
+                      title={ariaLabel}
+                    >
                       {iconEl}
                       {it.label}
                     </button>
@@ -294,22 +324,27 @@ export function AppNav({
                 isActive ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted",
               );
 
+              const ariaLabel =
+                it.key === "notifications" && unreadNotificationsState > 0
+                  ? `${it.label} (${formatUnreadCount(unreadNotificationsState)} unread)`
+                  : it.label;
+
               const iconEl = (
                 <span className="relative inline-flex h-5 w-5 items-center justify-center">
                   {it.icon({ className: "h-5 w-5" })}
-                  {it.key === "notifications" && unreadNotificationsState > 0 ? <UnreadDot /> : null}
+                  {it.key === "notifications" ? <UnreadBadge count={unreadNotificationsState} /> : null}
                 </span>
               );
               if (it.href) {
                 return (
-                  <Link key={it.key} href={it.href} className={cls}>
+                  <Link key={it.key} href={it.href} className={cls} aria-label={ariaLabel} title={ariaLabel}>
                     {iconEl}
                     <span>{it.label}</span>
                   </Link>
                 );
               }
               return (
-                <button key={it.key} type="button" onClick={it.onClick} className={cls}>
+                <button key={it.key} type="button" onClick={it.onClick} className={cls} aria-label={ariaLabel} title={ariaLabel}>
                   {iconEl}
                   <span>{it.label}</span>
                 </button>

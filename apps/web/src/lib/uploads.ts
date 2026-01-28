@@ -2,12 +2,13 @@ import crypto from "crypto";
 
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 
-type MediaKind = "images" | "videos" | "audio";
+type MediaKind = "images" | "videos" | "audio" | "files";
 
 const MAX_BYTES: Record<MediaKind, number> = {
   images: 10 * 1024 * 1024,
   videos: 5000 * 1024 * 1024,
   audio: 25 * 1024 * 1024,
+  files: 2 * 1024 * 1024,
 };
 
 function isFile(value: unknown): value is File {
@@ -25,7 +26,8 @@ function datePath() {
 function kindOk(kind: MediaKind, mime: string) {
   if (kind === "images") return mime.startsWith("image/");
   if (kind === "videos") return mime.startsWith("video/");
-  return mime.startsWith("audio/");
+  if (kind === "audio") return mime.startsWith("audio/");
+  return mime.startsWith("text/");
 }
 
 function getEnv(name: string) {

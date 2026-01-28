@@ -169,6 +169,29 @@ function parseVisibility(value: unknown): Visibility {
   return allowed.includes(s as Visibility) ? (s as Visibility) : "PUBLIC";
 }
 
+function parseLocalDateTime(value: string, tzOffsetMinutes: number): Date | null {
+  const m = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  if (!m) return null;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  const hour = Number(m[4]);
+  const minute = Number(m[5]);
+  if (
+    !Number.isFinite(year) ||
+    !Number.isFinite(month) ||
+    !Number.isFinite(day) ||
+    !Number.isFinite(hour) ||
+    !Number.isFinite(minute)
+  ) {
+    return null;
+  }
+
+  const utcMillis = Date.UTC(year, month - 1, day, hour, minute) + tzOffsetMinutes * 60_000;
+  const d = new Date(utcMillis);
+  return Number.isFinite(d.getTime()) ? d : null;
+}
+
 async function usernamesToUserIds(usernames: string[]) {
   if (usernames.length === 0) return [];
   const users = await prisma.user.findMany({
@@ -427,6 +450,13 @@ export async function createPost(formData: FormData) {
   const imageUrlsInput = splitUrls(String(formData.get("imageUrls") ?? ""));
   const projectId = String(formData.get("projectId") ?? "").trim() || null;
 
+  const scheduleAtRaw = String(formData.get("scheduleAt") ?? "").trim();
+  const tzOffsetMinutesRaw = String(formData.get("tzOffsetMinutes") ?? "").trim();
+  const tzOffsetMinutes = Number(tzOffsetMinutesRaw);
+  const scheduledAt = scheduleAtRaw
+    ? parseLocalDateTime(scheduleAtRaw, Number.isFinite(tzOffsetMinutes) ? tzOffsetMinutes : 0)
+    : null;
+
   const uploadedImages = await saveUploadedFiles({
     userId: me.id,
     kind: "images",
@@ -445,9 +475,22 @@ export async function createPost(formData: FormData) {
     file: formData.get("audioFile"),
   });
 
+  const uploadedTextFileUrl = await saveUploadedFile({
+    userId: me.id,
+    kind: "files",
+    file: formData.get("textFile"),
+  });
+
+  const textFile = formData.get("textFile");
+  const attachmentName =
+    typeof File !== "undefined" && textFile instanceof File && textFile.size > 0 ? textFile.name : null;
+  const attachmentMime =
+    typeof File !== "undefined" && textFile instanceof File && textFile.size > 0 ? textFile.type : null;
+
   const videoUrl = uploadedVideoUrl ?? videoUrlInput;
   const audioUrl = uploadedAudioUrl ?? audioUrlInput;
   const imageUrls = [...uploadedImages, ...imageUrlsInput].slice(0, 10);
+  const attachmentUrl = uploadedTextFileUrl;
 
   const visibility = parseVisibility(formData.get("visibility"));
   const excludeUsernames = splitUsernames(String(formData.get("excludeUsernames") ?? ""));
@@ -458,34 +501,46 @@ export async function createPost(formData: FormData) {
 
   if (!content) throw new Error("Content is required");
 
-  const post = await prisma.post.create({
-    data: {
-      authorId: me.id,
-      content,
-      imageUrls,
-      videoUrl,
-      audioUrl,
-      projectId,
-      visibility,
-      topics:
-        topicIds.length > 0
-          ? {
-              createMany: {
-                data: topicIds.map((topicId) => ({ topicId })),
-                skipDuplicates: true,
-              },
-            }
-          : undefined,
-      visibilityExclusions:
-        excludeUserIds.length > 0
-          ? {
-              createMany: {
-                data: excludeUserIds.map((userId: string) => ({ userId })),
-                skipDuplicates: true,
-              },
-            }
-          : undefined,
-    },
+  const now = new Date();
+  const createdAt = scheduledAt && scheduledAt.getTime() > now.getTime() ? scheduledAt : null;
+
+  const data: any = {
+    authorId: me.id,
+    content,
+    imageUrls: attachmentUrl || videoUrl ? [] : imageUrls,
+    videoUrl: attachmentUrl || imageUrls.length ? null : videoUrl,
+    audioUrl,
+    projectId,
+    visibility,
+    topics:
+      topicIds.length > 0
+        ? {
+            createMany: {
+              data: topicIds.map((topicId) => ({ topicId })),
+              skipDuplicates: true,
+            },
+          }
+        : undefined,
+    visibilityExclusions:
+      excludeUserIds.length > 0
+        ? {
+            createMany: {
+              data: excludeUserIds.map((userId: string) => ({ userId })),
+              skipDuplicates: true,
+            },
+          }
+        : undefined,
+  };
+
+  if (createdAt) data.createdAt = createdAt;
+  if (attachmentUrl) {
+    data.attachmentUrl = attachmentUrl;
+    if (attachmentName) data.attachmentName = attachmentName;
+    if (attachmentMime) data.attachmentMime = attachmentMime;
+  }
+
+  const post = await prismaAny.post.create({
+    data,
     select: { id: true, authorId: true, createdAt: true },
   });
 

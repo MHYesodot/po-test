@@ -265,6 +265,9 @@ model Post {
   imageUrls String[]
   videoUrl  String?
   audioUrl  String?
+  attachmentUrl  String?
+  attachmentName String?
+  attachmentMime String?
   visibility Visibility @default(PUBLIC)
   createdAt DateTime @default(now())
 
