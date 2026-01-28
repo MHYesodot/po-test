@@ -7,8 +7,6 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { SubmitButton } from "@/components/SubmitButton";
 
-const prismaAny = prisma as any;
-
 type NotificationItem = {
   id: string;
   type: string;
@@ -28,7 +26,7 @@ export default async function NotificationsPage() {
   const me = await prisma.user.findUnique({ where: { email }, select: { id: true, username: true } });
   if (!me) redirect("/auth");
 
-  const items: NotificationItem[] = await prismaAny.notification.findMany({
+  const items: NotificationItem[] = await prisma.notification.findMany({
     where: { userId: me.id },
     orderBy: { createdAt: "desc" },
     take: 100,

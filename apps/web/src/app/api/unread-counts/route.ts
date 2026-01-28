@@ -4,8 +4,6 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
-const prismaAny = prisma as any;
-
 export async function GET() {
   const session = await getServerSession(authOptions);
   const email = session?.user?.email;
@@ -15,8 +13,8 @@ export async function GET() {
   if (!me) return NextResponse.json({ notifications: 0, messages: 0 }, { status: 200 });
 
   const [notifications, messages] = await Promise.all([
-    prismaAny.notification.count({ where: { userId: me.id, readAt: null } }),
-    prismaAny.directMessage.count({ where: { recipientId: me.id, readAt: null } }),
+    prisma.notification.count({ where: { userId: me.id, readAt: null } }),
+    prisma.directMessage.count({ where: { recipientId: me.id, readAt: null } }),
   ]);
 
   return NextResponse.json({ notifications, messages }, { status: 200 });

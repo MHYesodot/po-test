@@ -49,6 +49,15 @@ enum NotificationType {
   DM
 }
 
+enum ReactionType {
+  LIKE
+  LOVE
+  CELEBRATE
+  SUPPORT
+  INSIGHTFUL
+  FUNNY
+}
+
 model User {
   id           String   @id @default(cuid())
   email        String   @unique
@@ -82,6 +91,8 @@ model User {
   projectLikes     ProjectLike[]
   postComments     PostComment[]
   projectComments  ProjectComment[]
+  postCommentReactions    PostCommentReaction[]
+  projectCommentReactions ProjectCommentReaction[]
 
   ownedSpaces       Space[]
   spaceMemberships  SpaceMember[]
@@ -95,6 +106,8 @@ model User {
 
   notifications Notification[]
   notificationsFromMe Notification[] @relation("NotificationActor")
+
+  reactionComments ReactionComment[]
 }
 
 model DirectMessage {
@@ -312,10 +325,13 @@ model PostLike {
   id        String   @id @default(cuid())
   postId    String
   userId    String
+  reaction  ReactionType @default(LIKE)
   createdAt DateTime @default(now())
 
   post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  comments ReactionComment[]
 
   @@unique([postId, userId])
   @@index([postId])
@@ -326,42 +342,104 @@ model ProjectLike {
   id        String   @id @default(cuid())
   projectId String
   userId    String
+  reaction  ReactionType @default(LIKE)
   createdAt DateTime @default(now())
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  comments ReactionComment[]
 
   @@unique([projectId, userId])
   @@index([projectId])
   @@index([userId])
 }
 
+model ReactionComment {
+  id            String   @id @default(cuid())
+  authorId      String
+  postLikeId    String?
+  projectLikeId String?
+  content       String
+  createdAt     DateTime @default(now())
+
+  author      User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  postLike    PostLike?    @relation(fields: [postLikeId], references: [id], onDelete: Cascade)
+  projectLike ProjectLike? @relation(fields: [projectLikeId], references: [id], onDelete: Cascade)
+
+  @@index([authorId, createdAt])
+  @@index([postLikeId, createdAt])
+  @@index([projectLikeId, createdAt])
+}
+
 model PostComment {
   id        String   @id @default(cuid())
   postId    String
   authorId  String
+  parentId  String?
   content   String
   createdAt DateTime @default(now())
 
   post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
   author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
+  parent  PostComment?  @relation("PostCommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies PostComment[] @relation("PostCommentReplies")
+  reactions PostCommentReaction[]
+
   @@index([postId, createdAt])
+  @@index([parentId, createdAt])
   @@index([authorId])
+}
+
+model PostCommentReaction {
+  id        String       @id @default(cuid())
+  commentId String
+  userId    String
+  reaction  ReactionType @default(LIKE)
+  createdAt DateTime     @default(now())
+
+  comment PostComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+  @@index([commentId, createdAt])
+  @@index([userId])
 }
 
 model ProjectComment {
   id        String   @id @default(cuid())
   projectId String
   authorId  String
+  parentId  String?
   content   String
   createdAt DateTime @default(now())
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
   author  User    @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
+  parent  ProjectComment?  @relation("ProjectCommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies ProjectComment[] @relation("ProjectCommentReplies")
+  reactions ProjectCommentReaction[]
+
   @@index([projectId, createdAt])
+  @@index([parentId, createdAt])
   @@index([authorId])
+}
+
+model ProjectCommentReaction {
+  id        String       @id @default(cuid())
+  commentId String
+  userId    String
+  reaction  ReactionType @default(LIKE)
+  createdAt DateTime     @default(now())
+
+  comment ProjectComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+  @@index([commentId, createdAt])
+  @@index([userId])
 }
 
 model ProjectVisibilityExclusion {

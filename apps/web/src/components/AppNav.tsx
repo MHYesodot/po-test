@@ -383,7 +383,7 @@ export function AppNav({
               </button>
             </div>
 
-            <div className="mt-4 grid gap-2">
+            <div className="mt-4 flex justify-between gap-2">
               <Link
                 href={`/u/${me.username}`}
                 className="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary/90"

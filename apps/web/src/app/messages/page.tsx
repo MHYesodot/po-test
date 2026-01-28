@@ -5,8 +5,6 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { MessagesInbox } from "@/components/MessagesInbox";
 
-const prismaAny = prisma as any;
-
 type LatestRow = {
   id: string;
   content: string;
@@ -25,7 +23,7 @@ export default async function MessagesPage() {
   const me = await prisma.user.findUnique({ where: { email }, select: { id: true, username: true } });
   if (!me) redirect("/auth");
 
-  const latest: LatestRow[] = await prismaAny.directMessage.findMany({
+  const latest: LatestRow[] = await prisma.directMessage.findMany({
     where: {
       OR: [{ senderId: me.id }, { recipientId: me.id }],
     },

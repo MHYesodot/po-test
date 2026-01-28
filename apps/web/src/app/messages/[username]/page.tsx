@@ -7,8 +7,6 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { SubmitButton } from "@/components/SubmitButton";
 
-const prismaAny = prisma as any;
-
 type MessageRow = {
   id: string;
   senderId: string;
@@ -49,7 +47,7 @@ export default async function MessageThreadPage({
     redirect("/messages");
   }
 
-  const messages: MessageRow[] = await prismaAny.directMessage.findMany({
+  const messages: MessageRow[] = await prisma.directMessage.findMany({
     where: {
       OR: [
         { senderId: me.id, recipientId: other.id },
@@ -66,7 +64,7 @@ export default async function MessageThreadPage({
     },
   });
 
-  await prismaAny.directMessage.updateMany({
+  await prisma.directMessage.updateMany({
     where: { senderId: other.id, recipientId: me.id, readAt: null },
     data: { readAt: new Date() },
   });

@@ -4,8 +4,21 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { graph } from "@/lib/graph";
-import { addPostComment, createPost, deletePost, togglePostLike } from "@/app/actions";
+import { addPostComment, createPost, deletePost, togglePostCommentReaction, togglePostLike } from "@/app/actions";
 import { CreatePostWidget } from "@/components/CreatePostWidget";
+import { ReactionsWidget } from "@/components/ReactionsWidget";
+
+import type { ReactionType } from "@prisma/client";
+
+const COMMENT_REACTIONS = ["LIKE", "LOVE", "CELEBRATE", "SUPPORT", "INSIGHTFUL", "FUNNY"] as const;
+const COMMENT_REACTION_META: Record<(typeof COMMENT_REACTIONS)[number], { emoji: string; label: string }> = {
+  LIKE: { emoji: "👍", label: "Like" },
+  LOVE: { emoji: "❤️", label: "Love" },
+  CELEBRATE: { emoji: "🎉", label: "Celebrate" },
+  SUPPORT: { emoji: "🙏", label: "Support" },
+  INSIGHTFUL: { emoji: "💡", label: "Insightful" },
+  FUNNY: { emoji: "😂", label: "Funny" },
+};
 
 export default async function Home() {
   const session = await getServerSession(authOptions);
@@ -130,11 +143,25 @@ export default async function Home() {
       author: { select: { username: true, name: true, avatarUrl: true } },
       project: { select: { id: true, title: true, ownerId: true } },
       topics: { include: { topic: { select: { name: true, slug: true } } } },
-      likes: { where: { userId: me.id }, select: { id: true } },
+      likes: { where: { userId: me.id }, select: { id: true, reaction: true } },
       comments: {
+        where: { parentId: null },
         take: 3,
         orderBy: { createdAt: "desc" },
-        include: { author: { select: { username: true, name: true } } },
+        include: {
+          author: { select: { username: true, name: true } },
+          reactions: { where: { userId: me.id }, select: { reaction: true } },
+          _count: { select: { reactions: true, replies: true } },
+          replies: {
+            take: 2,
+            orderBy: { createdAt: "desc" },
+            include: {
+              author: { select: { username: true, name: true } },
+              reactions: { where: { userId: me.id }, select: { reaction: true } },
+              _count: { select: { reactions: true } },
+            },
+          },
+        },
       },
       _count: { select: { likes: true, comments: true } },
     },
@@ -187,11 +214,25 @@ export default async function Home() {
             author: { select: { username: true, name: true, avatarUrl: true } },
             project: { select: { id: true, title: true, ownerId: true } },
             topics: { include: { topic: { select: { name: true, slug: true } } } },
-            likes: { where: { userId: me.id }, select: { id: true } },
+            likes: { where: { userId: me.id }, select: { id: true, reaction: true } },
             comments: {
+              where: { parentId: null },
               take: 3,
               orderBy: { createdAt: "desc" },
-              include: { author: { select: { username: true, name: true } } },
+              include: {
+                author: { select: { username: true, name: true } },
+                reactions: { where: { userId: me.id }, select: { reaction: true } },
+                _count: { select: { reactions: true, replies: true } },
+                replies: {
+                  take: 2,
+                  orderBy: { createdAt: "desc" },
+                  include: {
+                    author: { select: { username: true, name: true } },
+                    reactions: { where: { userId: me.id }, select: { reaction: true } },
+                    _count: { select: { reactions: true } },
+                  },
+                },
+              },
             },
             _count: { select: { likes: true, comments: true } },
           },
@@ -207,6 +248,21 @@ export default async function Home() {
     ...recommendedOrdered,
     ...posts.filter((p) => !recommendedSet.has(p.id)),
   ].slice(0, 50);
+
+  const postIds = merged.map((p) => p.id);
+  const reactionGroups = postIds.length
+    ? await prisma.postLike.groupBy({
+        by: ["postId", "reaction"],
+        where: { postId: { in: postIds } },
+        _count: { _all: true },
+      })
+    : [];
+  const reactionByPostId = new Map<string, Array<{ reaction: ReactionType; count: number }>>();
+  for (const g of reactionGroups) {
+    const arr = reactionByPostId.get(g.postId) ?? [];
+    arr.push({ reaction: g.reaction, count: Number(g._count._all ?? 0) });
+    reactionByPostId.set(g.postId, arr);
+  }
 
   return (
     <main className="space-y-6">
@@ -309,28 +365,34 @@ export default async function Home() {
                 </p>
               ) : null}
 
-              {(p as any).attachmentUrl ? (
+              {p.attachmentUrl ? (
                 <p className="mt-2 text-sm">
                   Attachment: {" "}
                   <a
-                    href={(p as any).attachmentUrl}
+                    href={p.attachmentUrl}
                     target="_blank"
                     rel="noreferrer"
                     className="ui-link"
                   >
-                    {(p as any).attachmentName || (p as any).attachmentUrl}
+                    {p.attachmentName || p.attachmentUrl}
                   </a>
                 </p>
               ) : null}
 
               <div className="mt-4 flex items-center gap-4 text-sm">
-                <form action={togglePostLike}>
-                  <input type="hidden" name="postId" value={p.id} />
-                  <input type="hidden" name="returnTo" value="/" />
-                  <button type="submit" className="ui-action">
-                    {p.likes.length ? "Unlike" : "Like"} ({p._count.likes})
-                  </button>
-                </form>
+                <ReactionsWidget
+                  targetType="post"
+                  targetId={p.id}
+                  returnTo="/"
+                  myReaction={p.likes[0]?.reaction ?? null}
+                  topReactions={(reactionByPostId.get(p.id) ?? [])
+                    .slice()
+                    .sort((a, b) => b.count - a.count)
+                    .map((x) => x.reaction)
+                    .slice(0, 3)}
+                  totalCount={p._count.likes}
+                  toggleAction={togglePostLike}
+                />
                 <span className="text-muted-foreground">
                   Comments: {p._count.comments}
                 </span>
@@ -355,12 +417,99 @@ export default async function Home() {
                     .slice()
                     .reverse()
                     .map((c) => (
-                      <div key={c.id} className="text-sm">
-                        <span className="font-medium">
-                          {c.author.name ?? c.author.username}
-                        </span>
-                        <span className="text-muted-foreground">: </span>
-                        <span>{c.content}</span>
+                      <div key={c.id} className="rounded-md border border-border/60 bg-card p-2 text-sm">
+                        <div>
+                          <span className="font-medium">
+                            {c.author.name ?? c.author.username}
+                          </span>
+                          <span className="text-muted-foreground">: </span>
+                          <span>{c.content}</span>
+                        </div>
+
+                        <div className="mt-2 flex items-center justify-between gap-3">
+                          <form action={togglePostCommentReaction}>
+                            <input type="hidden" name="commentId" value={c.id} />
+                            <input type="hidden" name="returnTo" value="/" />
+                            <details className="relative inline-block">
+                              <summary className="ui-action list-none cursor-pointer text-xs">
+                                React {c._count?.reactions ? `(${c._count.reactions})` : ""}
+                              </summary>
+                              <div className="absolute left-0 top-full z-10 mt-2 rounded-lg border border-border/60 bg-card p-2 shadow-sm">
+                                <div className="flex items-center gap-1">
+                                  {COMMENT_REACTIONS.map((k) => (
+                                    <button
+                                      key={k}
+                                      type="submit"
+                                      name="reaction"
+                                      value={k}
+                                      className="inline-flex h-9 w-9 items-center justify-center rounded-md transition-colors hover:bg-muted"
+                                      title={COMMENT_REACTION_META[k].label}
+                                      aria-label={COMMENT_REACTION_META[k].label}
+                                    >
+                                      <span className="text-lg">{COMMENT_REACTION_META[k].emoji}</span>
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            </details>
+                          </form>
+
+                          <details>
+                            <summary className="ui-action list-none cursor-pointer text-xs">Reply</summary>
+                            <form action={addPostComment} className="mt-2 flex gap-2">
+                              <input type="hidden" name="postId" value={p.id} />
+                              <input type="hidden" name="parentCommentId" value={c.id} />
+                              <input type="hidden" name="returnTo" value="/" />
+                              <input name="content" className="ui-input" placeholder="Write a reply…" />
+                              <button type="submit" className="ui-btn ui-btn-primary">Send</button>
+                            </form>
+                          </details>
+                        </div>
+
+                        {c.replies?.length ? (
+                          <div className="mt-2 space-y-2 border-l border-border/60 pl-3">
+                            {c.replies
+                              .slice()
+                              .reverse()
+                              .map((r) => (
+                                <div key={r.id} className="text-sm">
+                                  <div>
+                                    <span className="font-medium">{r.author.name ?? r.author.username}</span>
+                                    <span className="text-muted-foreground">: </span>
+                                    <span>{r.content}</span>
+                                  </div>
+                                  <div className="mt-1">
+                                    <form action={togglePostCommentReaction}>
+                                      <input type="hidden" name="commentId" value={r.id} />
+                                      <input type="hidden" name="returnTo" value="/" />
+                                      <details className="relative inline-block">
+                                        <summary className="ui-action list-none cursor-pointer text-xs">
+                                          React {r._count?.reactions ? `(${r._count.reactions})` : ""}
+                                        </summary>
+                                        <div className="absolute left-0 top-full z-10 mt-2 rounded-lg border border-border/60 bg-card p-2 shadow-sm">
+                                          <div className="flex items-center gap-1">
+                                            {COMMENT_REACTIONS.map((k) => (
+                                              <button
+                                                key={k}
+                                                type="submit"
+                                                name="reaction"
+                                                value={k}
+                                                className="inline-flex h-9 w-9 items-center justify-center rounded-md transition-colors hover:bg-muted"
+                                                title={COMMENT_REACTION_META[k].label}
+                                                aria-label={COMMENT_REACTION_META[k].label}
+                                              >
+                                                <span className="text-lg">{COMMENT_REACTION_META[k].emoji}</span>
+                                              </button>
+                                            ))}
+                                          </div>
+                                        </div>
+                                      </details>
+                                    </form>
+                                  </div>
+                                </div>
+                              ))}
+                          </div>
+                        ) : null}
                       </div>
                     ))}
                 </div>

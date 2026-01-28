@@ -4,15 +4,13 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { getServerSession } from "next-auth";
+import type { Prisma } from "@prisma/client";
+import type { ReactionType as DbReactionType } from "@prisma/client";
 
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { saveUploadedFile, saveUploadedFiles } from "@/lib/uploads";
 import { graph } from "@/lib/graph";
-
-// Some editors/tsserver setups can temporarily fail to pick up newly generated Prisma model delegates.
-// Keep runtime behavior unchanged while avoiding false-positive type errors.
-const prismaAny = prisma as any;
 
 async function setToast(message: string) {
   const cookieStore = await cookies();
@@ -27,6 +25,14 @@ async function setToast(message: string) {
 }
 
 type Visibility = "PRIVATE" | "FRIENDS" | "PUBLIC" | "PUBLIC_EXCEPT";
+
+type ReactionType = DbReactionType;
+const REACTIONS: ReactionType[] = ["LIKE", "LOVE", "CELEBRATE", "SUPPORT", "INSIGHTFUL", "FUNNY"];
+
+function parseReaction(value: unknown): ReactionType | null {
+  const s = String(value ?? "").trim().toUpperCase();
+  return REACTIONS.includes(s as ReactionType) ? (s as ReactionType) : null;
+}
 
 function splitKeywords(value: string | null): string[] {
   if (!value) return [];
@@ -235,7 +241,7 @@ async function notify(args: {
   href?: string | null;
   actorId?: string | null;
 }) {
-  await prismaAny.notification.create({
+  await prisma.notification.create({
     data: {
       userId: args.userId,
       actorId: args.actorId ?? null,
@@ -262,7 +268,7 @@ export async function sendDirectMessage(formData: FormData) {
   });
   if (!recipient) throw new Error("Recipient not found");
 
-  await prismaAny.directMessage.create({
+  await prisma.directMessage.create({
     data: {
       senderId: me.id,
       recipientId,
@@ -308,7 +314,7 @@ export async function sendDirectMessageToMany(formData: FormData) {
   if (recipients.length === 0) throw new Error("Recipients not found");
 
   const now = new Date();
-  await prismaAny.directMessage.createMany({
+  await prisma.directMessage.createMany({
     data: recipients.map((r) => ({
       senderId: me.id,
       recipientId: r.id,
@@ -317,7 +323,7 @@ export async function sendDirectMessageToMany(formData: FormData) {
     })),
   });
 
-  await prismaAny.notification.createMany({
+    await prisma.notification.createMany({
     data: recipients.map((r) => ({
       userId: r.id,
       actorId: me.id,
@@ -342,7 +348,7 @@ export async function markNotificationRead(formData: FormData) {
   const returnTo = String(formData.get("returnTo") ?? "").trim() || null;
   if (!id) throw new Error("Missing id");
 
-  await prismaAny.notification.updateMany({
+  await prisma.notification.updateMany({
     where: { id, userId: me.id, readAt: null },
     data: { readAt: new Date() },
   });
@@ -353,7 +359,7 @@ export async function markNotificationRead(formData: FormData) {
 
 export async function markAllNotificationsRead() {
   const me = await requireUser();
-  await prismaAny.notification.updateMany({
+  await prisma.notification.updateMany({
     where: { userId: me.id, readAt: null },
     data: { readAt: new Date() },
   });
@@ -504,7 +510,7 @@ export async function createPost(formData: FormData) {
   const now = new Date();
   const createdAt = scheduledAt && scheduledAt.getTime() > now.getTime() ? scheduledAt : null;
 
-  const data: any = {
+  const data: Prisma.PostUncheckedCreateInput = {
     authorId: me.id,
     content,
     imageUrls: attachmentUrl || videoUrl ? [] : imageUrls,
@@ -539,7 +545,7 @@ export async function createPost(formData: FormData) {
     if (attachmentMime) data.attachmentMime = attachmentMime;
   }
 
-  const post = await prismaAny.post.create({
+  const post = await prisma.post.create({
     data,
     select: { id: true, authorId: true, createdAt: true },
   });
@@ -814,7 +820,6 @@ export async function friendAction(formData: FormData) {
     await graph.friend(me.id, targetUserId);
     await graph.logEvent({ userId: me.id, type: "FRIEND_ACCEPT", targetLabel: "User", targetId: targetUserId, delta: 5 });
 
-    const targetUser = await prisma.user.findUnique({ where: { id: targetUserId }, select: { username: true } });
     await notify({
       userId: targetUserId,
       actorId: me.id,
@@ -853,8 +858,6 @@ export async function toggleFollowUser(formData: FormData) {
     await prisma.userFollow.create({ data: { followerId: me.id, followingId: targetUserId } });
     await graph.followUser(me.id, targetUserId);
     await graph.logEvent({ userId: me.id, type: "FOLLOW_USER", targetLabel: "User", targetId: targetUserId, delta: 3 });
-
-    const targetUser = await prisma.user.findUnique({ where: { id: targetUserId }, select: { username: true } });
     await notify({
       userId: targetUserId,
       actorId: me.id,
@@ -941,17 +944,27 @@ export async function togglePostLike(formData: FormData) {
   if (!postId) throw new Error("Missing postId");
   await assertCanViewPost(me.id, postId);
 
-  const existing = await prisma.postLike.findFirst({
-    where: { postId, userId: me.id },
-    select: { id: true },
+  const reaction = parseReaction(formData.get("reaction"));
+
+
+  const existing = await prisma.postLike.findUnique({
+    where: { postId_userId: { postId, userId: me.id } },
+    select: { id: true, reaction: true },
   });
 
+  // Backward compatible: if no reaction provided, toggle LIKE/unlike.
+  const nextReaction: ReactionType = reaction ?? "LIKE";
+
   if (existing) {
-    await prisma.postLike.delete({ where: { id: existing.id } });
-    await graph.unlikePost(me.id, postId);
-    await graph.logEvent({ userId: me.id, type: "UNLIKE_POST", targetLabel: "Post", targetId: postId, delta: -3 });
+    if (existing.reaction === nextReaction) {
+      await prisma.postLike.delete({ where: { id: existing.id } });
+      await graph.unlikePost(me.id, postId);
+      await graph.logEvent({ userId: me.id, type: "UNLIKE_POST", targetLabel: "Post", targetId: postId, delta: -3 });
+    } else {
+      await prisma.postLike.update({ where: { id: existing.id }, data: { reaction: nextReaction } });
+    }
   } else {
-    await prisma.postLike.create({ data: { postId, userId: me.id } });
+    await prisma.postLike.create({ data: { postId, userId: me.id, reaction: nextReaction } });
     await graph.likePost(me.id, postId);
     await graph.logEvent({ userId: me.id, type: "LIKE_POST", targetLabel: "Post", targetId: postId, delta: 5 });
 
@@ -961,8 +974,8 @@ export async function togglePostLike(formData: FormData) {
         userId: post.authorId,
         actorId: me.id,
         type: "POST_LIKED",
-        title: "Your post got a like",
-        body: `${me.username} liked your post.`,
+        title: "New reaction to your post",
+        body: `${me.username} reacted to your post.`,
         href: "/",
       });
       revalidatePath("/notifications");
@@ -978,12 +991,18 @@ export async function addPostComment(formData: FormData) {
   const postId = String(formData.get("postId") ?? "").trim();
   const content = String(formData.get("content") ?? "").trim();
   const returnTo = String(formData.get("returnTo") ?? "").trim() || null;
+  const parentCommentId = String(formData.get("parentCommentId") ?? "").trim() || null;
   if (!postId) throw new Error("Missing postId");
   if (!content) throw new Error("Comment is required");
   await assertCanViewPost(me.id, postId);
 
+  if (parentCommentId) {
+    const parent = await prisma.postComment.findUnique({ where: { id: parentCommentId }, select: { postId: true } });
+    if (!parent || parent.postId !== postId) throw new Error("Invalid parent comment");
+  }
+
   await prisma.postComment.create({
-    data: { postId, authorId: me.id, content },
+    data: { postId, authorId: me.id, content, parentId: parentCommentId },
   });
 
   await graph.commentPost(me.id, postId);
@@ -1006,6 +1025,35 @@ export async function addPostComment(formData: FormData) {
   redirect(returnTo ?? "/");
 }
 
+export async function togglePostCommentReaction(formData: FormData) {
+  const me = await requireUser();
+  const commentId = String(formData.get("commentId") ?? "").trim();
+  const returnTo = String(formData.get("returnTo") ?? "").trim() || null;
+  const reaction = parseReaction(formData.get("reaction"));
+  if (!commentId) throw new Error("Missing commentId");
+  if (!reaction) throw new Error("Invalid reaction");
+
+  const comment = await prisma.postComment.findUnique({ where: { id: commentId }, select: { postId: true } });
+  if (!comment) throw new Error("Comment not found");
+  await assertCanViewPost(me.id, comment.postId);
+
+  const existing = await prisma.postCommentReaction.findUnique({
+    where: { commentId_userId: { commentId, userId: me.id } },
+    select: { id: true, reaction: true },
+  });
+
+  if (!existing) {
+    await prisma.postCommentReaction.create({ data: { commentId, userId: me.id, reaction } });
+  } else if (existing.reaction === reaction) {
+    await prisma.postCommentReaction.delete({ where: { id: existing.id } });
+  } else {
+    await prisma.postCommentReaction.update({ where: { id: existing.id }, data: { reaction } });
+  }
+
+  revalidatePath(returnTo ?? "/");
+  redirect(returnTo ?? "/");
+}
+
 export async function toggleProjectLike(formData: FormData) {
   const me = await requireUser();
   const projectId = String(formData.get("projectId") ?? "").trim();
@@ -1013,17 +1061,26 @@ export async function toggleProjectLike(formData: FormData) {
   if (!projectId) throw new Error("Missing projectId");
   await assertCanViewProject(me.id, projectId);
 
-  const existing = await prisma.projectLike.findFirst({
-    where: { projectId, userId: me.id },
-    select: { id: true },
+  const reaction = parseReaction(formData.get("reaction"));
+
+
+  const existing = await prisma.projectLike.findUnique({
+    where: { projectId_userId: { projectId, userId: me.id } },
+    select: { id: true, reaction: true },
   });
 
+  const nextReaction: ReactionType = reaction ?? "LIKE";
+
   if (existing) {
-    await prisma.projectLike.delete({ where: { id: existing.id } });
-    await graph.unlikeProject(me.id, projectId);
-    await graph.logEvent({ userId: me.id, type: "UNLIKE_PROJECT", targetLabel: "Project", targetId: projectId, delta: -3 });
+    if (existing.reaction === nextReaction) {
+      await prisma.projectLike.delete({ where: { id: existing.id } });
+      await graph.unlikeProject(me.id, projectId);
+      await graph.logEvent({ userId: me.id, type: "UNLIKE_PROJECT", targetLabel: "Project", targetId: projectId, delta: -3 });
+    } else {
+      await prisma.projectLike.update({ where: { id: existing.id }, data: { reaction: nextReaction } });
+    }
   } else {
-    await prisma.projectLike.create({ data: { projectId, userId: me.id } });
+    await prisma.projectLike.create({ data: { projectId, userId: me.id, reaction: nextReaction } });
     await graph.likeProject(me.id, projectId);
     await graph.logEvent({ userId: me.id, type: "LIKE_PROJECT", targetLabel: "Project", targetId: projectId, delta: 5 });
 
@@ -1033,8 +1090,8 @@ export async function toggleProjectLike(formData: FormData) {
         userId: project.ownerId,
         actorId: me.id,
         type: "PROJECT_LIKED",
-        title: "Your project got a like",
-        body: `${me.username} liked your project.`,
+        title: "New reaction to your project",
+        body: `${me.username} reacted to your project.`,
         href: `/u/${me.username}`,
       });
       revalidatePath("/notifications");
@@ -1050,12 +1107,18 @@ export async function addProjectComment(formData: FormData) {
   const projectId = String(formData.get("projectId") ?? "").trim();
   const content = String(formData.get("content") ?? "").trim();
   const returnTo = String(formData.get("returnTo") ?? "").trim() || null;
+  const parentCommentId = String(formData.get("parentCommentId") ?? "").trim() || null;
   if (!projectId) throw new Error("Missing projectId");
   if (!content) throw new Error("Comment is required");
   await assertCanViewProject(me.id, projectId);
 
+  if (parentCommentId) {
+    const parent = await prisma.projectComment.findUnique({ where: { id: parentCommentId }, select: { projectId: true } });
+    if (!parent || parent.projectId !== projectId) throw new Error("Invalid parent comment");
+  }
+
   await prisma.projectComment.create({
-    data: { projectId, authorId: me.id, content },
+    data: { projectId, authorId: me.id, content, parentId: parentCommentId },
   });
 
   await graph.commentProject(me.id, projectId);
@@ -1072,6 +1135,35 @@ export async function addProjectComment(formData: FormData) {
       href: `/u/${me.username}`,
     });
     revalidatePath("/notifications");
+  }
+
+  revalidatePath(returnTo ?? `/u/${me.username}`);
+  redirect(returnTo ?? `/u/${me.username}`);
+}
+
+export async function toggleProjectCommentReaction(formData: FormData) {
+  const me = await requireUser();
+  const commentId = String(formData.get("commentId") ?? "").trim();
+  const returnTo = String(formData.get("returnTo") ?? "").trim() || null;
+  const reaction = parseReaction(formData.get("reaction"));
+  if (!commentId) throw new Error("Missing commentId");
+  if (!reaction) throw new Error("Invalid reaction");
+
+  const comment = await prisma.projectComment.findUnique({ where: { id: commentId }, select: { projectId: true } });
+  if (!comment) throw new Error("Comment not found");
+  await assertCanViewProject(me.id, comment.projectId);
+
+  const existing = await prisma.projectCommentReaction.findUnique({
+    where: { commentId_userId: { commentId, userId: me.id } },
+    select: { id: true, reaction: true },
+  });
+
+  if (!existing) {
+    await prisma.projectCommentReaction.create({ data: { commentId, userId: me.id, reaction } });
+  } else if (existing.reaction === reaction) {
+    await prisma.projectCommentReaction.delete({ where: { id: existing.id } });
+  } else {
+    await prisma.projectCommentReaction.update({ where: { id: existing.id }, data: { reaction } });
   }
 
   revalidatePath(returnTo ?? `/u/${me.username}`);
