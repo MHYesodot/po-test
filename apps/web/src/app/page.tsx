@@ -270,7 +270,7 @@ export default async function Home() {
                     {p.likes.length ? "Unlike" : "Like"} ({p._count.likes})
                   </button>
                 </form>
-                <span className="text-zinc-600 dark:text-zinc-400">
+                <span className="text-muted-foreground">
                   Comments: {p._count.comments}
                 </span>
               </div>

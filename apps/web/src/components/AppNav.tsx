@@ -1,0 +1,260 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { signOut } from "next-auth/react";
+import { useMemo, useState, type ReactNode } from "react";
+
+type Me = {
+  username: string;
+  name: string | null;
+  avatarUrl: string | null;
+};
+
+type NavItem = {
+  key: string;
+  href?: string;
+  label: string;
+  icon: (props: { className?: string }) => ReactNode;
+  onClick?: () => void;
+};
+
+function cn(...parts: Array<string | false | null | undefined>) {
+  return parts.filter(Boolean).join(" ");
+}
+
+function IconHome({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1v-10.5Z" />
+    </svg>
+  );
+}
+
+function IconUsers({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M22 21v-2a4 4 0 0 0-3-3.87" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M16 3.13a4 4 0 0 1 0 7.75" />
+    </svg>
+  );
+}
+
+function IconFolder({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M3 6a2 2 0 0 1 2-2h5l2 2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6Z" />
+    </svg>
+  );
+}
+
+function IconSettings({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" />
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M19.4 15a7.93 7.93 0 0 0 .1-1 7.93 7.93 0 0 0-.1-1l2-1.5-2-3.5-2.4 1a7.77 7.77 0 0 0-1.7-1l-.3-2.6H10l-.3 2.6a7.77 7.77 0 0 0-1.7 1l-2.4-1-2 3.5 2 1.5a7.93 7.93 0 0 0-.1 1 7.93 7.93 0 0 0 .1 1l-2 1.5 2 3.5 2.4-1a7.77 7.77 0 0 0 1.7 1l.3 2.6h4.4l.3-2.6a7.77 7.77 0 0 0 1.7-1l2.4 1 2-3.5-2-1.5Z"
+      />
+    </svg>
+  );
+}
+
+function IconLogout({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M10 17l1 1h7a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7l-1 1" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M15 12H3" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M6 9l-3 3 3 3" />
+    </svg>
+  );
+}
+
+function Avatar({ me, className }: { me: Me; className?: string }) {
+  const initial = (me.name ?? me.username ?? "?").trim().slice(0, 1).toUpperCase();
+  if (me.avatarUrl) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={me.avatarUrl} alt="Profile" className={cn("h-9 w-9 rounded-full object-cover", className)} />;
+  }
+  return (
+    <div
+      className={cn(
+        "flex h-9 w-9 items-center justify-center rounded-full border border-border/60 bg-muted text-sm font-medium",
+        className,
+      )}
+    >
+      {initial}
+    </div>
+  );
+}
+
+export function AppNav({ me }: { me: Me | null }) {
+  const pathname = usePathname();
+  const [profileOpen, setProfileOpen] = useState(false);
+
+  const items: NavItem[] = useMemo(() => {
+    if (!me) return [];
+    return [
+      { key: "home", href: "/", label: "Home", icon: IconHome },
+      { key: "projects", href: "/projects", label: "Projects", icon: IconFolder },
+      { key: "friends", href: "/friends", label: "Friends", icon: IconUsers },
+      { key: "settings", href: "/settings/profile", label: "Settings", icon: IconSettings },
+      {
+        key: "logout",
+        label: "Logout",
+        icon: IconLogout,
+        onClick: () => signOut({ callbackUrl: "/auth" }),
+      },
+    ];
+  }, [me]);
+
+  const activeKey = useMemo(() => {
+    if (!me) return null;
+    if (pathname === "/") return "home";
+    if (pathname.startsWith("/projects")) return "projects";
+    if (pathname.startsWith("/friends")) return "friends";
+    if (pathname.startsWith("/settings")) return "settings";
+    return null;
+  }, [me, pathname]);
+
+  return (
+    <>
+      <header className="border-b border-border/60 bg-background">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+          <Link href="/" className="font-semibold">
+            Portfolio Network
+          </Link>
+
+          {!me ? (
+            <Link
+              href="/auth"
+              className="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary/90"
+            >
+              Sign in
+            </Link>
+          ) : (
+            <div className="flex items-center gap-3">
+              <nav className="hidden items-center gap-2 sm:flex">
+                {items.map((it) => {
+                  const isActive = activeKey === it.key;
+                  const base =
+                    "inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors";
+                  const cls = isActive
+                    ? "border-border/60 bg-muted text-foreground"
+                    : "border-border/60 bg-card text-muted-foreground hover:bg-muted";
+
+                  const iconEl = it.icon({ className: "h-4 w-4" });
+                  if (it.href) {
+                    return (
+                      <Link key={it.key} href={it.href} className={cn(base, cls)}>
+                        {iconEl}
+                        {it.label}
+                      </Link>
+                    );
+                  }
+                  return (
+                    <button key={it.key} type="button" onClick={it.onClick} className={cn(base, cls)}>
+                      {iconEl}
+                      {it.label}
+                    </button>
+                  );
+                })}
+              </nav>
+
+              <button
+                type="button"
+                className="rounded-full"
+                onClick={() => setProfileOpen(true)}
+                aria-label="Open profile"
+              >
+                <Avatar me={me} />
+              </button>
+            </div>
+          )}
+        </div>
+      </header>
+
+      {me ? (
+        <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-border/60 bg-background sm:hidden">
+          <div className="mx-auto grid max-w-5xl grid-cols-5 px-2 py-2">
+            {items.map((it) => {
+              const isActive = activeKey === it.key;
+              const cls = cn(
+                "flex flex-col items-center justify-center gap-1 rounded-md px-2 py-2 text-xs transition-colors",
+                isActive ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted",
+              );
+
+              const iconEl = it.icon({ className: "h-5 w-5" });
+              if (it.href) {
+                return (
+                  <Link key={it.key} href={it.href} className={cls}>
+                    {iconEl}
+                    <span>{it.label}</span>
+                  </Link>
+                );
+              }
+              return (
+                <button key={it.key} type="button" onClick={it.onClick} className={cls}>
+                  {iconEl}
+                  <span>{it.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      ) : null}
+
+      {me && profileOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Profile"
+          onClick={() => setProfileOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-lg border border-border/60 bg-card p-4 shadow-sm"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <Avatar me={me} className="h-10 w-10" />
+                <div>
+                  <div className="font-semibold">{me.name ?? me.username}</div>
+                  <div className="text-sm text-muted-foreground">@{me.username}</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="rounded-md border border-border/60 bg-card px-3 py-2 text-sm transition-colors hover:bg-muted"
+                onClick={() => setProfileOpen(false)}
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="mt-4 grid gap-2">
+              <Link
+                href={`/u/${me.username}`}
+                className="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary/90"
+                onClick={() => setProfileOpen(false)}
+              >
+                View full profile
+              </Link>
+              <Link
+                href="/settings/profile"
+                className="rounded-md border border-border/60 bg-card px-3 py-2 text-sm transition-colors hover:bg-muted"
+                onClick={() => setProfileOpen(false)}
+              >
+                Edit profile
+              </Link>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}

@@ -69,23 +69,23 @@ export default async function ManageSpacePage({
           <input type="hidden" name="slug" value={space.slug} />
           <input
             name="username"
-            className="rounded-md border border-black/[.08] bg-background px-3 py-2 text-sm dark:border-white/[.145]"
+            className="rounded-md border border-input bg-background px-3 py-2 text-sm"
             placeholder="username"
           />
           <select
             name="role"
             defaultValue="MEMBER"
-            className="rounded-md border border-black/[.08] bg-background px-3 py-2 text-sm dark:border-white/[.145]"
+            className="rounded-md border border-input bg-background px-3 py-2 text-sm"
           >
             <option value="MEMBER">Member</option>
             <option value="EDITOR">Editor</option>
             <option value="ADMIN">Admin</option>
           </select>
-          <button className="rounded-md bg-foreground px-4 py-2 text-sm text-background">
+          <button className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary/90">
             Add
           </button>
         </form>
-        <p className="text-xs text-zinc-600 dark:text-zinc-400">
+        <p className="text-xs text-muted-foreground">
           Tip: this upserts the membership and sets the role.
         </p>
       </section>
@@ -97,17 +97,17 @@ export default async function ManageSpacePage({
             {members.map((m) => (
               <div
                 key={m.id}
-                className="flex items-center justify-between gap-3 rounded-md border border-black/[.08] p-3 text-sm dark:border-white/[.145]"
+                className="flex items-center justify-between gap-3 rounded-md border border-border/60 bg-card p-3 text-sm"
               >
                 <div>
                   <Link className="underline" href={`/u/${m.user.username}`}>
                     {m.user.name ?? m.user.username}
                   </Link>
-                  <span className="text-zinc-600 dark:text-zinc-400"> · {m.role}</span>
+                  <span className="text-muted-foreground"> · {m.role}</span>
                 </div>
 
                 {m.role === "OWNER" ? (
-                  <span className="text-zinc-600 dark:text-zinc-400">Owner</span>
+                  <span className="text-muted-foreground">Owner</span>
                 ) : (
                   <form action={removeSpaceMember}>
                     <input type="hidden" name="slug" value={space.slug} />
@@ -119,7 +119,7 @@ export default async function ManageSpacePage({
             ))}
           </div>
         ) : (
-          <p className="text-zinc-600 dark:text-zinc-400">No members.</p>
+          <p className="text-muted-foreground">No members.</p>
         )}
       </section>
     </main>

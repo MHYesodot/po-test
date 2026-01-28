@@ -18,13 +18,13 @@ export default async function NewProjectPage() {
         </Link>
       </div>
 
-      <form action={createProject} className="space-y-4" encType="multipart/form-data">
+      <form action={createProject} className="space-y-4">
         <label className="block">
           <span className="text-sm">Title</span>
           <input
             name="title"
             required
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
             placeholder="My portfolio site"
           />
         </label>
@@ -34,7 +34,7 @@ export default async function NewProjectPage() {
           <textarea
             name="description"
             rows={4}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
             placeholder="What is it? What did you build?"
           />
         </label>
@@ -43,7 +43,7 @@ export default async function NewProjectPage() {
           <span className="text-sm">Live demo URL (optional)</span>
           <input
             name="liveUrl"
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
             placeholder="https://…"
           />
         </label>
@@ -52,7 +52,7 @@ export default async function NewProjectPage() {
           <span className="text-sm">Repository URL (optional)</span>
           <input
             name="repoUrl"
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
             placeholder="https://github.com/…"
           />
         </label>
@@ -61,7 +61,7 @@ export default async function NewProjectPage() {
           <span className="text-sm">Visibility</span>
           <select
             name="visibility"
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
             defaultValue="PUBLIC"
           >
             <option value="PRIVATE">Private (only me)</option>
@@ -76,7 +76,7 @@ export default async function NewProjectPage() {
           <textarea
             name="topics"
             rows={2}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
             placeholder="e.g. Backend, PostgreSQL, DevOps (comma or new line separated)"
           />
         </label>
@@ -86,7 +86,7 @@ export default async function NewProjectPage() {
           <textarea
             name="excludeUsernames"
             rows={2}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
             placeholder="One username per line (optional)"
           />
         </label>
@@ -97,7 +97,7 @@ export default async function NewProjectPage() {
             name="coverImageFile"
             type="file"
             accept="image/*"
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 text-sm dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm"
           />
         </label>
 
@@ -105,7 +105,7 @@ export default async function NewProjectPage() {
           <span className="text-sm">Cover image URL (optional)</span>
           <input
             name="coverImageUrl"
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
             placeholder="https://…"
           />
         </label>
@@ -117,7 +117,7 @@ export default async function NewProjectPage() {
             type="file"
             accept="image/*"
             multiple
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 text-sm dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm"
           />
         </label>
 
@@ -126,12 +126,12 @@ export default async function NewProjectPage() {
           <textarea
             name="imageUrls"
             rows={3}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
             placeholder="One per line (or comma-separated)"
           />
         </label>
 
-        <button className="rounded-md bg-foreground px-4 py-2 text-sm text-background">
+        <button className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90">
           Create project
         </button>
       </form>

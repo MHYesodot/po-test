@@ -6,6 +6,34 @@ import { friendAction, toggleFollowUser } from "@/app/actions";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
+function FriendAvatar({
+  name,
+  username,
+  avatarUrl,
+}: {
+  name: string | null;
+  username: string;
+  avatarUrl: string | null;
+}) {
+  const label = name ?? username;
+  if (avatarUrl) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={avatarUrl} alt={label} className="h-10 w-10 rounded-full object-cover" />;
+  }
+
+  return (
+    <div
+      className="flex h-10 w-10 items-center justify-center rounded-full border border-border/60 bg-muted text-muted-foreground"
+      aria-label={label}
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M20 21a8 8 0 1 0-16 0" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" />
+      </svg>
+    </div>
+  );
+}
+
 export default async function FriendsPage({
   searchParams,
 }: {
@@ -28,18 +56,18 @@ export default async function FriendsPage({
     select: {
       requesterId: true,
       addresseeId: true,
-      requester: { select: { username: true, name: true } },
-      addressee: { select: { username: true, name: true } },
+      requester: { select: { username: true, name: true, avatarUrl: true } },
+      addressee: { select: { username: true, name: true, avatarUrl: true } },
     },
     orderBy: { updatedAt: "desc" },
   });
 
-  const myFriends: Array<{ username: string; name: string | null }> = [];
+  const myFriends: Array<{ username: string; name: string | null; avatarUrl: string | null }> = [];
   for (const f of accepted as Array<{
     requesterId: string;
     addresseeId: string;
-    requester: { username: string; name: string | null };
-    addressee: { username: string; name: string | null };
+    requester: { username: string; name: string | null; avatarUrl: string | null };
+    addressee: { username: string; name: string | null; avatarUrl: string | null };
   }>) {
     const u = f.requesterId === me.id ? f.addressee : f.requester;
     if (u.username !== me.username) myFriends.push(u);
@@ -120,14 +148,14 @@ export default async function FriendsPage({
           <h2 className="text-lg font-semibold">Incoming requests</h2>
           <div className="space-y-2">
             {(incoming as Array<{ id: string; requesterId: string; requester: { username: string; name: string | null } }>).map((r) => (
-              <div key={r.id} className="flex items-center justify-between rounded-md border border-black/[.08] p-3 text-sm dark:border-white/[.145]">
+              <div key={r.id} className="flex items-center justify-between rounded-md border border-border/60 bg-card p-3 text-sm">
                 <Link className="underline" href={`/u/${r.requester.username}`}>
                   {r.requester.name ?? r.requester.username}
                 </Link>
                 <form action={friendAction}>
                   <input type="hidden" name="targetUserId" value={r.requesterId} />
                   <input type="hidden" name="action" value="accept" />
-                  <button className="rounded-md bg-foreground px-3 py-2 text-sm text-background">
+                  <button className="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary/90">
                     Accept
                   </button>
                 </form>
@@ -142,11 +170,11 @@ export default async function FriendsPage({
           <h2 className="text-lg font-semibold">Outgoing requests</h2>
           <div className="space-y-2">
             {(outgoing as Array<{ id: string; addresseeId: string; addressee: { username: string; name: string | null } }>).map((r) => (
-              <div key={r.id} className="flex items-center justify-between rounded-md border border-black/[.08] p-3 text-sm dark:border-white/[.145]">
+              <div key={r.id} className="flex items-center justify-between rounded-md border border-border/60 bg-card p-3 text-sm">
                 <Link className="underline" href={`/u/${r.addressee.username}`}>
                   {r.addressee.name ?? r.addressee.username}
                 </Link>
-                <span className="text-zinc-600 dark:text-zinc-400">Pending</span>
+                <span className="text-muted-foreground">Pending</span>
               </div>
             ))}
           </div>
@@ -156,15 +184,21 @@ export default async function FriendsPage({
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">All friends</h2>
         {myFriends.length ? (
-          <div className="flex flex-wrap gap-2 text-sm">
-            {(myFriends as Array<{ username: string; name: string | null }>).map((u) => (
-              <Link key={u.username} href={`/u/${u.username}`} className="underline">
-                {u.name ?? u.username}
+          <div className="flex flex-wrap gap-2">
+            {(myFriends as Array<{ username: string; name: string | null; avatarUrl: string | null }>).map((u) => (
+              <Link
+                key={u.username}
+                href={`/u/${u.username}`}
+                className="rounded-full ring-offset-background transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                aria-label={u.name ?? u.username}
+                title={u.name ?? u.username}
+              >
+                <FriendAvatar name={u.name} username={u.username} avatarUrl={u.avatarUrl} />
               </Link>
             ))}
           </div>
         ) : (
-          <p className="text-zinc-600 dark:text-zinc-400">No friends yet.</p>
+          <p className="text-muted-foreground">No friends yet.</p>
         )}
       </section>
 
@@ -174,17 +208,15 @@ export default async function FriendsPage({
           <input
             name="q"
             defaultValue={q}
-            className="w-full rounded-md border border-black/[.08] bg-background px-3 py-2 text-sm dark:border-white/[.145]"
+            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
             placeholder="Search by username or name…"
           />
-          <button className="rounded-md bg-foreground px-4 py-2 text-sm text-background">
+          <button className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary/90">
             Search
           </button>
         </form>
 
-        {q && results.length === 0 ? (
-          <p className="text-zinc-600 dark:text-zinc-400">No results.</p>
-        ) : null}
+        {q && results.length === 0 ? <p className="text-muted-foreground">No results.</p> : null}
 
         {results.length ? (
           <div className="space-y-2">
@@ -195,7 +227,7 @@ export default async function FriendsPage({
               return (
                 <div
                   key={u.id}
-                  className="flex items-center justify-between gap-3 rounded-md border border-black/[.08] p-3 text-sm dark:border-white/[.145]"
+                  className="flex items-center justify-between gap-3 rounded-md border border-border/60 bg-card p-3 text-sm"
                 >
                   <Link className="underline" href={`/u/${u.username}`}>
                     {u.name ?? u.username}
@@ -203,14 +235,14 @@ export default async function FriendsPage({
 
                   <div className="flex items-center gap-2">
                     {status === "ACCEPTED" ? (
-                      <span className="text-zinc-600 dark:text-zinc-400">Friends</span>
+                      <span className="text-muted-foreground">Friends</span>
                     ) : status === "PENDING" ? (
-                      <span className="text-zinc-600 dark:text-zinc-400">Pending</span>
+                      <span className="text-muted-foreground">Pending</span>
                     ) : (
                       <form action={friendAction}>
                         <input type="hidden" name="targetUserId" value={u.id} />
                         <input type="hidden" name="action" value="request" />
-                        <button className="rounded-md bg-foreground px-3 py-2 text-sm text-background">
+                        <button className="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary/90">
                           Add friend
                         </button>
                       </form>
@@ -219,7 +251,7 @@ export default async function FriendsPage({
                     <form action={toggleFollowUser}>
                       <input type="hidden" name="targetUserId" value={u.id} />
                       <input type="hidden" name="returnTo" value={`/friends?q=${encodeURIComponent(q)}`} />
-                      <button className="rounded-md border border-black/[.08] px-3 py-2 text-sm dark:border-white/[.145]">
+                      <button className="rounded-md border border-border/60 bg-card px-3 py-2 text-sm transition-colors hover:bg-muted">
                         {isFollowing ? "Following" : "Follow"}
                       </button>
                     </form>

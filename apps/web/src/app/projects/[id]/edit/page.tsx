@@ -48,14 +48,14 @@ export default async function EditProjectPage({
         </Link>
       </div>
 
-      <form action={action} className="space-y-4" encType="multipart/form-data">
+      <form action={action} className="space-y-4">
         <label className="block">
           <span className="text-sm">Title</span>
           <input
             name="title"
             required
             defaultValue={project.title}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
           />
         </label>
 
@@ -65,7 +65,7 @@ export default async function EditProjectPage({
             name="description"
             rows={4}
             defaultValue={project.description ?? ""}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
           />
         </label>
 
@@ -74,7 +74,7 @@ export default async function EditProjectPage({
           <input
             name="liveUrl"
             defaultValue={project.liveUrl ?? ""}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
           />
         </label>
 
@@ -83,7 +83,7 @@ export default async function EditProjectPage({
           <input
             name="repoUrl"
             defaultValue={project.repoUrl ?? ""}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
           />
         </label>
 
@@ -91,7 +91,7 @@ export default async function EditProjectPage({
           <span className="text-sm">Visibility</span>
           <select
             name="visibility"
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
             defaultValue={project.visibility}
           >
             <option value="PRIVATE">Private (only me)</option>
@@ -107,7 +107,7 @@ export default async function EditProjectPage({
             name="topics"
             rows={2}
             defaultValue={topicsText}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
             placeholder="e.g. Fullstack, Next.js, Cloud"
           />
         </label>
@@ -118,7 +118,7 @@ export default async function EditProjectPage({
             name="excludeUsernames"
             rows={2}
             defaultValue={excludeText}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
             placeholder="One username per line (optional)"
           />
         </label>
@@ -129,7 +129,7 @@ export default async function EditProjectPage({
             name="coverImageFile"
             type="file"
             accept="image/*"
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 text-sm dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm"
           />
         </label>
 
@@ -138,7 +138,7 @@ export default async function EditProjectPage({
           <input
             name="coverImageUrl"
             defaultValue={project.coverImageUrl ?? ""}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
           />
         </label>
 
@@ -149,7 +149,7 @@ export default async function EditProjectPage({
             type="file"
             accept="image/*"
             multiple
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 text-sm dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm"
           />
         </label>
 
@@ -159,11 +159,11 @@ export default async function EditProjectPage({
             name="imageUrls"
             rows={3}
             defaultValue={project.imageUrls.join("\n")}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
           />
         </label>
 
-        <button className="rounded-md bg-foreground px-4 py-2 text-sm text-background">
+        <button className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90">
           Save
         </button>
       </form>

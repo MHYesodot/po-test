@@ -67,7 +67,7 @@ export default async function SpacePage({
       <div className="flex items-start justify-between gap-6">
         <div>
           <h1 className="text-2xl font-semibold">{space.name}</h1>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="text-sm text-muted-foreground">
             {space.type === "GROUP" ? "Group" : "Official page"} · owned by{" "}
             <Link className="underline" href={`/u/${space.owner.username}`}>
               {space.owner.name ?? space.owner.username}
@@ -86,7 +86,7 @@ export default async function SpacePage({
               <form action={toggleSpaceMembership}>
                 <input type="hidden" name="slug" value={space.slug} />
                 <input type="hidden" name="returnTo" value={`/spaces/${space.slug}`} />
-                <button className="rounded-md bg-foreground px-3 py-2 text-sm text-background">
+                <button className="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary/90">
                   {myMembership ? "Leave group" : "Join group"}
                 </button>
               </form>
@@ -94,7 +94,7 @@ export default async function SpacePage({
               <form action={toggleSpaceFollow}>
                 <input type="hidden" name="slug" value={space.slug} />
                 <input type="hidden" name="returnTo" value={`/spaces/${space.slug}`} />
-                <button className="rounded-md bg-foreground px-3 py-2 text-sm text-background">
+                <button className="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary/90">
                   {isFollowing ? "Unfollow" : "Follow"}
                 </button>
               </form>
@@ -102,7 +102,7 @@ export default async function SpacePage({
           ) : (
             <Link
               href="/auth"
-              className="rounded-md bg-foreground px-3 py-2 text-sm text-background"
+              className="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary/90"
             >
               Sign in
             </Link>
@@ -111,7 +111,7 @@ export default async function SpacePage({
           {isOwner ? (
             <Link
               href={`/spaces/${space.slug}/manage`}
-              className="rounded-md border border-black/[.08] px-3 py-2 text-sm dark:border-white/[.145]"
+              className="rounded-md border border-border/60 bg-card px-3 py-2 text-sm transition-colors hover:bg-muted"
             >
               Manage
             </Link>
@@ -122,7 +122,7 @@ export default async function SpacePage({
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">
           {space.type === "GROUP" ? "Members" : "Admins / editors"}
-          <span className="text-sm font-normal text-zinc-600 dark:text-zinc-400">
+          <span className="text-sm font-normal text-muted-foreground">
             {" "}({space._count.members})
           </span>
         </h2>
@@ -136,14 +136,14 @@ export default async function SpacePage({
             ))}
           </div>
         ) : (
-          <p className="text-zinc-600 dark:text-zinc-400">No members yet.</p>
+          <p className="text-muted-foreground">No members yet.</p>
         )}
       </section>
 
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">
           Followers
-          <span className="text-sm font-normal text-zinc-600 dark:text-zinc-400"> ({space._count.follows})</span>
+          <span className="text-sm font-normal text-muted-foreground"> ({space._count.follows})</span>
         </h2>
 
         {space.follows.length ? (
@@ -155,7 +155,7 @@ export default async function SpacePage({
             ))}
           </div>
         ) : (
-          <p className="text-zinc-600 dark:text-zinc-400">No followers yet.</p>
+          <p className="text-muted-foreground">No followers yet.</p>
         )}
       </section>
     </main>

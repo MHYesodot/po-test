@@ -29,7 +29,7 @@ export default async function NewPostPage() {
         </Link>
       </div>
 
-      <form action={createPost} className="space-y-4" encType="multipart/form-data">
+      <form action={createPost} className="space-y-4">
         <label className="block">
           <span className="text-sm">Content</span>
           <textarea

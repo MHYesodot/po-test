@@ -54,7 +54,7 @@ export default async function EditPostPage({
         </Link>
       </div>
 
-      <form action={action} className="space-y-4" encType="multipart/form-data">
+      <form action={action} className="space-y-4">
         <label className="block">
           <span className="text-sm">Content</span>
           <textarea

@@ -50,21 +50,21 @@ export default function AuthPage() {
   return (
     <main className="mx-auto max-w-md px-4 py-10">
       <h1 className="text-2xl font-semibold">Welcome</h1>
-      <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+      <p className="mt-2 text-sm text-muted-foreground">
         Sign in to share projects and posts.
       </p>
 
       <div className="mt-6 flex gap-2">
         <button
           type="button"
-          className={`rounded-md px-3 py-2 text-sm ${mode === "signin" ? "bg-foreground text-background" : "bg-black/[.04] dark:bg-white/[.08]"}`}
+          className={`rounded-md px-3 py-2 text-sm transition-colors ${mode === "signin" ? "bg-primary text-primary-foreground" : "bg-muted hover:bg-muted/80"}`}
           onClick={() => setMode("signin")}
         >
           Sign in
         </button>
         <button
           type="button"
-          className={`rounded-md px-3 py-2 text-sm ${mode === "signup" ? "bg-foreground text-background" : "bg-black/[.04] dark:bg-white/[.08]"}`}
+          className={`rounded-md px-3 py-2 text-sm transition-colors ${mode === "signup" ? "bg-primary text-primary-foreground" : "bg-muted hover:bg-muted/80"}`}
           onClick={() => setMode("signup")}
         >
           Sign up
@@ -79,7 +79,7 @@ export default function AuthPage() {
               <input
                 name="username"
                 required
-                className="mt-1 w-full rounded-md border bg-background px-3 py-2"
+                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
                 placeholder="michael"
               />
             </label>
@@ -87,7 +87,7 @@ export default function AuthPage() {
               <span className="text-sm">Name (optional)</span>
               <input
                 name="name"
-                className="mt-1 w-full rounded-md border bg-background px-3 py-2"
+                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
                 placeholder="Michael"
               />
             </label>
@@ -100,7 +100,7 @@ export default function AuthPage() {
             name="email"
             type="email"
             required
-            className="mt-1 w-full rounded-md border bg-background px-3 py-2"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
             placeholder="you@example.com"
           />
         </label>
@@ -111,7 +111,7 @@ export default function AuthPage() {
             name="password"
             type="password"
             required
-            className="mt-1 w-full rounded-md border bg-background px-3 py-2"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
             placeholder="••••••••"
           />
         </label>
@@ -120,7 +120,7 @@ export default function AuthPage() {
 
         <button
           disabled={loading}
-          className="w-full rounded-md bg-foreground px-3 py-2 text-sm text-background disabled:opacity-60"
+          className="w-full rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60"
         >
           {loading ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
         </button>

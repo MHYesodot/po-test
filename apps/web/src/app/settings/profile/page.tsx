@@ -47,7 +47,7 @@ export default async function ProfileSettingsPage() {
           <input
             name="name"
             defaultValue={me.name ?? ""}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
           />
         </label>
 
@@ -56,7 +56,7 @@ export default async function ProfileSettingsPage() {
           <input
             name="headline"
             defaultValue={me.headline ?? ""}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
             placeholder="e.g. Full-stack developer"
           />
         </label>
@@ -67,7 +67,7 @@ export default async function ProfileSettingsPage() {
             name="bio"
             rows={4}
             defaultValue={me.bio ?? ""}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
           />
         </label>
 
@@ -76,7 +76,7 @@ export default async function ProfileSettingsPage() {
           <input
             name="location"
             defaultValue={me.location ?? ""}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
           />
         </label>
 
@@ -85,7 +85,7 @@ export default async function ProfileSettingsPage() {
           <input
             name="websiteUrl"
             defaultValue={me.websiteUrl ?? ""}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
             placeholder="https://…"
           />
         </label>
@@ -95,7 +95,7 @@ export default async function ProfileSettingsPage() {
           <input
             name="githubUrl"
             defaultValue={me.githubUrl ?? ""}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
             placeholder="https://github.com/…"
           />
         </label>
@@ -105,7 +105,7 @@ export default async function ProfileSettingsPage() {
           <input
             name="linkedinUrl"
             defaultValue={me.linkedinUrl ?? ""}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
             placeholder="https://linkedin.com/in/…"
           />
         </label>
@@ -115,7 +115,7 @@ export default async function ProfileSettingsPage() {
           <input
             name="avatarUrl"
             defaultValue={me.avatarUrl ?? ""}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
             placeholder="https://…"
           />
         </label>
@@ -126,7 +126,7 @@ export default async function ProfileSettingsPage() {
             name="skills"
             rows={2}
             defaultValue={me.skills.join(", ")}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
             placeholder="e.g. TypeScript, Node.js, PostgreSQL"
           />
         </label>
@@ -137,7 +137,7 @@ export default async function ProfileSettingsPage() {
             name="interests"
             rows={2}
             defaultValue={interestsText}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
             placeholder="e.g. AI, Backend, UI"
           />
         </label>
@@ -148,12 +148,12 @@ export default async function ProfileSettingsPage() {
             name="followTopics"
             rows={2}
             defaultValue={followsText}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
             placeholder="e.g. React, DevOps, Rust"
           />
         </label>
 
-        <button className="rounded-md bg-foreground px-4 py-2 text-sm text-background">
+        <button className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary/90">
           Save
         </button>
       </form>
