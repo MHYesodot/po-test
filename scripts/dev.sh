@@ -86,5 +86,8 @@ fi
 echo "Applying Prisma migrations..." >&2
 npx prisma migrate dev --name dev
 
+echo "Generating Prisma client..." >&2
+npx prisma generate
+
 echo "Starting Next.js dev server..." >&2
 npm run dev

@@ -211,6 +211,13 @@ export default async function ProfilePage({
           </Link>
         ) : (
           <div className="flex flex-col gap-2">
+            <Link
+              href={`/messages/${profile.username}`}
+              className="rounded-md bg-foreground px-3 py-2 text-center text-sm text-background"
+            >
+              Message
+            </Link>
+
             <form action={toggleFollowUser}>
               <input type="hidden" name="targetUserId" value={profile.id} />
               <input type="hidden" name="returnTo" value={`/u/${profile.username}`} />

@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 type Me = {
+  id: string;
   username: string;
   name: string | null;
   avatarUrl: string | null;
@@ -73,6 +74,31 @@ function IconLogout({ className }: { className?: string }) {
   );
 }
 
+function IconBell({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M15 17H9m6 0h3l-1.5-1.5A2 2 0 0 1 16 14.09V11a4 4 0 0 0-8 0v3.09c0 .53-.21 1.04-.59 1.41L6 17h3"
+      />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M10 17a2 2 0 0 0 4 0" />
+    </svg>
+  );
+}
+
+function IconMessage({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v8Z"
+      />
+    </svg>
+  );
+}
+
 function Avatar({ me, className }: { me: Me; className?: string }) {
   const initial = (me.name ?? me.username ?? "?").trim().slice(0, 1).toUpperCase();
   if (me.avatarUrl) {
@@ -91,9 +117,68 @@ function Avatar({ me, className }: { me: Me; className?: string }) {
   );
 }
 
-export function AppNav({ me }: { me: Me | null }) {
+function UnreadDot() {
+  return (
+    <span
+      aria-hidden="true"
+      className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-background"
+    />
+  );
+}
+
+export function AppNav({
+  me,
+  unreadNotifications = 0,
+  unreadMessages = 0,
+}: {
+  me: Me | null;
+  unreadNotifications?: number;
+  unreadMessages?: number;
+}) {
   const pathname = usePathname();
   const [profileOpen, setProfileOpen] = useState(false);
+  const [unreadNotificationsState, setUnreadNotificationsState] = useState(unreadNotifications);
+  const [unreadMessagesState, setUnreadMessagesState] = useState(unreadMessages);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    setUnreadNotificationsState(unreadNotifications);
+  }, [unreadNotifications]);
+
+  useEffect(() => {
+    setUnreadMessagesState(unreadMessages);
+  }, [unreadMessages]);
+
+  useEffect(() => {
+    if (!me) return;
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    const handle = setTimeout(async () => {
+      try {
+        const res = await fetch("/api/unread-counts", {
+          signal: controller.signal,
+          headers: { accept: "application/json" },
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as { notifications: number; messages: number };
+        setUnreadNotificationsState(Number(data.notifications ?? 0));
+        setUnreadMessagesState(Number(data.messages ?? 0));
+      } catch (e) {
+        if ((e as { name?: string })?.name !== "AbortError") {
+          // best-effort only
+        }
+      }
+    }, 100);
+
+    return () => {
+      clearTimeout(handle);
+      controller.abort();
+    };
+  }, [me, pathname]);
 
   const items: NavItem[] = useMemo(() => {
     if (!me) return [];
@@ -101,6 +186,7 @@ export function AppNav({ me }: { me: Me | null }) {
       { key: "home", href: "/", label: "Home", icon: IconHome },
       { key: "projects", href: "/projects", label: "Projects", icon: IconFolder },
       { key: "friends", href: "/friends", label: "Friends", icon: IconUsers },
+      { key: "notifications", href: "/notifications", label: "Notifications", icon: IconBell },
       { key: "settings", href: "/settings/profile", label: "Settings", icon: IconSettings },
       {
         key: "logout",
@@ -116,6 +202,7 @@ export function AppNav({ me }: { me: Me | null }) {
     if (pathname === "/") return "home";
     if (pathname.startsWith("/projects")) return "projects";
     if (pathname.startsWith("/friends")) return "friends";
+    if (pathname.startsWith("/notifications")) return "notifications";
     if (pathname.startsWith("/settings")) return "settings";
     return null;
   }, [me, pathname]);
@@ -124,9 +211,24 @@ export function AppNav({ me }: { me: Me | null }) {
     <>
       <header className="border-b border-border/60 bg-background">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
-          <Link href="/" className="font-semibold">
-            Portfolio Network
-          </Link>
+          {!me ? (
+            <Link href="/" className="font-semibold">
+              Portfolio Network
+            </Link>
+          ) : (
+            <Link
+              href="/messages"
+              className="inline-flex items-center gap-2 rounded-md border border-border/60 bg-card px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted"
+              aria-label="Messages"
+              title="Messages"
+            >
+              <span className="relative inline-flex h-5 w-5 items-center justify-center">
+                {IconMessage({ className: "h-5 w-5" })}
+                {unreadMessagesState > 0 ? <UnreadDot /> : null}
+              </span>
+              <span className="hidden sm:inline">Messages</span>
+            </Link>
+          )}
 
           {!me ? (
             <Link
@@ -146,7 +248,12 @@ export function AppNav({ me }: { me: Me | null }) {
                     ? "border-border/60 bg-muted text-foreground"
                     : "border-border/60 bg-card text-muted-foreground hover:bg-muted";
 
-                  const iconEl = it.icon({ className: "h-4 w-4" });
+                  const iconEl = (
+                    <span className="relative inline-flex h-4 w-4 items-center justify-center">
+                      {it.icon({ className: "h-4 w-4" })}
+                      {it.key === "notifications" && unreadNotificationsState > 0 ? <UnreadDot /> : null}
+                    </span>
+                  );
                   if (it.href) {
                     return (
                       <Link key={it.key} href={it.href} className={cn(base, cls)}>
@@ -179,7 +286,7 @@ export function AppNav({ me }: { me: Me | null }) {
 
       {me ? (
         <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-border/60 bg-background sm:hidden">
-          <div className="mx-auto grid max-w-5xl grid-cols-5 px-2 py-2">
+          <div className="mx-auto grid max-w-5xl grid-cols-6 px-2 py-2">
             {items.map((it) => {
               const isActive = activeKey === it.key;
               const cls = cn(
@@ -187,7 +294,12 @@ export function AppNav({ me }: { me: Me | null }) {
                 isActive ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted",
               );
 
-              const iconEl = it.icon({ className: "h-5 w-5" });
+              const iconEl = (
+                <span className="relative inline-flex h-5 w-5 items-center justify-center">
+                  {it.icon({ className: "h-5 w-5" })}
+                  {it.key === "notifications" && unreadNotificationsState > 0 ? <UnreadDot /> : null}
+                </span>
+              );
               if (it.href) {
                 return (
                   <Link key={it.key} href={it.href} className={cls}>

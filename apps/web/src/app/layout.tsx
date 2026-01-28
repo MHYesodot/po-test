@@ -7,6 +7,8 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { AppNav } from "@/components/AppNav";
 
+const prismaAny = prisma as any;
+
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
@@ -32,16 +34,23 @@ export default async function RootLayout({
   const me = email
     ? await prisma.user.findUnique({
         where: { email },
-        select: { username: true, name: true, avatarUrl: true },
+        select: { id: true, username: true, name: true, avatarUrl: true },
       })
     : null;
+
+  const [unreadNotifications, unreadMessages] = me
+    ? await Promise.all([
+        prismaAny.notification.count({ where: { userId: me.id, readAt: null } }),
+        prismaAny.directMessage.count({ where: { recipientId: me.id, readAt: null } }),
+      ])
+    : [0, 0];
 
   return (
     <html lang="en">
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <AppNav me={me} />
+        <AppNav me={me} unreadNotifications={unreadNotifications} unreadMessages={unreadMessages} />
 
         <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 sm:pb-6 lg:px-8">
           {children}
