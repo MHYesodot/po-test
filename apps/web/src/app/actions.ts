@@ -213,7 +213,7 @@ export async function createProject(formData: FormData) {
 
   if (!title) throw new Error("Title is required");
 
-  await prisma.project.create({
+  const project = await prisma.project.create({
     data: {
       ownerId: me.id,
       title,
@@ -242,6 +242,16 @@ export async function createProject(formData: FormData) {
             }
           : undefined,
     },
+    select: { id: true, ownerId: true, createdAt: true },
+  });
+
+  await graph.upsertProject({ id: project.id, ownerId: project.ownerId, createdAt: project.createdAt });
+  await graph.logEvent({
+    userId: me.id,
+    type: "CREATE_PROJECT",
+    targetLabel: "Project",
+    targetId: project.id,
+    delta: 6,
   });
 
   revalidatePath(`/u/${me.username}`);
@@ -288,7 +298,7 @@ export async function createPost(formData: FormData) {
 
   if (!content) throw new Error("Content is required");
 
-  await prisma.post.create({
+  const post = await prisma.post.create({
     data: {
       authorId: me.id,
       content,
@@ -316,6 +326,16 @@ export async function createPost(formData: FormData) {
             }
           : undefined,
     },
+    select: { id: true, authorId: true, createdAt: true },
+  });
+
+  await graph.upsertPost({ id: post.id, authorId: post.authorId, createdAt: post.createdAt });
+  await graph.logEvent({
+    userId: me.id,
+    type: "CREATE_POST",
+    targetLabel: "Post",
+    targetId: post.id,
+    delta: 6,
   });
 
   revalidatePath("/");
@@ -331,6 +351,7 @@ export async function deletePost(formData: FormData) {
   if (!post || post.authorId !== me.id) throw new Error("Not allowed");
 
   await prisma.post.delete({ where: { id: postId } });
+  await graph.logEvent({ userId: me.id, type: "DELETE_POST", targetLabel: "Post", targetId: postId, delta: -2 });
   revalidatePath("/");
   redirect("/");
 }
@@ -424,6 +445,12 @@ export async function updatePost(postId: string, formData: FormData) {
     }),
   ]);
 
+  const post = await prisma.post.findUnique({ where: { id: postId }, select: { id: true, authorId: true, createdAt: true } });
+  if (post) {
+    await graph.upsertPost({ id: post.id, authorId: post.authorId, createdAt: post.createdAt });
+    await graph.logEvent({ userId: me.id, type: "UPDATE_POST", targetLabel: "Post", targetId: post.id, delta: 2 });
+  }
+
   revalidatePath("/");
   redirect("/");
 }
@@ -501,6 +528,12 @@ export async function updateProject(projectId: string, formData: FormData) {
     }),
   ]);
 
+  const project = await prisma.project.findUnique({ where: { id: projectId }, select: { id: true, ownerId: true, createdAt: true } });
+  if (project) {
+    await graph.upsertProject({ id: project.id, ownerId: project.ownerId, createdAt: project.createdAt });
+    await graph.logEvent({ userId: me.id, type: "UPDATE_PROJECT", targetLabel: "Project", targetId: project.id, delta: 2 });
+  }
+
   revalidatePath(`/u/${me.username}`);
   redirect(`/u/${me.username}`);
 }
@@ -548,6 +581,7 @@ export async function friendAction(formData: FormData) {
     });
 
     await graph.friend(me.id, targetUserId);
+    await graph.logEvent({ userId: me.id, type: "FRIEND_ACCEPT", targetLabel: "User", targetId: targetUserId, delta: 5 });
   } else {
     throw new Error("Unknown action");
   }
@@ -572,9 +606,11 @@ export async function toggleFollowUser(formData: FormData) {
   if (existing) {
     await prisma.userFollow.delete({ where: { id: existing.id } });
     await graph.unfollowUser(me.id, targetUserId);
+    await graph.logEvent({ userId: me.id, type: "UNFOLLOW_USER", targetLabel: "User", targetId: targetUserId, delta: -2 });
   } else {
     await prisma.userFollow.create({ data: { followerId: me.id, followingId: targetUserId } });
     await graph.followUser(me.id, targetUserId);
+    await graph.logEvent({ userId: me.id, type: "FOLLOW_USER", targetLabel: "User", targetId: targetUserId, delta: 3 });
   }
 
   const target = await prisma.user.findUnique({ where: { id: targetUserId }, select: { username: true } });
@@ -659,9 +695,11 @@ export async function togglePostLike(formData: FormData) {
   if (existing) {
     await prisma.postLike.delete({ where: { id: existing.id } });
     await graph.unlikePost(me.id, postId);
+    await graph.logEvent({ userId: me.id, type: "UNLIKE_POST", targetLabel: "Post", targetId: postId, delta: -3 });
   } else {
     await prisma.postLike.create({ data: { postId, userId: me.id } });
     await graph.likePost(me.id, postId);
+    await graph.logEvent({ userId: me.id, type: "LIKE_POST", targetLabel: "Post", targetId: postId, delta: 5 });
   }
 
   revalidatePath(returnTo ?? "/");
@@ -682,6 +720,7 @@ export async function addPostComment(formData: FormData) {
   });
 
   await graph.commentPost(me.id, postId);
+  await graph.logEvent({ userId: me.id, type: "COMMENT_POST", targetLabel: "Post", targetId: postId, delta: 4 });
 
   revalidatePath(returnTo ?? "/");
   redirect(returnTo ?? "/");
@@ -702,9 +741,11 @@ export async function toggleProjectLike(formData: FormData) {
   if (existing) {
     await prisma.projectLike.delete({ where: { id: existing.id } });
     await graph.unlikeProject(me.id, projectId);
+    await graph.logEvent({ userId: me.id, type: "UNLIKE_PROJECT", targetLabel: "Project", targetId: projectId, delta: -3 });
   } else {
     await prisma.projectLike.create({ data: { projectId, userId: me.id } });
     await graph.likeProject(me.id, projectId);
+    await graph.logEvent({ userId: me.id, type: "LIKE_PROJECT", targetLabel: "Project", targetId: projectId, delta: 5 });
   }
 
   revalidatePath(returnTo ?? `/u/${me.username}`);
@@ -725,6 +766,7 @@ export async function addProjectComment(formData: FormData) {
   });
 
   await graph.commentProject(me.id, projectId);
+  await graph.logEvent({ userId: me.id, type: "COMMENT_PROJECT", targetLabel: "Project", targetId: projectId, delta: 4 });
 
   revalidatePath(returnTo ?? `/u/${me.username}`);
   redirect(returnTo ?? `/u/${me.username}`);

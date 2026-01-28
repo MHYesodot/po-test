@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { graph } from "@/lib/graph";
 import { addPostComment, deletePost, togglePostLike } from "@/app/actions";
 
 export default async function Home() {
@@ -34,6 +35,11 @@ export default async function Home() {
       </main>
     );
   }
+
+  await graph.logEvent({ userId: me.id, type: "VIEW_FEED" });
+
+  const recommendedIds = await graph.recommendPostIds(me.id, 25);
+  const recommendedSet = new Set(recommendedIds);
 
   const friendships = await prisma.friendship.findMany({
     where: {
@@ -130,6 +136,8 @@ export default async function Home() {
     },
   });
 
+  type FeedPost = (typeof rawPosts)[number];
+
   const friendSet = new Set(friendIds);
   const followingSet = new Set(followingIds);
 
@@ -145,7 +153,8 @@ export default async function Home() {
         (followingSet.has(p.authorId) ? 50 : 0) +
         interestMatches * 30 +
         followMatches * 20 +
-        activityMatches * 10;
+        activityMatches * 10 +
+        (recommendedSet.has(p.id) ? 60 : 0);
 
       return { post: p, score };
     })
@@ -155,6 +164,44 @@ export default async function Home() {
     })
     .slice(0, 50)
     .map((x) => x.post);
+
+  const missingRecommended = recommendedIds.filter((id) => !posts.some((p) => p.id === id)).slice(0, 15);
+  const extraRecommended =
+    missingRecommended.length > 0
+      ? await prisma.post.findMany({
+          where: {
+            id: { in: missingRecommended },
+            OR: [
+              { authorId: me.id, visibility: "PRIVATE" },
+              { authorId: { in: allowedAuthorIds }, visibility: "FRIENDS" },
+              { visibility: "PUBLIC" },
+              { visibility: "PUBLIC_EXCEPT", visibilityExclusions: { none: { userId: me.id } } },
+            ],
+          },
+          include: {
+            author: { select: { username: true, name: true, avatarUrl: true } },
+            project: { select: { id: true, title: true, ownerId: true } },
+            topics: { include: { topic: { select: { name: true, slug: true } } } },
+            likes: { where: { userId: me.id }, select: { id: true } },
+            comments: {
+              take: 3,
+              orderBy: { createdAt: "desc" },
+              include: { author: { select: { username: true, name: true } } },
+            },
+            _count: { select: { likes: true, comments: true } },
+          },
+        })
+      : [];
+
+  const extraById = new Map(extraRecommended.map((p) => [p.id, p] as const));
+  const recommendedOrdered: FeedPost[] = recommendedIds
+    .map((id): FeedPost | undefined => extraById.get(id) ?? posts.find((p) => p.id === id))
+    .filter((p): p is FeedPost => Boolean(p));
+
+  const merged: FeedPost[] = [
+    ...recommendedOrdered,
+    ...posts.filter((p) => !recommendedSet.has(p.id)),
+  ].slice(0, 50);
 
   return (
     <main className="space-y-6">
@@ -168,11 +215,11 @@ export default async function Home() {
         </Link>
       </div>
 
-      {posts.length === 0 ? (
+      {merged.length === 0 ? (
         <p className="text-zinc-600 dark:text-zinc-400">No posts yet.</p>
       ) : (
         <div className="space-y-4">
-          {posts.map((p) => (
+          {merged.map((p) => (
             <article
               key={p.id}
               className="rounded-lg border border-black/[.08] p-4 dark:border-white/[.145]"
