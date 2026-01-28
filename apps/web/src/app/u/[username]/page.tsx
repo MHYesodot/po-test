@@ -177,6 +177,18 @@ export default async function ProfilePage({
     reactionByProjectId.set(g.projectId, arr);
   }
 
+  const topLevelProjectCommentGroups = projectIds.length
+    ? await prisma.projectComment.groupBy({
+        by: ["projectId"],
+        where: { projectId: { in: projectIds }, parentId: null },
+        _count: { _all: true },
+      })
+    : [];
+  const topLevelProjectCommentCountByProjectId = new Map<string, number>();
+  for (const g of topLevelProjectCommentGroups) {
+    topLevelProjectCommentCountByProjectId.set(g.projectId, Number(g._count._all ?? 0));
+  }
+
   return (
     <main className="space-y-6">
       <div className="flex items-start justify-between gap-6">
@@ -403,7 +415,7 @@ export default async function ProfilePage({
                         toggleAction={toggleProjectLike}
                       />
                       <span className="text-muted-foreground">
-                        Comments: {p._count.comments}
+                        Comments: {topLevelProjectCommentCountByProjectId.get(p.id) ?? 0}
                       </span>
                     </div>
 

@@ -44,6 +44,8 @@ enum NotificationType {
   FOLLOWED_YOU
   POST_LIKED
   POST_COMMENTED
+  POST_REPOSTED
+  POST_SHARED
   PROJECT_LIKED
   PROJECT_COMMENTED
   DM
@@ -274,6 +276,7 @@ model Post {
   id        String   @id @default(cuid())
   authorId  String
   projectId String?
+  repostOfId String?
   content   String
   imageUrls String[]
   videoUrl  String?
@@ -283,9 +286,12 @@ model Post {
   attachmentMime String?
   visibility Visibility @default(PUBLIC)
   createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
 
   author  User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
   project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  repostOf Post?   @relation("PostReposts", fields: [repostOfId], references: [id], onDelete: SetNull)
+  reposts  Post[]  @relation("PostReposts")
   topics PostTopic[]
   likes PostLike[]
   comments PostComment[]
@@ -293,6 +299,7 @@ model Post {
 
   @@index([authorId, createdAt])
   @@index([projectId])
+  @@index([repostOfId, createdAt])
 }
 
 model PostTopic {

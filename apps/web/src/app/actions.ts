@@ -233,6 +233,8 @@ async function notify(args: {
     | "FOLLOWED_YOU"
     | "POST_LIKED"
     | "POST_COMMENTED"
+    | "POST_REPOSTED"
+    | "POST_SHARED"
     | "PROJECT_LIKED"
     | "PROJECT_COMMENTED"
     | "DM";
@@ -579,6 +581,71 @@ export async function deletePost(formData: FormData) {
   redirect("/");
 }
 
+export async function repostPost(formData: FormData) {
+  const me = await requireUser();
+  const postId = String(formData.get("postId") ?? "").trim();
+  const returnTo = String(formData.get("returnTo") ?? "/").trim() || "/";
+  const content = String(formData.get("content") ?? "").trim();
+  if (!postId) throw new Error("Missing postId");
+
+  const exists = await prisma.post.findUnique({
+    where: { id: postId },
+    select: { id: true, authorId: true, repostOfId: true },
+  });
+  if (!exists) throw new Error("Post not found");
+
+  const originalPostId = exists.repostOfId ?? exists.id;
+
+  const post = await prisma.post.create({
+    data: {
+      authorId: me.id,
+      repostOfId: originalPostId,
+      content,
+      visibility: "PUBLIC",
+    },
+    select: { id: true, authorId: true, createdAt: true },
+  });
+
+  const original = await prisma.post.findUnique({ where: { id: originalPostId }, select: { authorId: true } });
+  if (original && original.authorId !== me.id) {
+    await notify({
+      userId: original.authorId,
+      actorId: me.id,
+      type: "POST_REPOSTED",
+      title: "Your post was reposted",
+      body: `${me.name ?? me.username} reposted your post`,
+      href: `/#post-${originalPostId}`,
+    });
+  }
+
+  await graph.upsertPost({ id: post.id, authorId: post.authorId, createdAt: post.createdAt });
+  await graph.logEvent({ userId: me.id, type: "CREATE_POST", targetLabel: "Post", targetId: post.id, delta: 2 });
+
+  revalidatePath("/");
+  await setToast("Reposted");
+  redirect(returnTo);
+}
+
+export async function sharePost(postId: string) {
+  const me = await requireUser();
+  const id = String(postId ?? "").trim();
+  if (!id) throw new Error("Missing postId");
+
+  const post = await prisma.post.findUnique({ where: { id }, select: { id: true, authorId: true } });
+  if (!post) throw new Error("Post not found");
+
+  if (post.authorId !== me.id) {
+    await notify({
+      userId: post.authorId,
+      actorId: me.id,
+      type: "POST_SHARED",
+      title: "Your post was shared",
+      body: `${me.name ?? me.username} shared your post`,
+      href: `/#post-${id}`,
+    });
+  }
+}
+
 export async function deleteProject(formData: FormData) {
   const me = await requireUser();
   const projectId = String(formData.get("projectId") ?? "").trim();
@@ -678,6 +745,60 @@ export async function updatePost(postId: string, formData: FormData) {
   revalidatePath("/");
   await setToast("Post updated");
   redirect("/");
+}
+
+export async function updatePostContent(formData: FormData) {
+  const me = await requireUser();
+  const postId = String(formData.get("postId") ?? "").trim();
+  const returnTo = String(formData.get("returnTo") ?? "/").trim() || "/";
+  const content = String(formData.get("content") ?? "").trim();
+  if (!postId) throw new Error("Missing postId");
+  if (!content) throw new Error("Content is required");
+
+  const existing = await prisma.post.findUnique({ where: { id: postId }, select: { authorId: true } });
+  if (!existing || existing.authorId !== me.id) throw new Error("Not allowed");
+
+  await prisma.post.update({ where: { id: postId }, data: { content } });
+
+  revalidatePath("/");
+  await setToast("Post updated");
+  redirect(returnTo);
+}
+
+export async function updatePostComposer(formData: FormData) {
+  const me = await requireUser();
+  const postId = String(formData.get("postId") ?? "").trim();
+  const returnTo = String(formData.get("returnTo") ?? "/").trim() || "/";
+  const content = String(formData.get("content") ?? "").trim();
+  if (!postId) throw new Error("Missing postId");
+  if (!content) throw new Error("Content is required");
+
+  const existing = await prisma.post.findUnique({
+    where: { id: postId },
+    select: { authorId: true, imageUrls: true },
+  });
+  if (!existing || existing.authorId !== me.id) throw new Error("Not allowed");
+
+  const keepImageUrls = Array.from(formData.getAll("keepImageUrls")).map((x) => String(x ?? "").trim()).filter(Boolean);
+  const allowedKeep = new Set(existing.imageUrls);
+  const kept = keepImageUrls.filter((u) => allowedKeep.has(u));
+
+  const uploadedImages = await saveUploadedFiles({
+    userId: me.id,
+    kind: "images",
+    files: formData.getAll("imageFiles"),
+  });
+
+  const imageUrls = [...kept, ...uploadedImages].slice(0, 10);
+
+  await prisma.post.update({
+    where: { id: postId },
+    data: { content, imageUrls },
+  });
+
+  revalidatePath("/");
+  await setToast("Post updated");
+  redirect(returnTo);
 }
 
 export async function updateProject(projectId: string, formData: FormData) {

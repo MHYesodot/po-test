@@ -50,10 +50,11 @@ type Props = {
   topReactions: ReactionType[];
   totalCount: number;
   toggleAction: (formData: FormData) => Promise<void>;
+  variant?: "default" | "toolbar";
 };
 
 export function ReactionsWidget(props: Props) {
-  const { targetType, targetId, returnTo, myReaction, topReactions, totalCount, toggleAction } = props;
+  const { targetType, targetId, returnTo, myReaction, topReactions, totalCount, toggleAction, variant = "default" } = props;
 
   const [panelOpen, setPanelOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -120,27 +121,35 @@ export function ReactionsWidget(props: Props) {
             }
           }}
         >
-          <summary className="ui-action list-none cursor-pointer">
+          <summary className={cn("ui-action list-none cursor-pointer", variant === "toolbar" ? "flex w-full items-center justify-center gap-2 py-2" : "")}>
             <span className="inline-flex items-center gap-2">
-              <span className="inline-flex items-center">
-                {stack.map((m, idx) => (
-                  <span
-                    key={m.key}
-                    className={cn(
-                      "inline-flex h-5 w-5 items-center justify-center rounded-full bg-card ring-1 ring-border",
-                      idx === 0 ? "" : "-ml-2",
-                    )}
-                    title={m.label}
-                    aria-label={m.label}
-                  >
-                    <span className="text-sm leading-none">{m.emoji}</span>
-                  </span>
-                ))}
-              </span>
+              {variant !== "toolbar" ? (
+                <span className="inline-flex items-center">
+                  {stack.map((m, idx) => (
+                    <span
+                      key={m.key}
+                      className={cn(
+                        "inline-flex h-5 w-5 items-center justify-center rounded-full bg-card ring-1 ring-border",
+                        idx === 0 ? "" : "-ml-2",
+                      )}
+                      title={m.label}
+                      aria-label={m.label}
+                    >
+                      <span className="text-sm leading-none">{m.emoji}</span>
+                    </span>
+                  ))}
+                </span>
+              ) : (
+                <span aria-hidden="true">{currentMeta?.emoji ?? "👍"}</span>
+              )}
+
               <span className="text-sm">
-                {currentMeta ? `${currentMeta.emoji} ${currentMeta.label}` : "React"}
+                {variant === "toolbar" ? "Like" : (currentMeta ? `${currentMeta.emoji} ${currentMeta.label}` : "React")}
               </span>
-              <span className="text-sm text-muted-foreground">{formatCount(totalCount)}</span>
+
+              {variant !== "toolbar" ? (
+                <span className="text-sm text-muted-foreground">{formatCount(totalCount)}</span>
+              ) : null}
             </span>
           </summary>
 

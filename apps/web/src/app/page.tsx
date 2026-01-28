@@ -4,21 +4,37 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { graph } from "@/lib/graph";
-import { addPostComment, createPost, deletePost, togglePostCommentReaction, togglePostLike } from "@/app/actions";
+import {
+  addPostComment,
+  createPost,
+  deletePost,
+  repostPost,
+  sharePost,
+  toggleFollowUser,
+  togglePostCommentReaction,
+  togglePostLike,
+} from "@/app/actions";
 import { CreatePostWidget } from "@/components/CreatePostWidget";
-import { ReactionsWidget } from "@/components/ReactionsWidget";
+import { PostFooter } from "@/components/PostFooter";
 
 import type { ReactionType } from "@prisma/client";
 
-const COMMENT_REACTIONS = ["LIKE", "LOVE", "CELEBRATE", "SUPPORT", "INSIGHTFUL", "FUNNY"] as const;
-const COMMENT_REACTION_META: Record<(typeof COMMENT_REACTIONS)[number], { emoji: string; label: string }> = {
-  LIKE: { emoji: "👍", label: "Like" },
-  LOVE: { emoji: "❤️", label: "Love" },
-  CELEBRATE: { emoji: "🎉", label: "Celebrate" },
-  SUPPORT: { emoji: "🙏", label: "Support" },
-  INSIGHTFUL: { emoji: "💡", label: "Insightful" },
-  FUNNY: { emoji: "😂", label: "Funny" },
-};
+function formatTimeAgo(d: Date) {
+  const seconds = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
+  if (seconds < 60) return `${seconds}s ago`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d ago`;
+  const weeks = Math.floor(days / 7);
+  if (weeks < 5) return `${weeks}w ago`;
+  const months = Math.floor(days / 30);
+  if (months < 12) return `${months}mo ago`;
+  const years = Math.floor(days / 365);
+  return `${years}y ago`;
+}
 
 export default async function Home() {
   const session = await getServerSession(authOptions);
@@ -140,8 +156,15 @@ export default async function Home() {
     orderBy: { createdAt: "desc" },
     take: 200,
     include: {
-      author: { select: { username: true, name: true, avatarUrl: true } },
+      author: { select: { username: true, name: true, avatarUrl: true, headline: true } },
       project: { select: { id: true, title: true, ownerId: true } },
+      repostOf: {
+        include: {
+          author: { select: { username: true, name: true, avatarUrl: true, headline: true } },
+          project: { select: { id: true, title: true, ownerId: true } },
+          topics: { include: { topic: { select: { name: true, slug: true } } } },
+        },
+      },
       topics: { include: { topic: { select: { name: true, slug: true } } } },
       likes: { where: { userId: me.id }, select: { id: true, reaction: true } },
       comments: {
@@ -150,17 +173,7 @@ export default async function Home() {
         orderBy: { createdAt: "desc" },
         include: {
           author: { select: { username: true, name: true } },
-          reactions: { where: { userId: me.id }, select: { reaction: true } },
           _count: { select: { reactions: true, replies: true } },
-          replies: {
-            take: 2,
-            orderBy: { createdAt: "desc" },
-            include: {
-              author: { select: { username: true, name: true } },
-              reactions: { where: { userId: me.id }, select: { reaction: true } },
-              _count: { select: { reactions: true } },
-            },
-          },
         },
       },
       _count: { select: { likes: true, comments: true } },
@@ -211,8 +224,15 @@ export default async function Home() {
             ],
           },
           include: {
-            author: { select: { username: true, name: true, avatarUrl: true } },
+            author: { select: { username: true, name: true, avatarUrl: true, headline: true } },
             project: { select: { id: true, title: true, ownerId: true } },
+            repostOf: {
+              include: {
+                author: { select: { username: true, name: true, avatarUrl: true, headline: true } },
+                project: { select: { id: true, title: true, ownerId: true } },
+                topics: { include: { topic: { select: { name: true, slug: true } } } },
+              },
+            },
             topics: { include: { topic: { select: { name: true, slug: true } } } },
             likes: { where: { userId: me.id }, select: { id: true, reaction: true } },
             comments: {
@@ -221,17 +241,7 @@ export default async function Home() {
               orderBy: { createdAt: "desc" },
               include: {
                 author: { select: { username: true, name: true } },
-                reactions: { where: { userId: me.id }, select: { reaction: true } },
                 _count: { select: { reactions: true, replies: true } },
-                replies: {
-                  take: 2,
-                  orderBy: { createdAt: "desc" },
-                  include: {
-                    author: { select: { username: true, name: true } },
-                    reactions: { where: { userId: me.id }, select: { reaction: true } },
-                    _count: { select: { reactions: true } },
-                  },
-                },
               },
             },
             _count: { select: { likes: true, comments: true } },
@@ -264,6 +274,18 @@ export default async function Home() {
     reactionByPostId.set(g.postId, arr);
   }
 
+  const topLevelCommentGroups = postIds.length
+    ? await prisma.postComment.groupBy({
+        by: ["postId"],
+        where: { postId: { in: postIds }, parentId: null },
+        _count: { _all: true },
+      })
+    : [];
+  const topLevelCommentCountByPostId = new Map<string, number>();
+  for (const g of topLevelCommentGroups) {
+    topLevelCommentCountByPostId.set(g.postId, Number(g._count._all ?? 0));
+  }
+
   return (
     <main className="space-y-6">
       <CreatePostWidget
@@ -278,33 +300,62 @@ export default async function Home() {
           {merged.map((p) => (
             <article
               key={p.id}
+              id={`post-${p.id}`}
               className="ui-card-padded"
             >
-              <div className="flex items-center justify-between gap-3">
-                <Link
-                  href={`/u/${p.author.username}`}
-                  className="font-medium hover:underline"
-                >
-                  {p.author.name ?? p.author.username}
-                </Link>
-                <div className="flex items-center gap-3">
-                  <time className="text-xs text-muted-foreground">
-                    {p.createdAt.toLocaleString()}
-                  </time>
-                  {p.authorId === me.id ? (
-                    <div className="flex items-center gap-2 text-xs">
-                      <Link href={`/post/${p.id}/edit`} className="ui-action">
-                        Edit
-                      </Link>
-                      <form action={deletePost}>
-                        <input type="hidden" name="postId" value={p.id} />
-                        <button type="submit" className="ui-action">
-                          Delete
-                        </button>
-                      </form>
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  {p.author.avatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={p.author.avatarUrl} alt="" className="h-10 w-10 rounded-full object-cover" />
+                  ) : (
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full border border-border/60 bg-muted text-sm font-medium">
+                      {(p.author.name ?? p.author.username ?? "?").trim().slice(0, 1).toUpperCase()}
                     </div>
-                  ) : null}
+                  )}
+
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-2">
+                      <Link href={`/u/${p.author.username}`} className="font-medium hover:underline">
+                        {p.author.name ?? p.author.username}
+                      </Link>
+                      <span className="text-sm text-muted-foreground">@{p.author.username}</span>
+
+                      {p.authorId !== me.id ? (
+                        <form action={toggleFollowUser} className="ml-1">
+                          <input type="hidden" name="targetUserId" value={p.authorId} />
+                          <input type="hidden" name="returnTo" value="/" />
+                          <button type="submit" className="ui-action text-sm">
+                            {followingSet.has(p.authorId) ? "Following" : "Follow"}
+                          </button>
+                        </form>
+                      ) : null}
+                    </div>
+                    {p.author.headline ? (
+                      <div className="text-sm text-muted-foreground">{p.author.headline}</div>
+                    ) : null}
+                    <div className="text-xs text-muted-foreground">
+                      <time>{formatTimeAgo(p.createdAt)}</time>
+                      {p.updatedAt.getTime() > p.createdAt.getTime() ? (
+                        <span className="ml-2">נערך</span>
+                      ) : null}
+                    </div>
+                  </div>
                 </div>
+
+                {p.authorId === me.id ? (
+                  <div className="flex items-center gap-2 text-xs">
+                    <Link href={`/post/${p.id}/edit`} className="ui-action">
+                      Edit
+                    </Link>
+                    <form action={deletePost}>
+                      <input type="hidden" name="postId" value={p.id} />
+                      <button type="submit" className="ui-action">
+                        Delete
+                      </button>
+                    </form>
+                  </div>
+                ) : null}
               </div>
 
               {p.project ? (
@@ -313,7 +364,119 @@ export default async function Home() {
                 </p>
               ) : null}
 
-              <p className="mt-3 whitespace-pre-wrap">{p.content}</p>
+              {p.content ? <p className="mt-3 whitespace-pre-wrap">{p.content}</p> : null}
+
+              {p.repostOf ? (
+                <div className="mt-3">
+                  <div className="mb-2 text-sm text-muted-foreground">
+                    <span className="mr-2" aria-hidden="true">🔁</span>
+                    <span>
+                      Repost ·{" "}
+                      <Link href={`/#post-${p.repostOf.id}`} className="ui-link">
+                        View original
+                      </Link>
+                    </span>
+                  </div>
+
+                  <div className="rounded-md border border-border bg-card p-3">
+                    <div className="flex items-start gap-3">
+                      {p.repostOf.author.avatarUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={p.repostOf.author.avatarUrl}
+                          alt=""
+                          className="h-9 w-9 rounded-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-9 w-9 items-center justify-center rounded-full border border-border/60 bg-muted text-sm font-medium">
+                          {(p.repostOf.author.name ?? p.repostOf.author.username ?? "?")
+                            .trim()
+                            .slice(0, 1)
+                            .toUpperCase()}
+                        </div>
+                      )}
+
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-x-2">
+                          <Link href={`/u/${p.repostOf.author.username}`} className="font-medium hover:underline">
+                            {p.repostOf.author.name ?? p.repostOf.author.username}
+                          </Link>
+                          <span className="text-sm text-muted-foreground">@{p.repostOf.author.username}</span>
+                        </div>
+                        {p.repostOf.author.headline ? (
+                          <div className="text-sm text-muted-foreground">{p.repostOf.author.headline}</div>
+                        ) : null}
+                        <time className="text-xs text-muted-foreground">
+                          {formatTimeAgo(p.repostOf.createdAt)}
+                          {p.repostOf.updatedAt.getTime() > p.repostOf.createdAt.getTime() ? (
+                            <span className="ml-2">נערך</span>
+                          ) : null}
+                        </time>
+                      </div>
+                    </div>
+
+                    {p.repostOf.project ? (
+                      <p className="mt-1 text-sm text-muted-foreground">Project: {p.repostOf.project.title}</p>
+                    ) : null}
+
+                    <p className="mt-3 whitespace-pre-wrap">{p.repostOf.content}</p>
+
+                    {p.repostOf.topics.length ? (
+                      <p className="mt-2 text-sm text-muted-foreground">
+                        Topics: {p.repostOf.topics.map((t) => t.topic.name).join(", ")}
+                      </p>
+                    ) : null}
+
+                    {p.repostOf.imageUrls.length ? (
+                      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {p.repostOf.imageUrls.map((url) => (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            key={url}
+                            src={url}
+                            alt="Post image"
+                            className="w-full rounded-md border border-border object-cover"
+                          />
+                        ))}
+                      </div>
+                    ) : null}
+
+                    {p.repostOf.videoUrl ? (
+                      <div className="mt-3">
+                        <video
+                          className="w-full rounded-md border border-border"
+                          controls
+                          playsInline
+                          preload="metadata"
+                          src={p.repostOf.videoUrl}
+                        >
+                          <a href={p.repostOf.videoUrl} target="_blank" rel="noreferrer" className="ui-link">
+                            {p.repostOf.videoUrl}
+                          </a>
+                        </video>
+                      </div>
+                    ) : null}
+
+                    {p.repostOf.audioUrl ? (
+                      <p className="mt-2 text-sm">
+                        Audio: {" "}
+                        <a href={p.repostOf.audioUrl} target="_blank" rel="noreferrer" className="ui-link">
+                          {p.repostOf.audioUrl}
+                        </a>
+                      </p>
+                    ) : null}
+
+                    {p.repostOf.attachmentUrl ? (
+                      <p className="mt-2 text-sm">
+                        Attachment: {" "}
+                        <a href={p.repostOf.attachmentUrl} target="_blank" rel="noreferrer" className="ui-link">
+                          {p.repostOf.attachmentName || p.repostOf.attachmentUrl}
+                        </a>
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
 
               {p.topics.length ? (
                 <p className="mt-2 text-sm text-muted-foreground">
@@ -379,141 +542,36 @@ export default async function Home() {
                 </p>
               ) : null}
 
-              <div className="mt-4 flex items-center gap-4 text-sm">
-                <ReactionsWidget
-                  targetType="post"
-                  targetId={p.id}
-                  returnTo="/"
-                  myReaction={p.likes[0]?.reaction ?? null}
-                  topReactions={(reactionByPostId.get(p.id) ?? [])
-                    .slice()
-                    .sort((a, b) => b.count - a.count)
-                    .map((x) => x.reaction)
-                    .slice(0, 3)}
-                  totalCount={p._count.likes}
-                  toggleAction={togglePostLike}
-                />
-                <span className="text-muted-foreground">
-                  Comments: {p._count.comments}
-                </span>
-              </div>
-
-              <form action={addPostComment} className="mt-3 flex gap-2">
-                <input type="hidden" name="postId" value={p.id} />
-                <input type="hidden" name="returnTo" value="/" />
-                <input
-                  name="content"
-                  className="ui-input"
-                  placeholder="Write a comment…"
-                />
-                <button type="submit" className="ui-btn ui-btn-primary">
-                  Send
-                </button>
-              </form>
-
-              {p.comments.length ? (
-                <div className="mt-3 space-y-2">
-                  {p.comments
+              <PostFooter
+                postId={p.id}
+                returnTo="/"
+                likeCount={p._count.likes}
+                commentCount={topLevelCommentCountByPostId.get(p.id) ?? 0}
+                myReaction={p.likes[0]?.reaction ?? null}
+                topReactions={(reactionByPostId.get(p.id) ?? [])
+                  .slice()
+                  .sort((a, b) => b.count - a.count)
+                  .map((x) => x.reaction)
+                  .slice(0, 3)}
+                toggleLikeAction={togglePostLike}
+                initialComments={
+                  p.comments
                     .slice()
                     .reverse()
-                    .map((c) => (
-                      <div key={c.id} className="rounded-md border border-border/60 bg-card p-2 text-sm">
-                        <div>
-                          <span className="font-medium">
-                            {c.author.name ?? c.author.username}
-                          </span>
-                          <span className="text-muted-foreground">: </span>
-                          <span>{c.content}</span>
-                        </div>
-
-                        <div className="mt-2 flex items-center justify-between gap-3">
-                          <form action={togglePostCommentReaction}>
-                            <input type="hidden" name="commentId" value={c.id} />
-                            <input type="hidden" name="returnTo" value="/" />
-                            <details className="relative inline-block">
-                              <summary className="ui-action list-none cursor-pointer text-xs">
-                                React {c._count?.reactions ? `(${c._count.reactions})` : ""}
-                              </summary>
-                              <div className="absolute left-0 top-full z-10 mt-2 rounded-lg border border-border/60 bg-card p-2 shadow-sm">
-                                <div className="flex items-center gap-1">
-                                  {COMMENT_REACTIONS.map((k) => (
-                                    <button
-                                      key={k}
-                                      type="submit"
-                                      name="reaction"
-                                      value={k}
-                                      className="inline-flex h-9 w-9 items-center justify-center rounded-md transition-colors hover:bg-muted"
-                                      title={COMMENT_REACTION_META[k].label}
-                                      aria-label={COMMENT_REACTION_META[k].label}
-                                    >
-                                      <span className="text-lg">{COMMENT_REACTION_META[k].emoji}</span>
-                                    </button>
-                                  ))}
-                                </div>
-                              </div>
-                            </details>
-                          </form>
-
-                          <details>
-                            <summary className="ui-action list-none cursor-pointer text-xs">Reply</summary>
-                            <form action={addPostComment} className="mt-2 flex gap-2">
-                              <input type="hidden" name="postId" value={p.id} />
-                              <input type="hidden" name="parentCommentId" value={c.id} />
-                              <input type="hidden" name="returnTo" value="/" />
-                              <input name="content" className="ui-input" placeholder="Write a reply…" />
-                              <button type="submit" className="ui-btn ui-btn-primary">Send</button>
-                            </form>
-                          </details>
-                        </div>
-
-                        {c.replies?.length ? (
-                          <div className="mt-2 space-y-2 border-l border-border/60 pl-3">
-                            {c.replies
-                              .slice()
-                              .reverse()
-                              .map((r) => (
-                                <div key={r.id} className="text-sm">
-                                  <div>
-                                    <span className="font-medium">{r.author.name ?? r.author.username}</span>
-                                    <span className="text-muted-foreground">: </span>
-                                    <span>{r.content}</span>
-                                  </div>
-                                  <div className="mt-1">
-                                    <form action={togglePostCommentReaction}>
-                                      <input type="hidden" name="commentId" value={r.id} />
-                                      <input type="hidden" name="returnTo" value="/" />
-                                      <details className="relative inline-block">
-                                        <summary className="ui-action list-none cursor-pointer text-xs">
-                                          React {r._count?.reactions ? `(${r._count.reactions})` : ""}
-                                        </summary>
-                                        <div className="absolute left-0 top-full z-10 mt-2 rounded-lg border border-border/60 bg-card p-2 shadow-sm">
-                                          <div className="flex items-center gap-1">
-                                            {COMMENT_REACTIONS.map((k) => (
-                                              <button
-                                                key={k}
-                                                type="submit"
-                                                name="reaction"
-                                                value={k}
-                                                className="inline-flex h-9 w-9 items-center justify-center rounded-md transition-colors hover:bg-muted"
-                                                title={COMMENT_REACTION_META[k].label}
-                                                aria-label={COMMENT_REACTION_META[k].label}
-                                              >
-                                                <span className="text-lg">{COMMENT_REACTION_META[k].emoji}</span>
-                                              </button>
-                                            ))}
-                                          </div>
-                                        </div>
-                                      </details>
-                                    </form>
-                                  </div>
-                                </div>
-                              ))}
-                          </div>
-                        ) : null}
-                      </div>
-                    ))}
-                </div>
-              ) : null}
+                    .map((c) => ({
+                      id: c.id,
+                      content: c.content,
+                      createdAt: c.createdAt.toISOString(),
+                      author: c.author,
+                      reactionCount: c._count.reactions,
+                      replyCount: c._count.replies,
+                    }))
+                }
+                addCommentAction={addPostComment}
+                toggleCommentReactionAction={togglePostCommentReaction}
+                repostAction={repostPost}
+                shareAction={sharePost}
+              />
             </article>
           ))}
         </div>

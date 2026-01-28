@@ -1,6 +1,6 @@
 import crypto from "crypto";
 
-import { Prisma, PrismaClient } from ".prisma/client/default";
+import { Prisma, PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 

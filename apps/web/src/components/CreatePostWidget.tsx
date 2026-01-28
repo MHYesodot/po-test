@@ -40,7 +40,11 @@ export function CreatePostWidget({ me, createPostAction }: Props) {
 
   const [textFileName, setTextFileName] = useState<string | null>(null);
   const [videoFileName, setVideoFileName] = useState<string | null>(null);
-  const [imageFileNames, setImageFileNames] = useState<string[]>([]);
+  const [imageFiles, setImageFiles] = useState<File[]>([]);
+  const imagePreviewUrls = useMemo(
+    () => imageFiles.map((f) => URL.createObjectURL(f)),
+    [imageFiles],
+  );
 
   const [scheduleAt, setScheduleAt] = useState("");
   const tzOffsetMinutes = useMemo(() => new Date().getTimezoneOffset(), []);
@@ -54,7 +58,7 @@ export function CreatePostWidget({ me, createPostAction }: Props) {
     if (imageInputRef.current) imageInputRef.current.value = "";
     if (videoInputRef.current) videoInputRef.current.value = "";
     if (textInputRef.current) textInputRef.current.value = "";
-    setImageFileNames([]);
+    setImageFiles([]);
     setVideoFileName(null);
     setTextFileName(null);
   }
@@ -87,7 +91,7 @@ export function CreatePostWidget({ me, createPostAction }: Props) {
 
   function onImagesChanged() {
     const files = Array.from(imageInputRef.current?.files ?? []);
-    setImageFileNames(files.map((f) => f.name));
+    setImageFiles(files);
     if (files.length > 0) {
       if (videoInputRef.current) videoInputRef.current.value = "";
       if (textInputRef.current) textInputRef.current.value = "";
@@ -103,7 +107,7 @@ export function CreatePostWidget({ me, createPostAction }: Props) {
     if (file) {
       if (imageInputRef.current) imageInputRef.current.value = "";
       if (textInputRef.current) textInputRef.current.value = "";
-      setImageFileNames([]);
+      setImageFiles([]);
       setTextFileName(null);
       openComposer();
     }
@@ -115,11 +119,17 @@ export function CreatePostWidget({ me, createPostAction }: Props) {
     if (file) {
       if (imageInputRef.current) imageInputRef.current.value = "";
       if (videoInputRef.current) videoInputRef.current.value = "";
-      setImageFileNames([]);
+      setImageFiles([]);
       setVideoFileName(null);
       openComposer();
     }
   }
+
+  useEffect(() => {
+    return () => {
+      for (const u of imagePreviewUrls) URL.revokeObjectURL(u);
+    };
+  }, [imagePreviewUrls]);
 
   function insertEmoji(emoji: string) {
     const el = textareaRef.current;
@@ -274,6 +284,10 @@ export function CreatePostWidget({ me, createPostAction }: Props) {
                   ) : null}
                 </div>
 
+                <button type="button" className="ui-btn ui-btn-secondary" onClick={handlePickImages}>
+                  Image
+                </button>
+
                 <label className="flex items-center gap-2 text-sm text-muted-foreground">
                   <span>Schedule</span>
                   <input
@@ -286,22 +300,32 @@ export function CreatePostWidget({ me, createPostAction }: Props) {
                 </label>
               </div>
 
-              {imageFileNames.length || videoFileName || textFileName ? (
+              {imageFiles.length || videoFileName || textFileName ? (
                 <div className="ui-card-padded bg-muted/40">
                   <div className="text-sm font-medium">Attached</div>
-                  {imageFileNames.length ? (
-                    <div className="mt-1 text-sm text-muted-foreground">
-                      Images: {imageFileNames.join(", ")}
-                      <button
-                        type="button"
-                        className="ml-2 ui-link"
-                        onClick={() => {
-                          if (imageInputRef.current) imageInputRef.current.value = "";
-                          setImageFileNames([]);
-                        }}
-                      >
-                        Remove
-                      </button>
+                  {imageFiles.length ? (
+                    <div className="mt-2">
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                        {imagePreviewUrls.map((url) => (
+                          <div key={url} className="relative rounded-md border border-border bg-card">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={url} alt="" className="h-28 w-full rounded-md object-cover" />
+                          </div>
+                        ))}
+                      </div>
+                      <div className="mt-2 text-sm text-muted-foreground">
+                        {imageFiles.length} image{imageFiles.length === 1 ? "" : "s"}
+                        <button
+                          type="button"
+                          className="ml-2 ui-link"
+                          onClick={() => {
+                            if (imageInputRef.current) imageInputRef.current.value = "";
+                            setImageFiles([]);
+                          }}
+                        >
+                          Remove
+                        </button>
+                      </div>
                     </div>
                   ) : null}
                   {videoFileName ? (
