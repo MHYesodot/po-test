@@ -1,0 +1,313 @@
+import Link from "next/link";
+import { getServerSession } from "next-auth";
+
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { addPostComment, deletePost, togglePostLike } from "@/app/actions";
+
+export default async function Home() {
+  const session = await getServerSession(authOptions);
+  const email = session?.user?.email;
+
+  if (!email) {
+    return (
+      <main className="space-y-4">
+        <h1 className="text-2xl font-semibold">Portfolio Network</h1>
+        <p className="text-zinc-600 dark:text-zinc-400">
+          Create a profile, share your projects, and post updates.
+        </p>
+        <Link
+          href="/auth"
+          className="inline-flex rounded-md bg-foreground px-4 py-2 text-sm text-background"
+        >
+          Sign in
+        </Link>
+      </main>
+    );
+  }
+
+  const me = await prisma.user.findUnique({ where: { email } });
+  if (!me) {
+    return (
+      <main>
+        <p>Account not found.</p>
+      </main>
+    );
+  }
+
+  const friendships = await prisma.friendship.findMany({
+    where: {
+      status: "ACCEPTED",
+      OR: [{ requesterId: me.id }, { addresseeId: me.id }],
+    },
+    select: { requesterId: true, addresseeId: true },
+  });
+
+  const friendIds = friendships.map((f) =>
+    f.requesterId === me.id ? f.addresseeId : f.requesterId,
+  );
+
+  const allowedAuthorIds = [me.id, ...friendIds];
+
+  const following = await prisma.userFollow.findMany({
+    where: { followerId: me.id },
+    select: { followingId: true },
+  });
+  const followingIds = following.map((f) => f.followingId);
+
+  const myTopics = await prisma.user.findUnique({
+    where: { id: me.id },
+    select: {
+      interests: { select: { topic: { select: { slug: true } } } },
+      topicFollows: { select: { topic: { select: { slug: true } } } },
+    },
+  });
+
+  const interestSlugs = new Set(myTopics?.interests.map((i) => i.topic.slug) ?? []);
+  const followTopicSlugs = new Set(myTopics?.topicFollows.map((i) => i.topic.slug) ?? []);
+
+  const recentPostLikes = await prisma.postLike.findMany({
+    where: { userId: me.id },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+    select: {
+      post: {
+        select: {
+          topics: { select: { topic: { select: { slug: true } } } },
+        },
+      },
+    },
+  });
+
+  const recentPostComments = await prisma.postComment.findMany({
+    where: { authorId: me.id },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+    select: {
+      post: {
+        select: {
+          topics: { select: { topic: { select: { slug: true } } } },
+        },
+      },
+    },
+  });
+
+  const activityCounts = new Map<string, number>();
+  for (const x of [...recentPostLikes, ...recentPostComments]) {
+    for (const t of x.post.topics) {
+      activityCounts.set(t.topic.slug, (activityCounts.get(t.topic.slug) ?? 0) + 1);
+    }
+  }
+  const activityTopSlugs = new Set(
+    Array.from(activityCounts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 10)
+      .map(([slug]) => slug),
+  );
+
+  const rawPosts = await prisma.post.findMany({
+    where: {
+      OR: [
+        { authorId: me.id, visibility: "PRIVATE" },
+        { authorId: { in: allowedAuthorIds }, visibility: "FRIENDS" },
+        { visibility: "PUBLIC" },
+        { visibility: "PUBLIC_EXCEPT", visibilityExclusions: { none: { userId: me.id } } },
+      ],
+    },
+    orderBy: { createdAt: "desc" },
+    take: 200,
+    include: {
+      author: { select: { username: true, name: true, avatarUrl: true } },
+      project: { select: { id: true, title: true, ownerId: true } },
+      topics: { include: { topic: { select: { name: true, slug: true } } } },
+      likes: { where: { userId: me.id }, select: { id: true } },
+      comments: {
+        take: 3,
+        orderBy: { createdAt: "desc" },
+        include: { author: { select: { username: true, name: true } } },
+      },
+      _count: { select: { likes: true, comments: true } },
+    },
+  });
+
+  const friendSet = new Set(friendIds);
+  const followingSet = new Set(followingIds);
+
+  const posts = rawPosts
+    .map((p) => {
+      const topicSlugs = p.topics.map((t) => t.topic.slug);
+      const interestMatches = topicSlugs.filter((s) => interestSlugs.has(s)).length;
+      const followMatches = topicSlugs.filter((s) => followTopicSlugs.has(s)).length;
+      const activityMatches = topicSlugs.filter((s) => activityTopSlugs.has(s)).length;
+
+      const score =
+        (friendSet.has(p.authorId) ? 100 : 0) +
+        (followingSet.has(p.authorId) ? 50 : 0) +
+        interestMatches * 30 +
+        followMatches * 20 +
+        activityMatches * 10;
+
+      return { post: p, score };
+    })
+    .sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      return b.post.createdAt.getTime() - a.post.createdAt.getTime();
+    })
+    .slice(0, 50)
+    .map((x) => x.post);
+
+  return (
+    <main className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-semibold">Feed</h1>
+        <Link
+          href="/post/new"
+          className="rounded-md bg-foreground px-3 py-2 text-sm text-background"
+        >
+          New post
+        </Link>
+      </div>
+
+      {posts.length === 0 ? (
+        <p className="text-zinc-600 dark:text-zinc-400">No posts yet.</p>
+      ) : (
+        <div className="space-y-4">
+          {posts.map((p) => (
+            <article
+              key={p.id}
+              className="rounded-lg border border-black/[.08] p-4 dark:border-white/[.145]"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <Link
+                  href={`/u/${p.author.username}`}
+                  className="font-medium hover:underline"
+                >
+                  {p.author.name ?? p.author.username}
+                </Link>
+                <div className="flex items-center gap-3">
+                  <time className="text-xs text-zinc-600 dark:text-zinc-400">
+                    {p.createdAt.toLocaleString()}
+                  </time>
+                  {p.authorId === me.id ? (
+                    <div className="flex items-center gap-2 text-xs">
+                      <Link href={`/post/${p.id}/edit`} className="underline">
+                        Edit
+                      </Link>
+                      <form action={deletePost}>
+                        <input type="hidden" name="postId" value={p.id} />
+                        <button type="submit" className="underline">
+                          Delete
+                        </button>
+                      </form>
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+
+              {p.project ? (
+                <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+                  Project: {p.project.title}
+                </p>
+              ) : null}
+
+              <p className="mt-3 whitespace-pre-wrap">{p.content}</p>
+
+              {p.topics.length ? (
+                <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+                  Topics: {p.topics.map((t) => t.topic.name).join(", ")}
+                </p>
+              ) : null}
+
+              {p.imageUrls.length ? (
+                <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {p.imageUrls.map((url) => (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      key={url}
+                      src={url}
+                      alt="Post image"
+                      className="w-full rounded-md border border-black/[.08] object-cover dark:border-white/[.145]"
+                    />
+                  ))}
+                </div>
+              ) : null}
+
+              {p.videoUrl ? (
+                <div className="mt-3">
+                  <video
+                    className="w-full rounded-md border border-black/[.08] dark:border-white/[.145]"
+                    controls
+                    playsInline
+                    preload="metadata"
+                    src={p.videoUrl}
+                  >
+                    <a href={p.videoUrl} target="_blank" rel="noreferrer" className="underline">
+                      {p.videoUrl}
+                    </a>
+                  </video>
+                </div>
+              ) : null}
+
+              {p.audioUrl ? (
+                <p className="mt-2 text-sm">
+                  Audio: {" "}
+                  <a
+                    href={p.audioUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline"
+                  >
+                    {p.audioUrl}
+                  </a>
+                </p>
+              ) : null}
+
+              <div className="mt-4 flex items-center gap-4 text-sm">
+                <form action={togglePostLike}>
+                  <input type="hidden" name="postId" value={p.id} />
+                  <input type="hidden" name="returnTo" value="/" />
+                  <button type="submit" className="underline">
+                    {p.likes.length ? "Unlike" : "Like"} ({p._count.likes})
+                  </button>
+                </form>
+                <span className="text-zinc-600 dark:text-zinc-400">
+                  Comments: {p._count.comments}
+                </span>
+              </div>
+
+              <form action={addPostComment} className="mt-3 flex gap-2">
+                <input type="hidden" name="postId" value={p.id} />
+                <input type="hidden" name="returnTo" value="/" />
+                <input
+                  name="content"
+                  className="w-full rounded-md border border-black/[.08] bg-background px-3 py-2 text-sm dark:border-white/[.145]"
+                  placeholder="Write a comment…"
+                />
+                <button type="submit" className="rounded-md bg-foreground px-3 py-2 text-sm text-background">
+                  Send
+                </button>
+              </form>
+
+              {p.comments.length ? (
+                <div className="mt-3 space-y-2">
+                  {p.comments
+                    .slice()
+                    .reverse()
+                    .map((c) => (
+                      <div key={c.id} className="text-sm">
+                        <span className="font-medium">
+                          {c.author.name ?? c.author.username}
+                        </span>
+                        <span className="text-zinc-600 dark:text-zinc-400">: </span>
+                        <span>{c.content}</span>
+                      </div>
+                    ))}
+                </div>
+              ) : null}
+            </article>
+          ))}
+        </div>
+      )}
+    </main>
+  );
+}

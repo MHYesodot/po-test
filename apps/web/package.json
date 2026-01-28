@@ -1,0 +1,47 @@
+{
+  "name": "web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "infra:up": "docker compose -f ../../docker-compose.yml up -d db minio minio-init neo4j",
+    "infra:down": "docker compose -f ../../docker-compose.yml down",
+    "infra:logs": "docker compose -f ../../docker-compose.yml logs -f",
+    "db:up": "docker compose -f ../../docker-compose.yml up -d db",
+    "db:down": "docker compose -f ../../docker-compose.yml down",
+    "db:logs": "docker compose -f ../../docker-compose.yml logs -f db",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:studio": "prisma studio",
+    "setup": "npm run infra:up && npm run prisma:migrate"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.887.0",
+    "@prisma/adapter-pg": "^7.3.0",
+    "@prisma/client": "^7.3.0",
+    "bcryptjs": "^3.0.3",
+    "neo4j-driver": "^5.28.3",
+    "next": "16.1.6",
+    "next-auth": "^4.24.13",
+    "pg": "^8.17.2",
+    "prisma": "^7.3.0",
+    "react": "19.2.3",
+    "react-dom": "19.2.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "@types/bcryptjs": "^2.4.6",
+    "@types/node": "^20",
+    "@types/pg": "^8.16.0",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.1.6",
+    "tailwindcss": "^4",
+    "ts-node": "^10.9.2",
+    "typescript": "^5"
+  }
+}

@@ -1,0 +1,351 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  engineType = "binary"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum Visibility {
+  PRIVATE
+  FRIENDS
+  PUBLIC
+  PUBLIC_EXCEPT
+}
+
+enum SpaceType {
+  GROUP
+  PAGE
+}
+
+enum SpaceRole {
+  OWNER
+  ADMIN
+  EDITOR
+  MEMBER
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  username     String   @unique
+  name         String?
+  headline     String?
+  bio          String?
+  location     String?
+  websiteUrl   String?
+  githubUrl    String?
+  linkedinUrl  String?
+  avatarUrl    String?
+  skills       String[] @default([])
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  projects Project[]
+  posts    Post[]
+
+  sentFriendRequests     Friendship[] @relation("FriendshipRequester")
+  receivedFriendRequests Friendship[] @relation("FriendshipAddressee")
+
+  following UserFollow[] @relation("UserFollowFollower")
+  followers UserFollow[] @relation("UserFollowFollowing")
+
+  interests     UserInterest[]
+  topicFollows  UserTopicFollow[]
+
+  postLikes        PostLike[]
+  projectLikes     ProjectLike[]
+  postComments     PostComment[]
+  projectComments  ProjectComment[]
+
+  ownedSpaces       Space[]
+  spaceMemberships  SpaceMember[]
+  spaceFollows      SpaceFollow[]
+
+  projectVisibilityExclusions ProjectVisibilityExclusion[]
+  postVisibilityExclusions    PostVisibilityExclusion[]
+}
+
+model Space {
+  id           String    @id @default(cuid())
+  ownerId      String
+  type         SpaceType
+  name         String
+  slug         String    @unique
+  description  String?
+  avatarUrl    String?
+  coverImageUrl String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  owner   User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  members SpaceMember[]
+  follows SpaceFollow[]
+
+  @@index([ownerId])
+  @@index([type])
+}
+
+model SpaceMember {
+  id        String    @id @default(cuid())
+  spaceId   String
+  userId    String
+  role      SpaceRole @default(MEMBER)
+  createdAt DateTime  @default(now())
+
+  space Space @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([spaceId, userId])
+  @@index([spaceId, role])
+  @@index([userId])
+}
+
+model SpaceFollow {
+  id        String   @id @default(cuid())
+  spaceId   String
+  userId    String
+  createdAt DateTime @default(now())
+
+  space Space @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([spaceId, userId])
+  @@index([spaceId])
+  @@index([userId])
+}
+
+model UserFollow {
+  id           String   @id @default(cuid())
+  followerId   String
+  followingId  String
+  createdAt    DateTime @default(now())
+
+  follower   User @relation("UserFollowFollower", fields: [followerId], references: [id], onDelete: Cascade)
+  following  User @relation("UserFollowFollowing", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+  @@index([followerId])
+  @@index([followingId])
+}
+
+model Topic {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now())
+
+  userInterests   UserInterest[]
+  userFollows     UserTopicFollow[]
+  postTopics      PostTopic[]
+  projectTopics   ProjectTopic[]
+}
+
+model UserInterest {
+  id        String   @id @default(cuid())
+  userId    String
+  topicId   String
+  createdAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, topicId])
+  @@index([userId])
+  @@index([topicId])
+}
+
+model UserTopicFollow {
+  id        String   @id @default(cuid())
+  userId    String
+  topicId   String
+  createdAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, topicId])
+  @@index([userId])
+  @@index([topicId])
+}
+
+model Project {
+  id            String   @id @default(cuid())
+  ownerId       String
+  title         String
+  description   String?
+  liveUrl       String?
+  repoUrl       String?
+  coverImageUrl String?
+  imageUrls     String[]
+  visibility    Visibility @default(PUBLIC)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  posts Post[]
+  topics ProjectTopic[]
+  likes ProjectLike[]
+  comments ProjectComment[]
+  visibilityExclusions ProjectVisibilityExclusion[]
+
+  @@index([ownerId])
+}
+
+model Post {
+  id        String   @id @default(cuid())
+  authorId  String
+  projectId String?
+  content   String
+  imageUrls String[]
+  videoUrl  String?
+  audioUrl  String?
+  visibility Visibility @default(PUBLIC)
+  createdAt DateTime @default(now())
+
+  author  User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  topics PostTopic[]
+  likes PostLike[]
+  comments PostComment[]
+  visibilityExclusions PostVisibilityExclusion[]
+
+  @@index([authorId, createdAt])
+  @@index([projectId])
+}
+
+model PostTopic {
+  id      String @id @default(cuid())
+  postId  String
+  topicId String
+
+  post  Post  @relation(fields: [postId], references: [id], onDelete: Cascade)
+  topic Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, topicId])
+  @@index([postId])
+  @@index([topicId])
+}
+
+model ProjectTopic {
+  id        String @id @default(cuid())
+  projectId String
+  topicId   String
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  topic   Topic   @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, topicId])
+  @@index([projectId])
+  @@index([topicId])
+}
+
+model PostLike {
+  id        String   @id @default(cuid())
+  postId    String
+  userId    String
+  createdAt DateTime @default(now())
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@index([postId])
+  @@index([userId])
+}
+
+model ProjectLike {
+  id        String   @id @default(cuid())
+  projectId String
+  userId    String
+  createdAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([projectId])
+  @@index([userId])
+}
+
+model PostComment {
+  id        String   @id @default(cuid())
+  postId    String
+  authorId  String
+  content   String
+  createdAt DateTime @default(now())
+
+  post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt])
+  @@index([authorId])
+}
+
+model ProjectComment {
+  id        String   @id @default(cuid())
+  projectId String
+  authorId  String
+  content   String
+  createdAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  author  User    @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
+  @@index([authorId])
+}
+
+model ProjectVisibilityExclusion {
+  id        String  @id @default(cuid())
+  projectId String
+  userId    String
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([userId])
+}
+
+model PostVisibilityExclusion {
+  id     String @id @default(cuid())
+  postId String
+  userId String
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@index([userId])
+}
+
+model Friendship {
+  id          String           @id @default(cuid())
+  requesterId String
+  addresseeId String
+  status      FriendshipStatus @default(PENDING)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  requester User @relation("FriendshipRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee User @relation("FriendshipAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, addresseeId])
+  @@index([addresseeId, status])
+  @@index([requesterId, status])
+}

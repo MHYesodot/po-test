@@ -1,0 +1,893 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { getServerSession } from "next-auth";
+
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { saveUploadedFile, saveUploadedFiles } from "@/lib/uploads";
+import { graph } from "@/lib/graph";
+
+type Visibility = "PRIVATE" | "FRIENDS" | "PUBLIC" | "PUBLIC_EXCEPT";
+
+function splitKeywords(value: string | null): string[] {
+  if (!value) return [];
+  return value
+    .split(/\r?\n|,/g)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function slugify(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+}
+
+async function ensureTopics(names: string[]): Promise<string[]> {
+  const cleaned = names
+    .map((n) => n.trim())
+    .filter(Boolean)
+    .slice(0, 20);
+
+  const entries = cleaned
+    .map((name) => ({ name, slug: slugify(name) }))
+    .filter((t) => t.slug);
+
+  const uniqueBySlug = new Map<string, string>();
+  for (const e of entries) {
+    if (!uniqueBySlug.has(e.slug)) uniqueBySlug.set(e.slug, e.name);
+  }
+
+  const slugs = Array.from(uniqueBySlug.keys());
+  if (slugs.length === 0) return [];
+
+  const existing = await prisma.topic.findMany({
+    where: { slug: { in: slugs } },
+    select: { id: true, slug: true },
+  });
+  const existingBySlug = new Map(
+    existing.map((t: { slug: string; id: string }) => [t.slug, t.id] as const),
+  );
+
+  const missing = slugs.filter((s) => !existingBySlug.has(s));
+  if (missing.length > 0) {
+    await prisma.topic.createMany({
+      data: missing.map((slug) => ({ slug, name: uniqueBySlug.get(slug) ?? slug })),
+      skipDuplicates: true,
+    });
+  }
+
+  const all = await prisma.topic.findMany({
+    where: { slug: { in: slugs } },
+    select: { id: true },
+  });
+  return all.map((t: { id: string }) => t.id);
+}
+
+async function isFriends(viewerId: string, otherId: string) {
+  if (!viewerId || !otherId) return false;
+  if (viewerId === otherId) return true;
+  const f = await prisma.friendship.findFirst({
+    where: {
+      status: "ACCEPTED",
+      OR: [
+        { requesterId: viewerId, addresseeId: otherId },
+        { requesterId: otherId, addresseeId: viewerId },
+      ],
+    },
+    select: { id: true },
+  });
+  return Boolean(f);
+}
+
+async function assertCanViewPost(viewerId: string, postId: string) {
+  const post = await prisma.post.findUnique({
+    where: { id: postId },
+    select: {
+      id: true,
+      authorId: true,
+      visibility: true,
+      visibilityExclusions: { select: { userId: true } },
+    },
+  });
+  if (!post) throw new Error("Post not found");
+  if (post.authorId === viewerId) return;
+
+  if (post.visibility === "PUBLIC") return;
+  if (post.visibility === "PUBLIC_EXCEPT") {
+    if (!post.visibilityExclusions.some((x: { userId: string }) => x.userId === viewerId)) return;
+    throw new Error("Not allowed");
+  }
+  if (post.visibility === "FRIENDS") {
+    const ok = await isFriends(viewerId, post.authorId);
+    if (ok) return;
+    throw new Error("Not allowed");
+  }
+
+  throw new Error("Not allowed");
+}
+
+async function assertCanViewProject(viewerId: string, projectId: string) {
+  const project = await prisma.project.findUnique({
+    where: { id: projectId },
+    select: {
+      id: true,
+      ownerId: true,
+      visibility: true,
+      visibilityExclusions: { select: { userId: true } },
+    },
+  });
+  if (!project) throw new Error("Project not found");
+  if (project.ownerId === viewerId) return;
+
+  if (project.visibility === "PUBLIC") return;
+  if (project.visibility === "PUBLIC_EXCEPT") {
+    if (!project.visibilityExclusions.some((x: { userId: string }) => x.userId === viewerId)) return;
+    throw new Error("Not allowed");
+  }
+  if (project.visibility === "FRIENDS") {
+    const ok = await isFriends(viewerId, project.ownerId);
+    if (ok) return;
+    throw new Error("Not allowed");
+  }
+
+  throw new Error("Not allowed");
+}
+
+function splitUsernames(value: string | null): string[] {
+  if (!value) return [];
+  return value
+    .split(/\r?\n|,/g)
+    .map((s) => s.trim().replace(/^@/, ""))
+    .filter(Boolean);
+}
+
+function parseVisibility(value: unknown): Visibility {
+  const s = String(value ?? "").trim();
+  const allowed: Visibility[] = ["PRIVATE", "FRIENDS", "PUBLIC", "PUBLIC_EXCEPT"];
+  return allowed.includes(s as Visibility) ? (s as Visibility) : "PUBLIC";
+}
+
+async function usernamesToUserIds(usernames: string[]) {
+  if (usernames.length === 0) return [];
+  const users = await prisma.user.findMany({
+    where: { username: { in: usernames } },
+    select: { id: true },
+  });
+  return users.map((u: { id: string }) => u.id);
+}
+
+function splitUrls(value: string | null): string[] {
+  if (!value) return [];
+  return value
+    .split(/\r?\n|,/g)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+async function requireUser() {
+  const session = await getServerSession(authOptions);
+  const email = session?.user?.email;
+  if (!email) redirect("/auth");
+
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!user) redirect("/auth");
+  return user;
+}
+
+export async function createProject(formData: FormData) {
+  const me = await requireUser();
+
+  const title = String(formData.get("title") ?? "").trim();
+  const description = String(formData.get("description") ?? "").trim() || null;
+  const liveUrl = String(formData.get("liveUrl") ?? "").trim() || null;
+  const repoUrl = String(formData.get("repoUrl") ?? "").trim() || null;
+  const coverImageUrlInput = String(formData.get("coverImageUrl") ?? "").trim() || null;
+  const imageUrlsInput = splitUrls(String(formData.get("imageUrls") ?? ""));
+
+  const coverImageUploadUrl = await saveUploadedFile({
+    userId: me.id,
+    kind: "images",
+    file: formData.get("coverImageFile"),
+  });
+
+  const uploadedImages = await saveUploadedFiles({
+    userId: me.id,
+    kind: "images",
+    files: formData.getAll("imageFiles"),
+  });
+
+  const coverImageUrl = coverImageUploadUrl ?? coverImageUrlInput;
+  const imageUrls = [...uploadedImages, ...imageUrlsInput].slice(0, 10);
+
+  const visibility = parseVisibility(formData.get("visibility"));
+  const excludeUsernames = splitUsernames(String(formData.get("excludeUsernames") ?? ""));
+  const excludeUserIds = await usernamesToUserIds(excludeUsernames);
+
+  const topicNames = splitKeywords(String(formData.get("topics") ?? ""));
+  const topicIds = await ensureTopics(topicNames);
+
+  if (!title) throw new Error("Title is required");
+
+  await prisma.project.create({
+    data: {
+      ownerId: me.id,
+      title,
+      description,
+      liveUrl,
+      repoUrl,
+      coverImageUrl,
+      imageUrls,
+      visibility,
+      topics:
+        topicIds.length > 0
+          ? {
+              createMany: {
+                data: topicIds.map((topicId) => ({ topicId })),
+                skipDuplicates: true,
+              },
+            }
+          : undefined,
+      visibilityExclusions:
+        excludeUserIds.length > 0
+          ? {
+              createMany: {
+                data: excludeUserIds.map((userId: string) => ({ userId })),
+                skipDuplicates: true,
+              },
+            }
+          : undefined,
+    },
+  });
+
+  revalidatePath(`/u/${me.username}`);
+  redirect(`/u/${me.username}`);
+}
+
+export async function createPost(formData: FormData) {
+  const me = await requireUser();
+
+  const content = String(formData.get("content") ?? "").trim();
+  const videoUrlInput = String(formData.get("videoUrl") ?? "").trim() || null;
+  const audioUrlInput = String(formData.get("audioUrl") ?? "").trim() || null;
+  const imageUrlsInput = splitUrls(String(formData.get("imageUrls") ?? ""));
+  const projectId = String(formData.get("projectId") ?? "").trim() || null;
+
+  const uploadedImages = await saveUploadedFiles({
+    userId: me.id,
+    kind: "images",
+    files: formData.getAll("imageFiles"),
+  });
+
+  const uploadedVideoUrl = await saveUploadedFile({
+    userId: me.id,
+    kind: "videos",
+    file: formData.get("videoFile"),
+  });
+
+  const uploadedAudioUrl = await saveUploadedFile({
+    userId: me.id,
+    kind: "audio",
+    file: formData.get("audioFile"),
+  });
+
+  const videoUrl = uploadedVideoUrl ?? videoUrlInput;
+  const audioUrl = uploadedAudioUrl ?? audioUrlInput;
+  const imageUrls = [...uploadedImages, ...imageUrlsInput].slice(0, 10);
+
+  const visibility = parseVisibility(formData.get("visibility"));
+  const excludeUsernames = splitUsernames(String(formData.get("excludeUsernames") ?? ""));
+  const excludeUserIds = await usernamesToUserIds(excludeUsernames);
+
+  const topicNames = splitKeywords(String(formData.get("topics") ?? ""));
+  const topicIds = await ensureTopics(topicNames);
+
+  if (!content) throw new Error("Content is required");
+
+  await prisma.post.create({
+    data: {
+      authorId: me.id,
+      content,
+      imageUrls,
+      videoUrl,
+      audioUrl,
+      projectId,
+      visibility,
+      topics:
+        topicIds.length > 0
+          ? {
+              createMany: {
+                data: topicIds.map((topicId) => ({ topicId })),
+                skipDuplicates: true,
+              },
+            }
+          : undefined,
+      visibilityExclusions:
+        excludeUserIds.length > 0
+          ? {
+              createMany: {
+                data: excludeUserIds.map((userId: string) => ({ userId })),
+                skipDuplicates: true,
+              },
+            }
+          : undefined,
+    },
+  });
+
+  revalidatePath("/");
+  redirect("/");
+}
+
+export async function deletePost(formData: FormData) {
+  const me = await requireUser();
+  const postId = String(formData.get("postId") ?? "").trim();
+  if (!postId) throw new Error("Missing postId");
+
+  const post = await prisma.post.findUnique({ where: { id: postId }, select: { authorId: true } });
+  if (!post || post.authorId !== me.id) throw new Error("Not allowed");
+
+  await prisma.post.delete({ where: { id: postId } });
+  revalidatePath("/");
+  redirect("/");
+}
+
+export async function deleteProject(formData: FormData) {
+  const me = await requireUser();
+  const projectId = String(formData.get("projectId") ?? "").trim();
+  if (!projectId) throw new Error("Missing projectId");
+
+  const project = await prisma.project.findUnique({ where: { id: projectId }, select: { ownerId: true } });
+  if (!project || project.ownerId !== me.id) throw new Error("Not allowed");
+
+  await prisma.project.delete({ where: { id: projectId } });
+  revalidatePath(`/u/${me.username}`);
+  redirect(`/u/${me.username}`);
+}
+
+export async function updatePost(postId: string, formData: FormData) {
+  const me = await requireUser();
+  if (!postId) throw new Error("Missing postId");
+
+  const existing = await prisma.post.findUnique({ where: { id: postId }, select: { authorId: true } });
+  if (!existing || existing.authorId !== me.id) throw new Error("Not allowed");
+
+  const content = String(formData.get("content") ?? "").trim();
+  if (!content) throw new Error("Content is required");
+
+  const videoUrlInput = String(formData.get("videoUrl") ?? "").trim() || null;
+  const audioUrlInput = String(formData.get("audioUrl") ?? "").trim() || null;
+  const imageUrlsInput = splitUrls(String(formData.get("imageUrls") ?? ""));
+  const projectId = String(formData.get("projectId") ?? "").trim() || null;
+
+  const uploadedImages = await saveUploadedFiles({
+    userId: me.id,
+    kind: "images",
+    files: formData.getAll("imageFiles"),
+  });
+  const uploadedVideoUrl = await saveUploadedFile({
+    userId: me.id,
+    kind: "videos",
+    file: formData.get("videoFile"),
+  });
+  const uploadedAudioUrl = await saveUploadedFile({
+    userId: me.id,
+    kind: "audio",
+    file: formData.get("audioFile"),
+  });
+
+  const videoUrl = uploadedVideoUrl ?? videoUrlInput;
+  const audioUrl = uploadedAudioUrl ?? audioUrlInput;
+  const imageUrls = [...uploadedImages, ...imageUrlsInput].slice(0, 10);
+
+  const visibility = parseVisibility(formData.get("visibility"));
+  const excludeUsernames = splitUsernames(String(formData.get("excludeUsernames") ?? ""));
+  const excludeUserIds = await usernamesToUserIds(excludeUsernames);
+
+  const topicNames = splitKeywords(String(formData.get("topics") ?? ""));
+  const topicIds = await ensureTopics(topicNames);
+
+  await prisma.$transaction([
+    prisma.postVisibilityExclusion.deleteMany({ where: { postId } }),
+    prisma.postTopic.deleteMany({ where: { postId } }),
+    prisma.post.update({
+      where: { id: postId },
+      data: {
+        content,
+        imageUrls,
+        videoUrl,
+        audioUrl,
+        projectId,
+        visibility,
+        topics:
+          topicIds.length > 0
+            ? {
+                createMany: {
+                  data: topicIds.map((topicId) => ({ topicId })),
+                  skipDuplicates: true,
+                },
+              }
+            : undefined,
+        visibilityExclusions:
+          excludeUserIds.length > 0
+            ? {
+                createMany: {
+                  data: excludeUserIds.map((userId: string) => ({ userId })),
+                  skipDuplicates: true,
+                },
+              }
+            : undefined,
+      },
+    }),
+  ]);
+
+  revalidatePath("/");
+  redirect("/");
+}
+
+export async function updateProject(projectId: string, formData: FormData) {
+  const me = await requireUser();
+  if (!projectId) throw new Error("Missing projectId");
+
+  const existing = await prisma.project.findUnique({ where: { id: projectId }, select: { ownerId: true } });
+  if (!existing || existing.ownerId !== me.id) throw new Error("Not allowed");
+
+  const title = String(formData.get("title") ?? "").trim();
+  const description = String(formData.get("description") ?? "").trim() || null;
+  const liveUrl = String(formData.get("liveUrl") ?? "").trim() || null;
+  const repoUrl = String(formData.get("repoUrl") ?? "").trim() || null;
+
+  const coverImageUrlInput = String(formData.get("coverImageUrl") ?? "").trim() || null;
+  const imageUrlsInput = splitUrls(String(formData.get("imageUrls") ?? ""));
+
+  if (!title) throw new Error("Title is required");
+
+  const coverImageUploadUrl = await saveUploadedFile({
+    userId: me.id,
+    kind: "images",
+    file: formData.get("coverImageFile"),
+  });
+  const uploadedImages = await saveUploadedFiles({
+    userId: me.id,
+    kind: "images",
+    files: formData.getAll("imageFiles"),
+  });
+
+  const coverImageUrl = coverImageUploadUrl ?? coverImageUrlInput;
+  const imageUrls = [...uploadedImages, ...imageUrlsInput].slice(0, 10);
+
+  const visibility = parseVisibility(formData.get("visibility"));
+  const excludeUsernames = splitUsernames(String(formData.get("excludeUsernames") ?? ""));
+  const excludeUserIds = await usernamesToUserIds(excludeUsernames);
+
+  const topicNames = splitKeywords(String(formData.get("topics") ?? ""));
+  const topicIds = await ensureTopics(topicNames);
+
+  await prisma.$transaction([
+    prisma.projectVisibilityExclusion.deleteMany({ where: { projectId } }),
+    prisma.projectTopic.deleteMany({ where: { projectId } }),
+    prisma.project.update({
+      where: { id: projectId },
+      data: {
+        title,
+        description,
+        liveUrl,
+        repoUrl,
+        coverImageUrl,
+        imageUrls,
+        visibility,
+        topics:
+          topicIds.length > 0
+            ? {
+                createMany: {
+                  data: topicIds.map((topicId) => ({ topicId })),
+                  skipDuplicates: true,
+                },
+              }
+            : undefined,
+        visibilityExclusions:
+          excludeUserIds.length > 0
+            ? {
+                createMany: {
+                  data: excludeUserIds.map((userId: string) => ({ userId })),
+                  skipDuplicates: true,
+                },
+              }
+            : undefined,
+      },
+    }),
+  ]);
+
+  revalidatePath(`/u/${me.username}`);
+  redirect(`/u/${me.username}`);
+}
+
+export async function friendAction(formData: FormData) {
+  const me = await requireUser();
+  const targetUserId = String(formData.get("targetUserId") ?? "").trim();
+  const action = String(formData.get("action") ?? "").trim();
+
+  if (!targetUserId) throw new Error("Missing target user");
+  if (targetUserId === me.id) throw new Error("Cannot friend yourself");
+
+  const existing = await prisma.friendship.findFirst({
+    where: {
+      OR: [
+        { requesterId: me.id, addresseeId: targetUserId },
+        { requesterId: targetUserId, addresseeId: me.id },
+      ],
+    },
+    select: { id: true, requesterId: true, addresseeId: true, status: true },
+  });
+
+  if (action === "request") {
+    if (!existing) {
+      await prisma.friendship.create({
+        data: {
+          requesterId: me.id,
+          addresseeId: targetUserId,
+        },
+      });
+    } else if (existing.status === "PENDING" && existing.requesterId === targetUserId) {
+      await prisma.friendship.update({
+        where: { id: existing.id },
+        data: { status: "ACCEPTED" },
+      });
+    }
+  } else if (action === "accept") {
+    await prisma.friendship.updateMany({
+      where: {
+        requesterId: targetUserId,
+        addresseeId: me.id,
+        status: "PENDING",
+      },
+      data: { status: "ACCEPTED" },
+    });
+
+    await graph.friend(me.id, targetUserId);
+  } else {
+    throw new Error("Unknown action");
+  }
+
+  const target = await prisma.user.findUnique({ where: { id: targetUserId }, select: { username: true } });
+  revalidatePath(target ? `/u/${target.username}` : "/");
+  redirect(target ? `/u/${target.username}` : "/");
+}
+
+export async function toggleFollowUser(formData: FormData) {
+  const me = await requireUser();
+  const targetUserId = String(formData.get("targetUserId") ?? "").trim();
+  const returnTo = String(formData.get("returnTo") ?? "").trim() || null;
+  if (!targetUserId) throw new Error("Missing target user");
+  if (targetUserId === me.id) throw new Error("Cannot follow yourself");
+
+  const existing = await prisma.userFollow.findFirst({
+    where: { followerId: me.id, followingId: targetUserId },
+    select: { id: true },
+  });
+
+  if (existing) {
+    await prisma.userFollow.delete({ where: { id: existing.id } });
+    await graph.unfollowUser(me.id, targetUserId);
+  } else {
+    await prisma.userFollow.create({ data: { followerId: me.id, followingId: targetUserId } });
+    await graph.followUser(me.id, targetUserId);
+  }
+
+  const target = await prisma.user.findUnique({ where: { id: targetUserId }, select: { username: true } });
+  revalidatePath("/");
+  revalidatePath(returnTo ?? (target ? `/u/${target.username}` : "/"));
+  redirect(returnTo ?? (target ? `/u/${target.username}` : "/"));
+}
+
+export async function updateMyProfile(formData: FormData) {
+  const me = await requireUser();
+
+  const name = String(formData.get("name") ?? "").trim() || null;
+  const headline = String(formData.get("headline") ?? "").trim() || null;
+  const bio = String(formData.get("bio") ?? "").trim() || null;
+  const location = String(formData.get("location") ?? "").trim() || null;
+  const websiteUrl = String(formData.get("websiteUrl") ?? "").trim() || null;
+  const githubUrl = String(formData.get("githubUrl") ?? "").trim() || null;
+  const linkedinUrl = String(formData.get("linkedinUrl") ?? "").trim() || null;
+  const avatarUrl = String(formData.get("avatarUrl") ?? "").trim() || null;
+
+  const skills = splitKeywords(String(formData.get("skills") ?? "")).slice(0, 30);
+  const interestNames = splitKeywords(String(formData.get("interests") ?? "")).slice(0, 30);
+  const followTopicNames = splitKeywords(String(formData.get("followTopics") ?? "")).slice(0, 30);
+
+  const interestTopicIds = await ensureTopics(interestNames);
+  const followTopicIds = await ensureTopics(followTopicNames);
+
+  await prisma.$transaction([
+    prisma.userInterest.deleteMany({ where: { userId: me.id } }),
+    prisma.userTopicFollow.deleteMany({ where: { userId: me.id } }),
+    prisma.user.update({
+      where: { id: me.id },
+      data: {
+        name,
+        headline,
+        bio,
+        location,
+        websiteUrl,
+        githubUrl,
+        linkedinUrl,
+        avatarUrl,
+        skills,
+      },
+    }),
+    ...(interestTopicIds.length > 0
+      ? [
+          prisma.userInterest.createMany({
+            data: interestTopicIds.map((topicId) => ({ userId: me.id, topicId })),
+            skipDuplicates: true,
+          }),
+        ]
+      : []),
+    ...(followTopicIds.length > 0
+      ? [
+          prisma.userTopicFollow.createMany({
+            data: followTopicIds.map((topicId) => ({ userId: me.id, topicId })),
+            skipDuplicates: true,
+          }),
+        ]
+      : []),
+  ]);
+
+  await graph.upsertUser({ id: me.id, username: me.username });
+
+  revalidatePath("/");
+  revalidatePath(`/u/${me.username}`);
+  redirect(`/u/${me.username}`);
+}
+
+export async function togglePostLike(formData: FormData) {
+  const me = await requireUser();
+  const postId = String(formData.get("postId") ?? "").trim();
+  const returnTo = String(formData.get("returnTo") ?? "").trim() || null;
+  if (!postId) throw new Error("Missing postId");
+  await assertCanViewPost(me.id, postId);
+
+  const existing = await prisma.postLike.findFirst({
+    where: { postId, userId: me.id },
+    select: { id: true },
+  });
+
+  if (existing) {
+    await prisma.postLike.delete({ where: { id: existing.id } });
+    await graph.unlikePost(me.id, postId);
+  } else {
+    await prisma.postLike.create({ data: { postId, userId: me.id } });
+    await graph.likePost(me.id, postId);
+  }
+
+  revalidatePath(returnTo ?? "/");
+  redirect(returnTo ?? "/");
+}
+
+export async function addPostComment(formData: FormData) {
+  const me = await requireUser();
+  const postId = String(formData.get("postId") ?? "").trim();
+  const content = String(formData.get("content") ?? "").trim();
+  const returnTo = String(formData.get("returnTo") ?? "").trim() || null;
+  if (!postId) throw new Error("Missing postId");
+  if (!content) throw new Error("Comment is required");
+  await assertCanViewPost(me.id, postId);
+
+  await prisma.postComment.create({
+    data: { postId, authorId: me.id, content },
+  });
+
+  await graph.commentPost(me.id, postId);
+
+  revalidatePath(returnTo ?? "/");
+  redirect(returnTo ?? "/");
+}
+
+export async function toggleProjectLike(formData: FormData) {
+  const me = await requireUser();
+  const projectId = String(formData.get("projectId") ?? "").trim();
+  const returnTo = String(formData.get("returnTo") ?? "").trim() || null;
+  if (!projectId) throw new Error("Missing projectId");
+  await assertCanViewProject(me.id, projectId);
+
+  const existing = await prisma.projectLike.findFirst({
+    where: { projectId, userId: me.id },
+    select: { id: true },
+  });
+
+  if (existing) {
+    await prisma.projectLike.delete({ where: { id: existing.id } });
+    await graph.unlikeProject(me.id, projectId);
+  } else {
+    await prisma.projectLike.create({ data: { projectId, userId: me.id } });
+    await graph.likeProject(me.id, projectId);
+  }
+
+  revalidatePath(returnTo ?? `/u/${me.username}`);
+  redirect(returnTo ?? `/u/${me.username}`);
+}
+
+export async function addProjectComment(formData: FormData) {
+  const me = await requireUser();
+  const projectId = String(formData.get("projectId") ?? "").trim();
+  const content = String(formData.get("content") ?? "").trim();
+  const returnTo = String(formData.get("returnTo") ?? "").trim() || null;
+  if (!projectId) throw new Error("Missing projectId");
+  if (!content) throw new Error("Comment is required");
+  await assertCanViewProject(me.id, projectId);
+
+  await prisma.projectComment.create({
+    data: { projectId, authorId: me.id, content },
+  });
+
+  await graph.commentProject(me.id, projectId);
+
+  revalidatePath(returnTo ?? `/u/${me.username}`);
+  redirect(returnTo ?? `/u/${me.username}`);
+}
+
+async function uniqueSpaceSlug(base: string) {
+  let slug = slugify(base);
+  if (!slug) slug = "space";
+  const existing = await prisma.space.findUnique({ where: { slug }, select: { id: true } });
+  if (!existing) return slug;
+  return `${slug}-${meSuffix()}`;
+}
+
+function meSuffix() {
+  return Math.random().toString(36).slice(2, 8);
+}
+
+export async function createSpace(formData: FormData) {
+  const me = await requireUser();
+
+  const name = String(formData.get("name") ?? "").trim();
+  const type = String(formData.get("type") ?? "PAGE").trim();
+  const description = String(formData.get("description") ?? "").trim() || null;
+  const avatarUrl = String(formData.get("avatarUrl") ?? "").trim() || null;
+  const coverImageUrl = String(formData.get("coverImageUrl") ?? "").trim() || null;
+
+  if (!name) throw new Error("Name is required");
+  if (type !== "PAGE" && type !== "GROUP") throw new Error("Invalid type");
+
+  const slug = await uniqueSpaceSlug(name);
+
+  const space = await prisma.space.create({
+    data: {
+      ownerId: me.id,
+      type: type as "PAGE" | "GROUP",
+      name,
+      slug,
+      description,
+      avatarUrl,
+      coverImageUrl,
+      members: {
+        create: {
+          userId: me.id,
+          role: "OWNER",
+        },
+      },
+    },
+    select: { id: true, slug: true, name: true, type: true },
+  });
+
+  await graph.upsertUser({ id: me.id, username: me.username });
+  await graph.upsertSpace({ id: space.id, slug: space.slug, name: space.name, type: space.type });
+  await graph.joinSpace(me.id, space.id);
+
+  revalidatePath("/");
+  redirect(`/spaces/${space.slug}`);
+}
+
+async function requireSpaceBySlug(slug: string) {
+  const space = await prisma.space.findUnique({ where: { slug } });
+  if (!space) throw new Error("Space not found");
+  return space;
+}
+
+async function requireSpaceOwner(meId: string, spaceId: string) {
+  const membership = await prisma.spaceMember.findFirst({
+    where: { spaceId, userId: meId, role: "OWNER" },
+    select: { id: true },
+  });
+  if (!membership) throw new Error("Not allowed");
+}
+
+export async function toggleSpaceFollow(formData: FormData) {
+  const me = await requireUser();
+  const slug = String(formData.get("slug") ?? "").trim();
+  const returnTo = String(formData.get("returnTo") ?? "").trim() || null;
+  if (!slug) throw new Error("Missing slug");
+
+  const space = await requireSpaceBySlug(slug);
+  const existing = await prisma.spaceFollow.findFirst({
+    where: { spaceId: space.id, userId: me.id },
+    select: { id: true },
+  });
+
+  if (existing) {
+    await prisma.spaceFollow.delete({ where: { id: existing.id } });
+  } else {
+    await prisma.spaceFollow.create({ data: { spaceId: space.id, userId: me.id } });
+    await graph.followSpace(me.id, space.id);
+  }
+
+  revalidatePath(returnTo ?? `/spaces/${slug}`);
+  redirect(returnTo ?? `/spaces/${slug}`);
+}
+
+export async function toggleSpaceMembership(formData: FormData) {
+  const me = await requireUser();
+  const slug = String(formData.get("slug") ?? "").trim();
+  const returnTo = String(formData.get("returnTo") ?? "").trim() || null;
+  if (!slug) throw new Error("Missing slug");
+
+  const space = await requireSpaceBySlug(slug);
+  const existing = await prisma.spaceMember.findFirst({
+    where: { spaceId: space.id, userId: me.id },
+    select: { id: true, role: true },
+  });
+
+  if (existing) {
+    if (existing.role === "OWNER") throw new Error("Owner cannot leave the space");
+    await prisma.spaceMember.delete({ where: { id: existing.id } });
+  } else {
+    await prisma.spaceMember.create({ data: { spaceId: space.id, userId: me.id, role: "MEMBER" } });
+    await graph.joinSpace(me.id, space.id);
+  }
+
+  revalidatePath(returnTo ?? `/spaces/${slug}`);
+  redirect(returnTo ?? `/spaces/${slug}`);
+}
+
+export async function addSpaceMember(formData: FormData) {
+  const me = await requireUser();
+  const slug = String(formData.get("slug") ?? "").trim();
+  const username = String(formData.get("username") ?? "").trim().replace(/^@/, "");
+  const role = String(formData.get("role") ?? "MEMBER").trim();
+  if (!slug) throw new Error("Missing slug");
+  if (!username) throw new Error("Missing username");
+  if (!["ADMIN", "EDITOR", "MEMBER"].includes(role)) throw new Error("Invalid role");
+
+  const space = await requireSpaceBySlug(slug);
+  await requireSpaceOwner(me.id, space.id);
+
+  const user = await prisma.user.findUnique({ where: { username }, select: { id: true, username: true } });
+  if (!user) throw new Error("User not found");
+
+  await prisma.spaceMember.upsert({
+    where: { spaceId_userId: { spaceId: space.id, userId: user.id } },
+    create: { spaceId: space.id, userId: user.id, role: role as "ADMIN" | "EDITOR" | "MEMBER" },
+    update: { role: role as "ADMIN" | "EDITOR" | "MEMBER" },
+  });
+
+  await graph.upsertUser({ id: user.id, username: user.username });
+  await graph.upsertSpace({ id: space.id, slug: space.slug, name: space.name, type: space.type });
+  await graph.joinSpace(user.id, space.id);
+
+  revalidatePath(`/spaces/${slug}/manage`);
+  redirect(`/spaces/${slug}/manage`);
+}
+
+export async function removeSpaceMember(formData: FormData) {
+  const me = await requireUser();
+  const slug = String(formData.get("slug") ?? "").trim();
+  const memberId = String(formData.get("memberId") ?? "").trim();
+  if (!slug) throw new Error("Missing slug");
+  if (!memberId) throw new Error("Missing memberId");
+
+  const space = await requireSpaceBySlug(slug);
+  await requireSpaceOwner(me.id, space.id);
+
+  const member = await prisma.spaceMember.findUnique({ where: { id: memberId }, select: { role: true, spaceId: true } });
+  if (!member || member.spaceId !== space.id) throw new Error("Not allowed");
+  if (member.role === "OWNER") throw new Error("Cannot remove owner");
+
+  await prisma.spaceMember.delete({ where: { id: memberId } });
+  revalidatePath(`/spaces/${slug}/manage`);
+  redirect(`/spaces/${slug}/manage`);
+}
