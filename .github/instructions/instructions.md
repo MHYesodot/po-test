@@ -1,3 +1,6 @@
+---
+applyTo: '**'
+---
 # Copilot Instructions — Microservices Ecosystem (Gateway / Services / UI)
 
 You are Copilot Chat.
