@@ -37,7 +37,7 @@ export default async function MessageThreadPage({
     return (
       <main className="space-y-4">
         <p>User not found.</p>
-        <Link href="/messages" className="underline">
+        <Link href="/messages" className="ui-link">
           Back
         </Link>
       </main>
@@ -89,10 +89,10 @@ export default async function MessageThreadPage({
         </div>
 
         <div className="flex items-center gap-3">
-          <Link href={`/u/${other.username}`} className="text-sm underline">
+          <Link href={`/u/${other.username}`} className="ui-link text-sm">
             Profile
           </Link>
-          <Link href="/messages" className="text-sm underline">
+          <Link href="/messages" className="ui-link text-sm">
             Back
           </Link>
         </div>

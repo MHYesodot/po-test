@@ -141,17 +141,17 @@ export default async function ProfilePage({
           <h1 className="text-2xl font-semibold">
             {profile.name ?? profile.username}
           </h1>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="text-sm text-muted-foreground">
             @{profile.username}
           </p>
           {profile.headline ? (
-            <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+            <p className="mt-2 text-sm text-muted-foreground">
               {profile.headline}
             </p>
           ) : null}
           {profile.bio ? <p className="mt-3 whitespace-pre-wrap">{profile.bio}</p> : null}
           {profile.location ? (
-            <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">
+            <p className="mt-3 text-sm text-muted-foreground">
               Location: {profile.location}
             </p>
           ) : null}
@@ -159,17 +159,17 @@ export default async function ProfilePage({
           {(profile.websiteUrl || profile.githubUrl || profile.linkedinUrl) ? (
             <div className="mt-3 flex flex-wrap gap-3 text-sm">
               {profile.websiteUrl ? (
-                <a className="underline" href={profile.websiteUrl} target="_blank" rel="noreferrer">
+                <a className="ui-link" href={profile.websiteUrl} target="_blank" rel="noreferrer">
                   Website
                 </a>
               ) : null}
               {profile.githubUrl ? (
-                <a className="underline" href={profile.githubUrl} target="_blank" rel="noreferrer">
+                <a className="ui-link" href={profile.githubUrl} target="_blank" rel="noreferrer">
                   GitHub
                 </a>
               ) : null}
               {profile.linkedinUrl ? (
-                <a className="underline" href={profile.linkedinUrl} target="_blank" rel="noreferrer">
+                <a className="ui-link" href={profile.linkedinUrl} target="_blank" rel="noreferrer">
                   LinkedIn
                 </a>
               ) : null}
@@ -177,19 +177,19 @@ export default async function ProfilePage({
           ) : null}
 
           {profile.skills.length ? (
-            <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">
+            <p className="mt-3 text-sm text-muted-foreground">
               Skills: {profile.skills.join(", ")}
             </p>
           ) : null}
 
           {profile.interests.length ? (
-            <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">
+            <p className="mt-3 text-sm text-muted-foreground">
               Interests: {profile.interests.map((i) => i.topic.name).join(", ")}
             </p>
           ) : null}
 
           {profile.topicFollows.length ? (
-            <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+            <p className="mt-2 text-sm text-muted-foreground">
               Following: {profile.topicFollows.map((i) => i.topic.name).join(", ")}
             </p>
           ) : null}
@@ -198,14 +198,14 @@ export default async function ProfilePage({
         {!me ? (
           <Link
             href="/auth"
-            className="rounded-md bg-foreground px-3 py-2 text-sm text-background"
+            className="ui-btn ui-btn-primary"
           >
             Sign in to connect
           </Link>
         ) : isMe ? (
           <Link
             href="/settings/profile"
-            className="rounded-md border border-black/[.08] px-3 py-2 text-sm dark:border-white/[.145]"
+            className="ui-btn ui-btn-secondary"
           >
             Edit profile
           </Link>
@@ -213,7 +213,7 @@ export default async function ProfilePage({
           <div className="flex flex-col gap-2">
             <Link
               href={`/messages/${profile.username}`}
-              className="rounded-md bg-foreground px-3 py-2 text-center text-sm text-background"
+              className="ui-btn ui-btn-primary text-center"
             >
               Message
             </Link>
@@ -221,7 +221,7 @@ export default async function ProfilePage({
             <form action={toggleFollowUser}>
               <input type="hidden" name="targetUserId" value={profile.id} />
               <input type="hidden" name="returnTo" value={`/u/${profile.username}`} />
-              <button className="rounded-md border border-black/[.08] px-3 py-2 text-sm dark:border-white/[.145]">
+              <button className="ui-btn ui-btn-secondary">
                 {isFollowing ? "Following" : "Follow"}
               </button>
             </form>
@@ -230,7 +230,7 @@ export default async function ProfilePage({
               <form action={friendAction}>
                 <input type="hidden" name="targetUserId" value={profile.id} />
                 <input type="hidden" name="action" value="request" />
-                <button className="rounded-md bg-foreground px-3 py-2 text-sm text-background">
+                <button className="ui-btn ui-btn-primary">
                   Add friend
                 </button>
               </form>
@@ -242,20 +242,20 @@ export default async function ProfilePage({
           <form action={friendAction}>
             <input type="hidden" name="targetUserId" value={profile.id} />
             <input type="hidden" name="action" value="accept" />
-            <button className="rounded-md bg-foreground px-3 py-2 text-sm text-background">
+            <button className="ui-btn ui-btn-primary">
               Accept request
             </button>
           </form>
         ) : me && !isMe && isPendingOutgoing ? (
-          <span className="rounded-md border border-black/[.08] px-3 py-2 text-sm dark:border-white/[.145]">
+          <span className="rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground">
             Request pending
           </span>
         ) : me && !isMe && isFriends ? (
-          <span className="rounded-md border border-black/[.08] px-3 py-2 text-sm dark:border-white/[.145]">
+          <span className="rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground">
             Friends
           </span>
         ) : me && !isMe && friendship ? (
-          <span className="rounded-md border border-black/[.08] px-3 py-2 text-sm dark:border-white/[.145]">
+          <span className="rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground">
             {friendship?.status ?? ""}
           </span>
         ) : null}
@@ -266,7 +266,7 @@ export default async function ProfilePage({
           <h2 className="text-lg font-semibold">Friends</h2>
           <div className="flex flex-wrap gap-2 text-sm">
             {friendUsers.map((u) => (
-              <Link key={u.username} href={`/u/${u.username}`} className="underline">
+              <Link key={u.username} href={`/u/${u.username}`} className="ui-link">
                 {u.name ?? u.username}
               </Link>
             ))}
@@ -280,7 +280,7 @@ export default async function ProfilePage({
           {isMe ? (
             <Link
               href="/projects/new"
-              className="rounded-md border border-black/[.08] px-3 py-2 text-sm transition-colors hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-white/[.08]"
+              className="ui-btn ui-btn-secondary"
             >
               New project
             </Link>
@@ -288,36 +288,36 @@ export default async function ProfilePage({
         </div>
 
         {projects.length === 0 ? (
-          <p className="text-zinc-600 dark:text-zinc-400">No projects yet.</p>
+          <p className="text-muted-foreground">No projects yet.</p>
         ) : (
           <div className="space-y-4">
             {projects.map((p) => (
               <article
                 key={p.id}
-                className="rounded-lg border border-black/[.08] p-4 dark:border-white/[.145]"
+                className="ui-card-padded"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <h3 className="font-medium">{p.title}</h3>
                     {p.description ? (
-                      <p className="mt-2 whitespace-pre-wrap text-sm text-zinc-600 dark:text-zinc-400">
+                      <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">
                         {p.description}
                       </p>
                     ) : null}
                   </div>
-                  <time className="text-xs text-zinc-600 dark:text-zinc-400">
+                  <time className="text-xs text-muted-foreground">
                     {p.createdAt.toLocaleDateString()}
                   </time>
                 </div>
 
                 {isMe ? (
                   <div className="mt-2 flex items-center gap-3 text-sm">
-                    <Link href={`/projects/${p.id}/edit`} className="underline">
+                    <Link href={`/projects/${p.id}/edit`} className="ui-action">
                       Edit
                     </Link>
                     <form action={deleteProject}>
                       <input type="hidden" name="projectId" value={p.id} />
-                      <button type="submit" className="underline">
+                      <button type="submit" className="ui-action">
                         Delete
                       </button>
                     </form>
@@ -326,19 +326,19 @@ export default async function ProfilePage({
 
                 <div className="mt-3 flex flex-wrap gap-3 text-sm">
                   {p.liveUrl ? (
-                    <a className="underline" href={p.liveUrl} target="_blank" rel="noreferrer">
+                    <a className="ui-link" href={p.liveUrl} target="_blank" rel="noreferrer">
                       Live demo
                     </a>
                   ) : null}
                   {p.repoUrl ? (
-                    <a className="underline" href={p.repoUrl} target="_blank" rel="noreferrer">
+                    <a className="ui-link" href={p.repoUrl} target="_blank" rel="noreferrer">
                       Repo
                     </a>
                   ) : null}
                 </div>
 
                 {p.topics.length ? (
-                  <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+                  <p className="mt-2 text-sm text-muted-foreground">
                     Topics: {p.topics.map((t) => t.topic.name).join(", ")}
                   </p>
                 ) : null}
@@ -349,11 +349,11 @@ export default async function ProfilePage({
                       <form action={toggleProjectLike}>
                         <input type="hidden" name="projectId" value={p.id} />
                         <input type="hidden" name="returnTo" value={`/u/${profile.username}`} />
-                        <button type="submit" className="underline">
+                        <button type="submit" className="ui-action">
                           {p.likes.length ? "Unlike" : "Like"} ({p._count.likes})
                         </button>
                       </form>
-                      <span className="text-zinc-600 dark:text-zinc-400">
+                      <span className="text-muted-foreground">
                         Comments: {p._count.comments}
                       </span>
                     </div>
@@ -363,12 +363,12 @@ export default async function ProfilePage({
                       <input type="hidden" name="returnTo" value={`/u/${profile.username}`} />
                       <input
                         name="content"
-                        className="w-full rounded-md border border-black/[.08] bg-background px-3 py-2 text-sm dark:border-white/[.145]"
+                        className="ui-input"
                         placeholder="Write a comment…"
                       />
                       <button
                         type="submit"
-                        className="rounded-md bg-foreground px-3 py-2 text-sm text-background"
+                        className="ui-btn ui-btn-primary"
                       >
                         Send
                       </button>
@@ -384,7 +384,7 @@ export default async function ProfilePage({
                               <span className="font-medium">
                                 {c.author.name ?? c.author.username}
                               </span>
-                              <span className="text-zinc-600 dark:text-zinc-400">: </span>
+                              <span className="text-muted-foreground">: </span>
                               <span>{c.content}</span>
                             </div>
                           ))}
@@ -399,7 +399,7 @@ export default async function ProfilePage({
                     <img
                       src={p.coverImageUrl}
                       alt="Project cover"
-                      className="w-full rounded-md border border-black/[.08] object-cover dark:border-white/[.145]"
+                      className="w-full rounded-md border border-border object-cover"
                     />
                   </div>
                 ) : null}
@@ -412,7 +412,7 @@ export default async function ProfilePage({
                         key={url}
                         src={url}
                         alt="Project image"
-                        className="w-full rounded-md border border-black/[.08] object-cover dark:border-white/[.145]"
+                        className="w-full rounded-md border border-border object-cover"
                       />
                     ))}
                   </div>

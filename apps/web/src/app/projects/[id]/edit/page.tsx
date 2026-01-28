@@ -43,7 +43,7 @@ export default async function EditProjectPage({
     <main className="max-w-2xl space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Edit project</h1>
-        <Link href={`/u/${me.username}`} className="text-sm underline">
+        <Link href={`/u/${me.username}`} className="ui-link text-sm">
           Back
         </Link>
       </div>

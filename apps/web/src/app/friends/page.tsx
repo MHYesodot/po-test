@@ -138,7 +138,7 @@ export default async function FriendsPage({
     <main className="space-y-8">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Friends</h1>
-        <Link href={`/u/${me.username}`} className="text-sm underline">
+        <Link href={`/u/${me.username}`} className="ui-link text-sm">
           Back to profile
         </Link>
       </div>
@@ -149,7 +149,7 @@ export default async function FriendsPage({
           <div className="space-y-2">
             {(incoming as Array<{ id: string; requesterId: string; requester: { username: string; name: string | null } }>).map((r) => (
               <div key={r.id} className="flex items-center justify-between rounded-md border border-border/60 bg-card p-3 text-sm">
-                <Link className="underline" href={`/u/${r.requester.username}`}>
+                <Link className="ui-link" href={`/u/${r.requester.username}`}>
                   {r.requester.name ?? r.requester.username}
                 </Link>
                 <form action={friendAction}>
@@ -171,7 +171,7 @@ export default async function FriendsPage({
           <div className="space-y-2">
             {(outgoing as Array<{ id: string; addresseeId: string; addressee: { username: string; name: string | null } }>).map((r) => (
               <div key={r.id} className="flex items-center justify-between rounded-md border border-border/60 bg-card p-3 text-sm">
-                <Link className="underline" href={`/u/${r.addressee.username}`}>
+                <Link className="ui-link" href={`/u/${r.addressee.username}`}>
                   {r.addressee.name ?? r.addressee.username}
                 </Link>
                 <span className="text-muted-foreground">Pending</span>
@@ -229,7 +229,7 @@ export default async function FriendsPage({
                   key={u.id}
                   className="flex items-center justify-between gap-3 rounded-md border border-border/60 bg-card p-3 text-sm"
                 >
-                  <Link className="underline" href={`/u/${u.username}`}>
+                  <Link className="ui-link" href={`/u/${u.username}`}>
                     {u.name ?? u.username}
                   </Link>
 

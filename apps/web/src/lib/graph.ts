@@ -246,6 +246,7 @@ export const graph = {
   },
 
   async recommendPostIds(userId: string, limit = 25): Promise<string[]> {
+    const cappedLimit = Math.max(1, Math.min(100, Math.floor(limit)));
     const rows = await runRead<{ id: string; score: number }>(
       `MATCH (me:User {id: $me})
        CALL {
@@ -266,8 +267,8 @@ export const graph = {
        }
        RETURN id, sum(score) AS score
        ORDER BY score DESC
-       LIMIT $limit`,
-      { me: userId, limit: Math.max(1, Math.min(100, Math.floor(limit))) },
+       LIMIT toInteger($limit)`,
+      { me: userId, limit: neo4j.int(cappedLimit) },
     );
 
     return rows.map((r) => r.id).filter(Boolean);

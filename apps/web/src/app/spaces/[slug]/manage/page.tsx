@@ -58,7 +58,7 @@ export default async function ManageSpacePage({
     <main className="max-w-3xl space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Manage: {space.name}</h1>
-        <Link href={`/spaces/${space.slug}`} className="text-sm underline">
+        <Link href={`/spaces/${space.slug}`} className="ui-link text-sm">
           Back
         </Link>
       </div>
@@ -100,7 +100,7 @@ export default async function ManageSpacePage({
                 className="flex items-center justify-between gap-3 rounded-md border border-border/60 bg-card p-3 text-sm"
               >
                 <div>
-                  <Link className="underline" href={`/u/${m.user.username}`}>
+                  <Link className="ui-link" href={`/u/${m.user.username}`}>
                     {m.user.name ?? m.user.username}
                   </Link>
                   <span className="text-muted-foreground"> · {m.role}</span>
@@ -112,7 +112,7 @@ export default async function ManageSpacePage({
                   <form action={removeSpaceMember}>
                     <input type="hidden" name="slug" value={space.slug} />
                     <input type="hidden" name="memberId" value={m.id} />
-                    <button className="underline">Remove</button>
+                    <button className="ui-action">Remove</button>
                   </form>
                 )}
               </div>

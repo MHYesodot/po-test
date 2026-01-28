@@ -85,3 +85,53 @@ body {
 ::selection {
   background: color-mix(in oklab, var(--primary) 25%, transparent);
 }
+
+@layer components {
+  .ui-link {
+    @apply underline underline-offset-4 text-foreground transition-colors hover:text-primary;
+  }
+
+  .ui-action {
+    @apply inline-flex items-center justify-center rounded-md px-2 py-1 font-medium text-foreground transition-colors hover:bg-muted;
+  }
+
+  .ui-card {
+    @apply rounded-lg border border-border bg-card text-card-foreground;
+  }
+
+  .ui-card-padded {
+    @apply rounded-lg border border-border bg-card p-4 text-card-foreground;
+  }
+
+  .ui-btn {
+    @apply inline-flex items-center justify-center rounded-md px-3 py-2 text-sm font-medium transition-colors;
+  }
+
+  .ui-btn-primary {
+    @apply bg-primary text-primary-foreground hover:bg-primary/90;
+  }
+
+  .ui-btn-secondary {
+    @apply border border-border bg-card text-foreground hover:bg-muted;
+  }
+
+  .ui-btn-ghost {
+    @apply text-foreground hover:bg-muted;
+  }
+
+  .ui-input {
+    @apply mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm;
+  }
+
+  .ui-textarea {
+    @apply mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm;
+  }
+
+  .ui-select {
+    @apply mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm;
+  }
+
+  .ui-file {
+    @apply mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm;
+  }
+}

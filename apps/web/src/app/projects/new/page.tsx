@@ -13,7 +13,7 @@ export default async function NewProjectPage() {
     <main className="max-w-2xl space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">New project</h1>
-        <Link href="/" className="text-sm underline">
+        <Link href="/" className="ui-link text-sm">
           Back
         </Link>
       </div>

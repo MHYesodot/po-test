@@ -69,7 +69,7 @@ export default async function SpacePage({
           <h1 className="text-2xl font-semibold">{space.name}</h1>
           <p className="text-sm text-muted-foreground">
             {space.type === "GROUP" ? "Group" : "Official page"} · owned by{" "}
-            <Link className="underline" href={`/u/${space.owner.username}`}>
+            <Link className="ui-link" href={`/u/${space.owner.username}`}>
               {space.owner.name ?? space.owner.username}
             </Link>
           </p>
@@ -77,7 +77,7 @@ export default async function SpacePage({
         </div>
 
         <div className="flex flex-col items-end gap-2">
-          <Link href="/" className="text-sm underline">
+          <Link href="/" className="ui-link text-sm">
             Back
           </Link>
 
@@ -130,7 +130,7 @@ export default async function SpacePage({
         {space.members.length ? (
           <div className="flex flex-wrap gap-2 text-sm">
             {(space.members as Array<{ id: string; user: { username: string; name: string | null } }>).map((m) => (
-              <Link key={m.id} href={`/u/${m.user.username}`} className="underline">
+              <Link key={m.id} href={`/u/${m.user.username}`} className="ui-link">
                 {m.user.name ?? m.user.username}
               </Link>
             ))}
@@ -149,7 +149,7 @@ export default async function SpacePage({
         {space.follows.length ? (
           <div className="flex flex-wrap gap-2 text-sm">
             {(space.follows as Array<{ id: string; user: { username: string; name: string | null } }>).map((f) => (
-              <Link key={f.id} href={`/u/${f.user.username}`} className="underline">
+              <Link key={f.id} href={`/u/${f.user.username}`} className="ui-link">
                 {f.user.name ?? f.user.username}
               </Link>
             ))}

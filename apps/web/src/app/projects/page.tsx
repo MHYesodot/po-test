@@ -46,7 +46,7 @@ export default async function ProjectsPage() {
       {projects.length === 0 ? (
         <div className="rounded-lg border border-border/60 bg-card p-4">
           <p className="text-sm text-muted-foreground">No projects yet.</p>
-          <Link href="/projects/new" className="mt-3 inline-block text-sm underline">
+          <Link href="/projects/new" className="ui-link mt-3 inline-block text-sm">
             Create your first project
           </Link>
         </div>
@@ -80,7 +80,7 @@ export default async function ProjectsPage() {
       )}
 
       <div className="text-sm text-muted-foreground">
-        <Link href={`/u/${me.username}`} className="underline">
+        <Link href={`/u/${me.username}`} className="ui-link">
           View my profile
         </Link>
       </div>

@@ -47,7 +47,7 @@ export default async function NotificationsPage() {
         </div>
 
         <div className="flex items-center gap-3">
-          <Link href={`/u/${me.username}`} className="text-sm underline">
+          <Link href={`/u/${me.username}`} className="ui-link text-sm">
             Back
           </Link>
           <form action={markAllNotificationsRead}>
@@ -99,7 +99,7 @@ export default async function NotificationsPage() {
                       </div>
 
                       {n.href ? (
-                        <Link href={n.href} className="mt-2 inline-block text-sm underline">
+                        <Link href={n.href} className="ui-link mt-2 inline-block text-sm">
                           Open
                         </Link>
                       ) : null}

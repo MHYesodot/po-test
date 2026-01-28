@@ -14,12 +14,12 @@ export default async function Home() {
     return (
       <main className="space-y-4">
         <h1 className="text-2xl font-semibold">Portfolio Network</h1>
-        <p className="text-zinc-600 dark:text-zinc-400">
+        <p className="text-muted-foreground">
           Create a profile, share your projects, and post updates.
         </p>
         <Link
           href="/auth"
-          className="inline-flex rounded-md bg-foreground px-4 py-2 text-sm text-background"
+          className="ui-btn ui-btn-primary px-4"
         >
           Sign in
         </Link>
@@ -209,20 +209,20 @@ export default async function Home() {
         <h1 className="text-2xl font-semibold">Feed</h1>
         <Link
           href="/post/new"
-          className="rounded-md bg-foreground px-3 py-2 text-sm text-background"
+          className="ui-btn ui-btn-primary"
         >
           New post
         </Link>
       </div>
 
       {merged.length === 0 ? (
-        <p className="text-zinc-600 dark:text-zinc-400">No posts yet.</p>
+        <p className="text-muted-foreground">No posts yet.</p>
       ) : (
         <div className="space-y-4">
           {merged.map((p) => (
             <article
               key={p.id}
-              className="rounded-lg border border-black/[.08] p-4 dark:border-white/[.145]"
+              className="ui-card-padded"
             >
               <div className="flex items-center justify-between gap-3">
                 <Link
@@ -232,17 +232,17 @@ export default async function Home() {
                   {p.author.name ?? p.author.username}
                 </Link>
                 <div className="flex items-center gap-3">
-                  <time className="text-xs text-zinc-600 dark:text-zinc-400">
+                  <time className="text-xs text-muted-foreground">
                     {p.createdAt.toLocaleString()}
                   </time>
                   {p.authorId === me.id ? (
                     <div className="flex items-center gap-2 text-xs">
-                      <Link href={`/post/${p.id}/edit`} className="underline">
+                      <Link href={`/post/${p.id}/edit`} className="ui-action">
                         Edit
                       </Link>
                       <form action={deletePost}>
                         <input type="hidden" name="postId" value={p.id} />
-                        <button type="submit" className="underline">
+                        <button type="submit" className="ui-action">
                           Delete
                         </button>
                       </form>
@@ -252,7 +252,7 @@ export default async function Home() {
               </div>
 
               {p.project ? (
-                <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+                <p className="mt-1 text-sm text-muted-foreground">
                   Project: {p.project.title}
                 </p>
               ) : null}
@@ -260,7 +260,7 @@ export default async function Home() {
               <p className="mt-3 whitespace-pre-wrap">{p.content}</p>
 
               {p.topics.length ? (
-                <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+                <p className="mt-2 text-sm text-muted-foreground">
                   Topics: {p.topics.map((t) => t.topic.name).join(", ")}
                 </p>
               ) : null}
@@ -273,7 +273,7 @@ export default async function Home() {
                       key={url}
                       src={url}
                       alt="Post image"
-                      className="w-full rounded-md border border-black/[.08] object-cover dark:border-white/[.145]"
+                        className="w-full rounded-md border border-border object-cover"
                     />
                   ))}
                 </div>
@@ -282,13 +282,13 @@ export default async function Home() {
               {p.videoUrl ? (
                 <div className="mt-3">
                   <video
-                    className="w-full rounded-md border border-black/[.08] dark:border-white/[.145]"
+                    className="w-full rounded-md border border-border"
                     controls
                     playsInline
                     preload="metadata"
                     src={p.videoUrl}
                   >
-                    <a href={p.videoUrl} target="_blank" rel="noreferrer" className="underline">
+                    <a href={p.videoUrl} target="_blank" rel="noreferrer" className="ui-link">
                       {p.videoUrl}
                     </a>
                   </video>
@@ -302,7 +302,7 @@ export default async function Home() {
                     href={p.audioUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="underline"
+                    className="ui-link"
                   >
                     {p.audioUrl}
                   </a>
@@ -313,7 +313,7 @@ export default async function Home() {
                 <form action={togglePostLike}>
                   <input type="hidden" name="postId" value={p.id} />
                   <input type="hidden" name="returnTo" value="/" />
-                  <button type="submit" className="underline">
+                  <button type="submit" className="ui-action">
                     {p.likes.length ? "Unlike" : "Like"} ({p._count.likes})
                   </button>
                 </form>
@@ -327,10 +327,10 @@ export default async function Home() {
                 <input type="hidden" name="returnTo" value="/" />
                 <input
                   name="content"
-                  className="w-full rounded-md border border-black/[.08] bg-background px-3 py-2 text-sm dark:border-white/[.145]"
+                  className="ui-input"
                   placeholder="Write a comment…"
                 />
-                <button type="submit" className="rounded-md bg-foreground px-3 py-2 text-sm text-background">
+                <button type="submit" className="ui-btn ui-btn-primary">
                   Send
                 </button>
               </form>
@@ -345,7 +345,7 @@ export default async function Home() {
                         <span className="font-medium">
                           {c.author.name ?? c.author.username}
                         </span>
-                        <span className="text-zinc-600 dark:text-zinc-400">: </span>
+                        <span className="text-muted-foreground">: </span>
                         <span>{c.content}</span>
                       </div>
                     ))}

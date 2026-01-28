@@ -13,7 +13,7 @@ export default async function NewSpacePage() {
     <main className="max-w-2xl space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Create a page / group</h1>
-        <Link href="/" className="text-sm underline">
+        <Link href="/" className="ui-link text-sm">
           Back
         </Link>
       </div>
@@ -24,7 +24,7 @@ export default async function NewSpacePage() {
           <select
             name="type"
             defaultValue="PAGE"
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="ui-select"
           >
             <option value="PAGE">Official page (business / brand)</option>
             <option value="GROUP">Group</option>
@@ -36,7 +36,7 @@ export default async function NewSpacePage() {
           <input
             name="name"
             required
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="ui-input"
             placeholder="e.g. My Startup" 
           />
         </label>
@@ -46,7 +46,7 @@ export default async function NewSpacePage() {
           <textarea
             name="description"
             rows={4}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="ui-textarea"
           />
         </label>
 
@@ -54,7 +54,7 @@ export default async function NewSpacePage() {
           <span className="text-sm">Avatar URL (optional)</span>
           <input
             name="avatarUrl"
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="ui-input"
             placeholder="https://…"
           />
         </label>
@@ -63,12 +63,12 @@ export default async function NewSpacePage() {
           <span className="text-sm">Cover image URL (optional)</span>
           <input
             name="coverImageUrl"
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="ui-input"
             placeholder="https://…"
           />
         </label>
 
-        <button className="rounded-md bg-foreground px-4 py-2 text-sm text-background">
+        <button className="ui-btn ui-btn-primary px-4">
           Create
         </button>
       </form>

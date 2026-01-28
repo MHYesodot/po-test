@@ -24,7 +24,7 @@ export default async function NewPostPage() {
     <main className="max-w-2xl space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">New post</h1>
-        <Link href="/" className="text-sm underline">
+        <Link href="/" className="ui-link text-sm">
           Back
         </Link>
       </div>
@@ -36,7 +36,7 @@ export default async function NewPostPage() {
             name="content"
             required
             rows={6}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="ui-textarea"
             placeholder="Share something about coding or a project…"
           />
         </label>
@@ -45,7 +45,7 @@ export default async function NewPostPage() {
           <span className="text-sm">Project (optional)</span>
           <select
             name="projectId"
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="ui-select"
             defaultValue=""
           >
             <option value="">None</option>
@@ -61,7 +61,7 @@ export default async function NewPostPage() {
           <span className="text-sm">Visibility</span>
           <select
             name="visibility"
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="ui-select"
             defaultValue="PUBLIC"
           >
             <option value="PRIVATE">Private (only me)</option>
@@ -76,7 +76,7 @@ export default async function NewPostPage() {
           <textarea
             name="topics"
             rows={2}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="ui-textarea"
             placeholder="e.g. React, Next.js, AI (comma or new line separated)"
           />
         </label>
@@ -86,7 +86,7 @@ export default async function NewPostPage() {
           <textarea
             name="excludeUsernames"
             rows={2}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="ui-textarea"
             placeholder="One username per line (optional)"
           />
         </label>
@@ -98,7 +98,7 @@ export default async function NewPostPage() {
             type="file"
             accept="image/*"
             multiple
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 text-sm dark:border-white/[.145]"
+            className="ui-file"
           />
         </label>
 
@@ -107,7 +107,7 @@ export default async function NewPostPage() {
           <textarea
             name="imageUrls"
             rows={3}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="ui-textarea"
             placeholder="One per line (or comma-separated)"
           />
         </label>
@@ -118,7 +118,7 @@ export default async function NewPostPage() {
             name="videoFile"
             type="file"
             accept="video/*"
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 text-sm dark:border-white/[.145]"
+            className="ui-file"
           />
         </label>
 
@@ -126,7 +126,7 @@ export default async function NewPostPage() {
           <span className="text-sm">Video URL (optional)</span>
           <input
             name="videoUrl"
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="ui-input"
             placeholder="https://…"
           />
         </label>
@@ -137,7 +137,7 @@ export default async function NewPostPage() {
             name="audioFile"
             type="file"
             accept="audio/*"
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 text-sm dark:border-white/[.145]"
+            className="ui-file"
           />
         </label>
 
@@ -145,12 +145,12 @@ export default async function NewPostPage() {
           <span className="text-sm">Audio URL (optional)</span>
           <input
             name="audioUrl"
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="ui-input"
             placeholder="https://…"
           />
         </label>
 
-        <button className="rounded-md bg-foreground px-4 py-2 text-sm text-background">
+        <button className="ui-btn ui-btn-primary px-4">
           Post
         </button>
       </form>

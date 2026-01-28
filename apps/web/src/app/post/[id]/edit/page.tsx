@@ -49,7 +49,7 @@ export default async function EditPostPage({
     <main className="max-w-2xl space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Edit post</h1>
-        <Link href="/" className="text-sm underline">
+        <Link href="/" className="ui-link text-sm">
           Back
         </Link>
       </div>
@@ -62,7 +62,7 @@ export default async function EditPostPage({
             required
             rows={6}
             defaultValue={post.content}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="ui-textarea"
           />
         </label>
 
@@ -70,7 +70,7 @@ export default async function EditPostPage({
           <span className="text-sm">Project (optional)</span>
           <select
             name="projectId"
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="ui-select"
             defaultValue={post.projectId ?? ""}
           >
             <option value="">None</option>
@@ -86,7 +86,7 @@ export default async function EditPostPage({
           <span className="text-sm">Visibility</span>
           <select
             name="visibility"
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="ui-select"
             defaultValue={post.visibility}
           >
             <option value="PRIVATE">Private (only me)</option>
@@ -102,7 +102,7 @@ export default async function EditPostPage({
             name="topics"
             rows={2}
             defaultValue={topicsText}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="ui-textarea"
             placeholder="e.g. React, TypeScript, UI"
           />
         </label>
@@ -113,7 +113,7 @@ export default async function EditPostPage({
             name="excludeUsernames"
             rows={2}
             defaultValue={excludeText}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="ui-textarea"
             placeholder="One username per line (optional)"
           />
         </label>
@@ -125,7 +125,7 @@ export default async function EditPostPage({
             type="file"
             accept="image/*"
             multiple
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 text-sm dark:border-white/[.145]"
+            className="ui-file"
           />
         </label>
 
@@ -135,7 +135,7 @@ export default async function EditPostPage({
             name="imageUrls"
             rows={3}
             defaultValue={post.imageUrls.join("\n")}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="ui-textarea"
           />
         </label>
 
@@ -145,7 +145,7 @@ export default async function EditPostPage({
             name="videoFile"
             type="file"
             accept="video/*"
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 text-sm dark:border-white/[.145]"
+            className="ui-file"
           />
         </label>
 
@@ -154,7 +154,7 @@ export default async function EditPostPage({
           <input
             name="videoUrl"
             defaultValue={post.videoUrl ?? ""}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="ui-input"
           />
         </label>
 
@@ -164,7 +164,7 @@ export default async function EditPostPage({
             name="audioFile"
             type="file"
             accept="audio/*"
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 text-sm dark:border-white/[.145]"
+            className="ui-file"
           />
         </label>
 
@@ -173,11 +173,11 @@ export default async function EditPostPage({
           <input
             name="audioUrl"
             defaultValue={post.audioUrl ?? ""}
-            className="mt-1 w-full rounded-md border border-black/[.08] bg-background px-3 py-2 dark:border-white/[.145]"
+            className="ui-input"
           />
         </label>
 
-        <button className="rounded-md bg-foreground px-4 py-2 text-sm text-background">
+        <button className="ui-btn ui-btn-primary px-4">
           Save
         </button>
       </form>
