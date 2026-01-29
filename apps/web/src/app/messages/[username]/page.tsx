@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { RealtimeRefreshOnEvents } from "@/components/RealtimeRefreshOnEvents";
 import { MessageThreadClient } from "@/components/MessageThreadClient";
 
 type MessageRow = {
@@ -75,7 +74,6 @@ export default async function MessageThreadPage({
 
   return (
     <main className="fixed inset-x-0 top-16 bottom-24 flex flex-col gap-4 overflow-hidden px-4 py-4 sm:bottom-0 sm:px-6 lg:px-8">
-      <RealtimeRefreshOnEvents events={["dm:new"]} ignoreFromUserId={me.id} />
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           {other.avatarUrl ? (

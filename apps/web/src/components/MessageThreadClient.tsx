@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { connectRealtime } from "@/lib/realtimeClient";
+
 type OtherUser = {
   id: string;
   username: string;
@@ -28,14 +30,23 @@ type Props = {
 export function MessageThreadClient({ meId, other, messages, lastReadMessageId }: Props) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const didInitialScrollRef = useRef(false);
+  const latestServerCreatedAtRef = useRef<string | null>(null);
   const [locallyRead, setLocallyRead] = useState(() => new Set<string>());
   const [content, setContent] = useState("");
   const [sending, setSending] = useState(false);
   const [localMessages, setLocalMessages] = useState<Message[]>(() => messages);
+  const [newBelowCount, setNewBelowCount] = useState(0);
 
   useEffect(() => {
     setLocalMessages(messages);
   }, [messages]);
+
+  useEffect(() => {
+    const latest = [...localMessages]
+      .filter((m) => !m.id.startsWith("temp:"))
+      .at(-1);
+    latestServerCreatedAtRef.current = latest?.createdAt ?? null;
+  }, [localMessages]);
 
   const unreadIncomingIds = useMemo(() => {
     return localMessages
@@ -109,11 +120,89 @@ export function MessageThreadClient({ meId, other, messages, lastReadMessageId }
     return () => observer.disconnect();
   }, [unreadIncomingIds, locallyRead]);
 
+  const BOTTOM_EPS_PX = 8;
+
+  function isNearBottom() {
+    const scroller = scrollRef.current;
+    if (!scroller) return true;
+    const distance = scroller.scrollHeight - (scroller.scrollTop + scroller.clientHeight);
+    return distance <= BOTTOM_EPS_PX;
+  }
+
   function scrollToBottom() {
     const scroller = scrollRef.current;
     if (!scroller) return;
     scroller.scrollTop = scroller.scrollHeight;
   }
+
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+
+    const onScroll = () => {
+      if (newBelowCount > 0 && isNearBottom()) {
+        setNewBelowCount(0);
+      }
+    };
+
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    return () => scroller.removeEventListener("scroll", onScroll);
+  }, [newBelowCount]);
+
+  useEffect(() => {
+    const conn = connectRealtime({
+      onEvent: (event) => {
+        if (!event || typeof event !== "object") return;
+        const type = (event as { type?: unknown }).type;
+        if (type !== "dm:new") return;
+
+        const fromUserId = (event as { fromUserId?: unknown }).fromUserId;
+        const toUserId = (event as { toUserId?: unknown }).toUserId;
+        if (typeof fromUserId !== "string" || typeof toUserId !== "string") return;
+
+        // Only care about new messages in this thread sent to me.
+        if (fromUserId !== other.id || toUserId !== meId) return;
+
+        const after = latestServerCreatedAtRef.current;
+        const qs = new URLSearchParams({ otherId: other.id });
+        if (after) qs.set("after", after);
+
+        void (async () => {
+          try {
+            const res = await fetch(`/api/messages/thread?${qs.toString()}`, {
+              headers: { accept: "application/json" },
+              cache: "no-store",
+            });
+            if (!res.ok) return;
+            const data = (await res.json()) as { ok: boolean; messages?: Message[] };
+            const incoming = (data.messages ?? []).filter((m) => m.senderId === other.id && m.recipientId === meId);
+            if (!data.ok || incoming.length === 0) return;
+
+            const wasNearBottom = isNearBottom();
+            setLocalMessages((prev) => {
+              const seen = new Set(prev.map((m) => m.id));
+              const merged = [...prev];
+              for (const m of data.messages ?? []) {
+                if (!seen.has(m.id)) merged.push(m);
+              }
+              merged.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+              return merged;
+            });
+
+            // Never auto-scroll on incoming messages.
+            // If the user isn't at the bottom, show an indicator so they can jump.
+            if (!wasNearBottom) {
+              setNewBelowCount((c) => c + incoming.length);
+            }
+          } catch {
+            // best-effort
+          }
+        })();
+      },
+    });
+
+    return () => conn.close();
+  }, [meId, other.id]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -159,42 +248,64 @@ export function MessageThreadClient({ meId, other, messages, lastReadMessageId }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div ref={scrollRef} className="min-h-0 flex-1 space-y-2 overflow-auto rounded-lg border border-border/60 bg-card p-3">
-        {localMessages.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No messages yet. Say hi.</p>
-        ) : (
-          localMessages.map((m) => {
-            const mine = m.senderId === meId;
-            const effectiveReadAt = m.readAt ?? (locallyRead.has(m.id) ? new Date().toISOString() : null);
-            return (
-              <div
-                key={m.id}
-                data-message-id={m.id}
-                className={mine ? "flex justify-end" : "flex justify-start"}
-              >
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={scrollRef}
+          className="min-h-0 h-full space-y-2 overflow-auto rounded-lg border border-border/60 bg-card p-3"
+        >
+          {localMessages.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No messages yet. Say hi.</p>
+          ) : (
+            localMessages.map((m) => {
+              const mine = m.senderId === meId;
+              const effectiveReadAt = m.readAt ?? (locallyRead.has(m.id) ? new Date().toISOString() : null);
+              return (
                 <div
-                  className={
-                    mine
-                      ? "max-w-[85%] rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground"
-                      : "max-w-[85%] rounded-lg border border-border/60 bg-background px-3 py-2 text-sm"
-                  }
+                  key={m.id}
+                  data-message-id={m.id}
+                  className={mine ? "flex justify-end" : "flex justify-start"}
                 >
-                  <div className="whitespace-pre-wrap">{m.content}</div>
                   <div
                     className={
-                      mine ? "mt-1 text-[10px] text-primary-foreground/80" : "mt-1 text-[10px] text-muted-foreground"
+                      mine
+                        ? "max-w-[85%] rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground"
+                        : "max-w-[85%] rounded-lg border border-border/60 bg-background px-3 py-2 text-sm"
                     }
                   >
-                    {new Date(m.createdAt).toLocaleString()}
-                    {!mine && m.senderId === other.id && m.recipientId === meId && !effectiveReadAt ? (
-                      <span className="ml-2">• unread</span>
-                    ) : null}
+                    <div className="whitespace-pre-wrap">{m.content}</div>
+                    <div
+                      className={
+                        mine
+                          ? "mt-1 text-[10px] text-primary-foreground/80"
+                          : "mt-1 text-[10px] text-muted-foreground"
+                      }
+                    >
+                      {new Date(m.createdAt).toLocaleString()}
+                      {!mine && m.senderId === other.id && m.recipientId === meId && !effectiveReadAt ? (
+                        <span className="ml-2">• unread</span>
+                      ) : null}
+                    </div>
                   </div>
                 </div>
-              </div>
-            );
-          })
-        )}
+              );
+            })
+          )}
+        </div>
+
+        {newBelowCount > 0 ? (
+          <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center px-3">
+            <button
+              type="button"
+              className="pointer-events-auto ui-btn ui-btn-secondary"
+              onClick={() => {
+                setNewBelowCount(0);
+                scrollToBottom();
+              }}
+            >
+              {newBelowCount === 1 ? "יש הודעה חדשה למטה" : `יש ${newBelowCount} הודעות חדשות למטה`} ↓
+            </button>
+          </div>
+        ) : null}
       </div>
 
       <div className="sticky bottom-0 z-10 mt-3 rounded-lg border border-border/60 bg-background p-3">
