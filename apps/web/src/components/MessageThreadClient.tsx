@@ -4,6 +4,48 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { connectRealtime } from "@/lib/realtimeClient";
 
+function IconPlus({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
+function IconEmoji({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z"
+      />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M8.5 10.5h.01M15.5 10.5h.01" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M8 15s1.5 2 4 2 4-2 4-2" />
+    </svg>
+  );
+}
+
+function IconMic({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3Z" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M19 10v2a7 7 0 0 1-14 0v-2" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 19v4" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M8 23h8" />
+    </svg>
+  );
+}
+
+function IconSend({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M22 2 11 13" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M22 2 15 22l-4-9-9-4 20-7Z" />
+    </svg>
+  );
+}
+
 type OtherUser = {
   id: string;
   username: string;
@@ -32,6 +74,7 @@ type Props = {
 
 export function MessageThreadClient({ meId, other, messages, lastReadMessageId }: Props) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const didInitialScrollRef = useRef(false);
   const latestServerCreatedAtRef = useRef<string | null>(null);
   const [locallyRead, setLocallyRead] = useState(() => new Set<string>());
@@ -41,9 +84,25 @@ export function MessageThreadClient({ meId, other, messages, lastReadMessageId }
   const [localMessages, setLocalMessages] = useState<Message[]>(() => messages);
   const [newBelowCount, setNewBelowCount] = useState(0);
 
+  function autosizeInput() {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "0px";
+    const next = Math.min(el.scrollHeight, 160);
+    el.style.height = `${next}px`;
+  }
+
   useEffect(() => {
     setLocalMessages(messages);
   }, [messages]);
+
+  useEffect(() => {
+    autosizeInput();
+  }, []);
+
+  useEffect(() => {
+    autosizeInput();
+  }, [content]);
 
   useEffect(() => {
     const latest = [...localMessages]
@@ -366,11 +425,25 @@ export function MessageThreadClient({ meId, other, messages, lastReadMessageId }
         ) : null}
       </div>
 
-      <div className="sticky bottom-0 z-10 mt-3 rounded-lg border border-border/60 bg-background p-3">
+      <div className="sticky bottom-0 z-10 mt-3 bg-background pb-3">
         <form className="space-y-2" onSubmit={handleSubmit}>
-          <div className="flex items-center justify-between gap-2">
-            <label className="ui-btn ui-btn-secondary" role="button">
-              Attach
+          {attachment ? (
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-card px-3 py-2 text-sm">
+              <div className="min-w-0 truncate text-muted-foreground">{attachment.name}</div>
+              <button type="button" className="ui-link shrink-0" onClick={() => setAttachment(null)}>
+                Remove
+              </button>
+            </div>
+          ) : null}
+
+          <div className="flex items-end gap-2 rounded-full border border-border/60 bg-card px-2 py-2">
+            <label
+              className="ui-btn ui-btn-ghost h-9 w-9 shrink-0 rounded-full p-0 text-muted-foreground"
+              role="button"
+              aria-label="Attach"
+              title="Attach"
+            >
+              <IconPlus className="h-5 w-5" />
               <input
                 type="file"
                 className="sr-only"
@@ -383,26 +456,37 @@ export function MessageThreadClient({ meId, other, messages, lastReadMessageId }
               />
             </label>
 
-            {attachment ? (
-              <div className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
-                <span className="min-w-0 truncate">{attachment.name}</span>
-                <button
-                  type="button"
-                  className="ui-link shrink-0"
-                  onClick={() => setAttachment(null)}
-                >
-                  Remove
-                </button>
-              </div>
-            ) : null}
-          </div>
+            <button
+              type="button"
+              className="ui-btn ui-btn-ghost h-9 w-9 shrink-0 rounded-full p-0 text-muted-foreground"
+              aria-label="Insert emoji"
+              title="Emoji"
+              onClick={() => {
+                const el = inputRef.current;
+                if (!el) {
+                  setContent((prev) => `${prev}🙂`);
+                  return;
+                }
+                const start = el.selectionStart ?? content.length;
+                const end = el.selectionEnd ?? content.length;
+                const next = `${content.slice(0, start)}🙂${content.slice(end)}`;
+                setContent(next);
+                requestAnimationFrame(() => {
+                  el.focus();
+                  const pos = start + 2;
+                  el.setSelectionRange(pos, pos);
+                });
+              }}
+            >
+              <IconEmoji className="h-5 w-5" />
+            </button>
 
-          <div className="relative">
             <textarea
+              ref={inputRef}
               name="content"
-              rows={3}
-              className="ui-textarea pr-14"
-              placeholder="Write a message…"
+              rows={1}
+              className="min-h-[2.25rem] flex-1 resize-none bg-transparent px-2 py-1 text-sm outline-none placeholder:text-muted-foreground"
+              placeholder="Type a message"
               value={content}
               onChange={(e) => setContent(e.target.value)}
             />
@@ -410,12 +494,26 @@ export function MessageThreadClient({ meId, other, messages, lastReadMessageId }
             {content.trim().length > 0 || attachment ? (
               <button
                 type="submit"
-                className="absolute bottom-2 right-2 ui-btn ui-btn-primary px-3"
+                className="ui-btn ui-btn-primary h-9 w-9 shrink-0 rounded-full p-0"
                 disabled={sending}
+                aria-label="Send"
+                title="Send"
               >
-                {sending ? "Sending…" : "Send"}
+                <span className="sr-only">{sending ? "Sending" : "Send"}</span>
+                <IconSend className="h-5 w-5" />
               </button>
-            ) : null}
+            ) : (
+              <button
+                type="button"
+                className="ui-btn ui-btn-secondary h-9 w-9 shrink-0 rounded-full p-0"
+                aria-label="Voice message"
+                title="Voice message"
+                disabled
+              >
+                <span className="sr-only">Voice message</span>
+                <IconMic className="h-5 w-5" />
+              </button>
+            )}
           </div>
         </form>
       </div>

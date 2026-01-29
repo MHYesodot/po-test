@@ -76,7 +76,14 @@ export default async function MessageThreadPage({
   const lastReadIncoming = [...messages]
     .reverse()
     .find((m) => m.senderId === other.id && m.recipientId === me.id && m.readAt);
-  const lastReadMessageId = lastReadIncoming?.id ?? null;
+
+  const hasUnreadIncoming = messages.some(
+    (m) => m.senderId === other.id && m.recipientId === me.id && !m.readAt,
+  );
+
+  // If I'm fully caught up (no unread incoming), open at the bottom (latest).
+  // Otherwise, open at the last read incoming message for context.
+  const lastReadMessageId = hasUnreadIncoming ? (lastReadIncoming?.id ?? null) : null;
 
   return (
     <main className="fixed left-1/2 top-16 bottom-24 flex w-full max-w-5xl -translate-x-1/2 flex-col gap-4 overflow-hidden px-4 py-4 sm:bottom-0 sm:px-6 lg:px-8">
