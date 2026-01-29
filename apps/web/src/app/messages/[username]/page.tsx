@@ -11,9 +11,6 @@ type MessageRow = {
   senderId: string;
   recipientId: string;
   content: string;
-  attachmentUrl: string | null;
-  attachmentName: string | null;
-  attachmentMime: string | null;
   createdAt: Date;
   readAt: Date | null;
 };
@@ -31,6 +28,10 @@ export default async function MessageThreadPage({
 
   const me = await prisma.user.findUnique({ where: { email }, select: { id: true, username: true } });
   if (!me) redirect("/auth");
+  const meBadge = await prisma.user.findUnique({
+    where: { id: me.id },
+    select: { username: true, name: true, avatarUrl: true },
+  });
 
   const other = await prisma.user.findUnique({
     where: { username },
@@ -65,9 +66,6 @@ export default async function MessageThreadPage({
       senderId: true,
       recipientId: true,
       content: true,
-      attachmentUrl: true,
-      attachmentName: true,
-      attachmentMime: true,
       createdAt: true,
       readAt: true,
     },
@@ -115,6 +113,7 @@ export default async function MessageThreadPage({
 
       <MessageThreadClient
         meId={me.id}
+        meUser={meBadge ?? { username: me.username, name: null, avatarUrl: null }}
         other={other}
         lastReadMessageId={lastReadMessageId}
         messages={messages.map((m) => ({
@@ -122,9 +121,9 @@ export default async function MessageThreadPage({
           senderId: m.senderId,
           recipientId: m.recipientId,
           content: m.content,
-          attachmentUrl: m.attachmentUrl,
-          attachmentName: m.attachmentName,
-          attachmentMime: m.attachmentMime,
+          attachmentUrl: null,
+          attachmentName: null,
+          attachmentMime: null,
           createdAt: m.createdAt.toISOString(),
           readAt: m.readAt ? m.readAt.toISOString() : null,
         }))}

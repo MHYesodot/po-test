@@ -21,6 +21,7 @@ type CreatedDirectMessageRow = {
 const MAX_MESSAGE_ATTACHMENT_BYTES = {
   image: 10 * 1024 * 1024,
   video: 50 * 1024 * 1024,
+  audio: 25 * 1024 * 1024,
   file: 10 * 1024 * 1024,
 } as const;
 
@@ -88,6 +89,11 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: false }, { status: 413 });
       }
       attachmentUrl = await saveUploadedFile({ userId: me.id, kind: "videos", file: attachmentFile });
+    } else if (attachmentMime.startsWith("audio/")) {
+      if (attachmentFile.size > MAX_MESSAGE_ATTACHMENT_BYTES.audio) {
+        return NextResponse.json({ ok: false }, { status: 413 });
+      }
+      attachmentUrl = await saveUploadedFile({ userId: me.id, kind: "audio", file: attachmentFile });
     } else {
       if (attachmentFile.size > MAX_MESSAGE_ATTACHMENT_BYTES.file) {
         return NextResponse.json({ ok: false }, { status: 413 });
