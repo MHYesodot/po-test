@@ -6,7 +6,9 @@ import "./globals.css";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { AppNav } from "@/components/AppNav";
+import { CreatePostLauncher } from "@/components/CreatePostLauncher";
 import { ToastHost } from "@/components/ToastHost";
+import { createPost } from "@/app/actions";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -50,12 +52,18 @@ export default async function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <AppNav me={me} unreadNotifications={unreadNotifications} unreadMessages={unreadMessages} />
+        {me ? (
+          <CreatePostLauncher
+            me={{ username: me.username, name: me.name, avatarUrl: me.avatarUrl }}
+            createPostAction={createPost}
+          />
+        ) : null}
         <ToastHost />
 
         <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 sm:pb-6 lg:px-8">
           {children}
 
-          <footer className="mt-10 border-t border-border/60 pt-6 text-sm text-muted-foreground">
+          <footer className="mt-10 hidden border-t border-border/60 pt-6 text-sm text-muted-foreground sm:block">
             <div className="flex flex-wrap gap-x-4 gap-y-2">
               <a className="ui-link" href="/accessibility">
                 Accessibility

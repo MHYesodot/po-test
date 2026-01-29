@@ -275,10 +275,12 @@ export default async function Home() {
   return (
     <main className="space-y-6">
       <RealtimeRefreshOnEvents events={["feed:new-post"]} />
-      <CreatePostWidget
-        me={{ username: me.username, name: me.name, avatarUrl: me.avatarUrl }}
-        createPostAction={createPost}
-      />
+      <div className="hidden sm:block">
+        <CreatePostWidget
+          me={{ username: me.username, name: me.name, avatarUrl: me.avatarUrl }}
+          createPostAction={createPost}
+        />
+      </div>
 
       {merged.length === 0 ? (
         <p className="text-muted-foreground">No posts yet.</p>

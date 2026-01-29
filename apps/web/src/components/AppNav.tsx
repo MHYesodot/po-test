@@ -54,19 +54,6 @@ function IconFolder({ className }: { className?: string }) {
   );
 }
 
-function IconSettings({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" />
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M19.4 15a7.93 7.93 0 0 0 .1-1 7.93 7.93 0 0 0-.1-1l2-1.5-2-3.5-2.4 1a7.77 7.77 0 0 0-1.7-1l-.3-2.6H10l-.3 2.6a7.77 7.77 0 0 0-1.7 1l-2.4-1-2 3.5 2 1.5a7.93 7.93 0 0 0-.1 1 7.93 7.93 0 0 0 .1 1l-2 1.5 2 3.5 2.4-1a7.77 7.77 0 0 0 1.7 1l.3 2.6h4.4l.3-2.6a7.77 7.77 0 0 0 1.7-1l2.4 1 2-3.5-2-1.5Z"
-      />
-    </svg>
-  );
-}
-
 function IconBell({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
@@ -88,6 +75,14 @@ function IconMessage({ className }: { className?: string }) {
         strokeLinejoin="round"
         d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v8Z"
       />
+    </svg>
+  );
+}
+
+function IconPlus({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14M5 12h14" />
     </svg>
   );
 }
@@ -206,7 +201,6 @@ export function AppNav({
       { key: "projects", href: "/projects", label: "Projects", icon: IconFolder },
       { key: "friends", href: "/friends", label: "Friends", icon: IconUsers },
       { key: "notifications", href: "/notifications", label: "Notifications", icon: IconBell },
-      { key: "settings", href: "/settings/profile", label: "Settings", icon: IconSettings },
     ];
   }, [me]);
 
@@ -216,7 +210,6 @@ export function AppNav({
     if (pathname.startsWith("/projects")) return "projects";
     if (pathname.startsWith("/friends")) return "friends";
     if (pathname.startsWith("/notifications")) return "notifications";
-    if (pathname.startsWith("/settings")) return "settings";
     return null;
   }, [me, pathname]);
 
@@ -317,7 +310,59 @@ export function AppNav({
       {me ? (
         <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-border/60 bg-background sm:hidden">
           <div className="mx-auto grid max-w-5xl grid-cols-5 px-2 py-2">
-            {items.map((it) => {
+            {items.slice(0, 2).map((it) => {
+              const isActive = activeKey === it.key;
+              const cls = cn(
+                "flex flex-col items-center justify-center gap-1 rounded-md px-2 py-2 text-xs transition-colors",
+                isActive ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted",
+              );
+
+              const ariaLabel =
+                it.key === "notifications" && unreadNotificationsState > 0
+                  ? `${it.label} (${formatUnreadCount(unreadNotificationsState)} unread)`
+                  : it.label;
+
+              const iconEl = (
+                <span className="relative inline-flex h-5 w-5 items-center justify-center">
+                  {it.icon({ className: "h-5 w-5" })}
+                  {it.key === "notifications" ? <UnreadBadge count={unreadNotificationsState} /> : null}
+                </span>
+              );
+              if (it.href) {
+                return (
+                  <Link key={it.key} href={it.href} className={cls} aria-label={ariaLabel} title={ariaLabel}>
+                    {iconEl}
+                    <span>{it.label}</span>
+                  </Link>
+                );
+              }
+              return (
+                <button key={it.key} type="button" onClick={it.onClick} className={cls} aria-label={ariaLabel} title={ariaLabel}>
+                  {iconEl}
+                  <span>{it.label}</span>
+                </button>
+              );
+            })}
+
+            <button
+              type="button"
+              className={cn(
+                "flex flex-col items-center justify-center gap-1 rounded-md px-2 py-2 text-xs transition-colors",
+                "text-muted-foreground hover:bg-muted",
+              )}
+              aria-label="Create post"
+              title="Create post"
+              onClick={() => {
+                window.dispatchEvent(new CustomEvent("pn:open-create-post"));
+              }}
+            >
+              <span className="relative inline-flex h-5 w-5 items-center justify-center">
+                {IconPlus({ className: "h-5 w-5" })}
+              </span>
+              <span>Post</span>
+            </button>
+
+            {items.slice(2).map((it) => {
               const isActive = activeKey === it.key;
               const cls = cn(
                 "flex flex-col items-center justify-center gap-1 rounded-md px-2 py-2 text-xs transition-colors",
@@ -396,7 +441,7 @@ export function AppNav({
                 className="rounded-md border border-border/60 bg-card px-3 py-2 text-sm transition-colors hover:bg-muted"
                 onClick={() => setProfileOpen(false)}
               >
-                Edit profile
+                Settings
               </Link>
             </div>
 

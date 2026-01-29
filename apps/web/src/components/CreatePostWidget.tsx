@@ -15,11 +15,73 @@ type Me = {
 type Props = {
   me: Me;
   createPostAction: (formData: FormData) => Promise<void>;
+  showInline?: boolean;
+  listenForOpenEvent?: boolean;
+  formId?: string;
 };
 
-export function CreatePostWidget({ me, createPostAction }: Props) {
+type MentionUser = {
+  username: string;
+  name: string | null;
+  avatarUrl: string | null;
+};
+
+type HashtagTopic = {
+  name: string;
+  slug: string;
+};
+
+type Trigger = "@" | "#";
+
+function extractHashtags(text: string): string[] {
+  const set = new Set<string>();
+  const re = /(^|\s)#([\p{L}\p{N}_-]{1,50})/gu;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    const tag = (m[2] ?? "").trim();
+    if (tag) set.add(tag);
+  }
+  return Array.from(set).slice(0, 20);
+}
+
+function getActiveTrigger(text: string, caret: number): { trigger: Trigger; query: string; start: number } | null {
+  const before = text.slice(0, caret);
+  const at = before.lastIndexOf("@");
+  const hash = before.lastIndexOf("#");
+  const idx = Math.max(at, hash);
+  if (idx < 0) return null;
+  const trigger = before[idx] as Trigger;
+  if (trigger !== "@" && trigger !== "#") return null;
+
+  const prev = idx > 0 ? before[idx - 1] : "";
+  if (prev && !/\s|\(|\[|\{|\.|,|!|\?|:|;|\n|\r|\t/.test(prev)) return null;
+
+  const query = before.slice(idx + 1);
+  if (query.length === 0) return { trigger, query: "", start: idx };
+  if (/\s/.test(query)) return null;
+  return { trigger, query, start: idx };
+}
+
+export function CreatePostWidget({
+  me,
+  createPostAction,
+  showInline = true,
+  listenForOpenEvent = false,
+  formId = "create-post-form",
+}: Props) {
   const [open, setOpen] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
+
+  const [topicsValue, setTopicsValue] = useState("");
+  const [activeTrigger, setActiveTrigger] = useState<{
+    trigger: Trigger;
+    query: string;
+    start: number;
+  } | null>(null);
+  const [mentionUsers, setMentionUsers] = useState<MentionUser[]>([]);
+  const [hashtagTopics, setHashtagTopics] = useState<HashtagTopic[]>([]);
+  const [suggestOpen, setSuggestOpen] = useState(false);
+  const suggestAbortRef = useRef<AbortController | null>(null);
 
   const [textFileName, setTextFileName] = useState<string | null>(null);
   const [videoFileName, setVideoFileName] = useState<string | null>(null);
@@ -49,15 +111,114 @@ export function CreatePostWidget({ me, createPostAction }: Props) {
   function closeAndReset() {
     setOpen(false);
     setEmojiOpen(false);
+    setSuggestOpen(false);
+    setActiveTrigger(null);
+    setMentionUsers([]);
+    setHashtagTopics([]);
     setScheduleAt("");
     clearFiles();
     if (textareaRef.current) textareaRef.current.value = "";
+    setTopicsValue("");
   }
 
   function openComposer() {
     setOpen(true);
     setEmojiOpen(false);
     setTimeout(() => textareaRef.current?.focus(), 0);
+  }
+
+  useEffect(() => {
+    if (!listenForOpenEvent) return;
+
+    const handler = () => {
+      openComposer();
+    };
+    window.addEventListener("pn:open-create-post", handler as EventListener);
+    return () => window.removeEventListener("pn:open-create-post", handler as EventListener);
+  }, [listenForOpenEvent]);
+
+  function replaceRange(start: number, end: number, insert: string) {
+    const el = textareaRef.current;
+    if (!el) return;
+    const next = el.value.slice(0, start) + insert + el.value.slice(end);
+    el.value = next;
+    const caret = start + insert.length;
+    el.setSelectionRange(caret, caret);
+    el.focus();
+    setTopicsValue(extractHashtags(next).join("\n"));
+  }
+
+  function insertAtCaret(prefix: string) {
+    const el = textareaRef.current;
+    if (!el) return;
+    const start = el.selectionStart ?? el.value.length;
+    const end = el.selectionEnd ?? el.value.length;
+    replaceRange(start, end, prefix);
+  }
+
+  async function fetchSuggestions(trigger: Trigger, q: string) {
+    suggestAbortRef.current?.abort();
+    const controller = new AbortController();
+    suggestAbortRef.current = controller;
+
+    try {
+      if (trigger === "@") {
+        const res = await fetch(`/api/users/mentions?q=${encodeURIComponent(q)}`, {
+          signal: controller.signal,
+          headers: { accept: "application/json" },
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as { users?: MentionUser[] };
+        setMentionUsers(Array.isArray(data.users) ? data.users : []);
+      } else {
+        const res = await fetch(`/api/topics/search?q=${encodeURIComponent(q)}`, {
+          signal: controller.signal,
+          headers: { accept: "application/json" },
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as { topics?: HashtagTopic[] };
+        setHashtagTopics(Array.isArray(data.topics) ? data.topics : []);
+      }
+    } catch (e) {
+      if ((e as { name?: string })?.name !== "AbortError") {
+        // best-effort
+      }
+    }
+  }
+
+  function handleComposerChange() {
+    const el = textareaRef.current;
+    if (!el) return;
+    const caret = el.selectionStart ?? el.value.length;
+    const text = el.value;
+    setTopicsValue(extractHashtags(text).join("\n"));
+
+    const trig = getActiveTrigger(text, caret);
+    if (!trig) {
+      setActiveTrigger(null);
+      setSuggestOpen(false);
+      return;
+    }
+
+    const q = trig.query.trim();
+    setActiveTrigger({ trigger: trig.trigger, query: q, start: trig.start });
+    if (q.length === 0) {
+      if (trig.trigger === "@") {
+        setSuggestOpen(true);
+        void fetchSuggestions(trig.trigger, "");
+        return;
+      }
+
+      setMentionUsers([]);
+      setHashtagTopics([]);
+      setSuggestOpen(false);
+      return;
+    }
+
+    setSuggestOpen(true);
+    void fetchSuggestions(trig.trigger, q);
   }
 
   function handlePickImages() {
@@ -128,59 +289,65 @@ export function CreatePostWidget({ me, createPostAction }: Props) {
   }
 
   return (
-    <section className="ui-card-padded">
+    <section className={showInline ? "ui-card-padded" : undefined}>
       {/* These inputs must exist even before opening the composer so we can pick files first. */}
-      <input
-        ref={imageInputRef}
-        form="create-post-form"
-        name="imageFiles"
-        type="file"
-        accept="image/*"
-        multiple
-        className="sr-only"
-        onChange={onImagesChanged}
-      />
-      <input
-        ref={videoInputRef}
-        form="create-post-form"
-        name="videoFile"
-        type="file"
-        accept="video/*"
-        className="sr-only"
-        onChange={onVideoChanged}
-      />
-      <input
-        ref={textInputRef}
-        form="create-post-form"
-        name="textFile"
-        type="file"
-        accept="text/*,.txt,.md"
-        className="sr-only"
-        onChange={onTextChanged}
-      />
-
-      <div className="flex items-center gap-3">
-        <Avatar user={me} />
-        <button
-          type="button"
-          className="flex-1 rounded-full border border-input bg-background px-4 py-3 text-left text-sm text-muted-foreground transition-colors hover:bg-muted"
-          onClick={openComposer}
-        >
-          Write a post…
-        </button>
+      <div className={showInline ? undefined : "sr-only"}>
+        <input
+          ref={imageInputRef}
+          form={formId}
+          name="imageFiles"
+          type="file"
+          accept="image/*"
+          multiple
+          className="sr-only"
+          onChange={onImagesChanged}
+        />
+        <input
+          ref={videoInputRef}
+          form={formId}
+          name="videoFile"
+          type="file"
+          accept="video/*"
+          className="sr-only"
+          onChange={onVideoChanged}
+        />
+        <input
+          ref={textInputRef}
+          form={formId}
+          name="textFile"
+          type="file"
+          accept="text/*,.txt,.md"
+          className="sr-only"
+          onChange={onTextChanged}
+        />
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button type="button" className="ui-btn ui-btn-secondary" onClick={handlePickVideo}>
-          Video
-        </button>
-        <button type="button" className="ui-btn ui-btn-secondary" onClick={handlePickImages}>
-          Image
-        </button>
-        <button type="button" className="ui-btn ui-btn-secondary" onClick={handlePickTextFile}>
-          Text file
-        </button>
-      </div>
+      {showInline ? (
+        <>
+          <div className="flex items-center gap-3">
+            <Avatar user={me} />
+            <button
+              type="button"
+              className="flex-1 rounded-full border border-input bg-background px-4 py-3 text-left text-sm text-muted-foreground transition-colors hover:bg-muted"
+              onClick={openComposer}
+            >
+              Write a post…
+            </button>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button type="button" className="ui-btn ui-btn-secondary" onClick={handlePickVideo}>
+              Video
+            </button>
+            <button type="button" className="ui-btn ui-btn-secondary" onClick={handlePickImages}>
+              Image
+            </button>
+            <button type="button" className="ui-btn ui-btn-secondary" onClick={handlePickTextFile}>
+              Text file
+            </button>
+          </div>
+        </>
+      ) : null}
 
       {open ? (
         <div
@@ -210,9 +377,10 @@ export function CreatePostWidget({ me, createPostAction }: Props) {
               </button>
             </div>
 
-            <form id="create-post-form" action={createPostAction} className="mt-4 grid gap-3">
+            <form id={formId} action={createPostAction} className="mt-4 grid gap-3">
               <input type="hidden" name="visibility" value="PUBLIC" />
               <input type="hidden" name="tzOffsetMinutes" value={String(tzOffsetMinutes)} />
+              <input type="hidden" name="topics" value={topicsValue} />
 
               <label className="grid gap-1">
                 <span className="text-sm font-medium">Post</span>
@@ -222,11 +390,100 @@ export function CreatePostWidget({ me, createPostAction }: Props) {
                   rows={6}
                   className="ui-textarea"
                   placeholder="What do you want to share?"
+                  onChange={handleComposerChange}
+                  onKeyUp={handleComposerChange}
                 />
               </label>
 
+              {suggestOpen && activeTrigger ? (
+                <div className="ui-card overflow-hidden border-border/60">
+                  <div className="max-h-64 overflow-auto">
+                    {activeTrigger.trigger === "@"
+                      ? mentionUsers.map((u) => (
+                          <button
+                            key={u.username}
+                            type="button"
+                            className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted"
+                            onClick={() => {
+                              const el = textareaRef.current;
+                              if (!el) return;
+                              const caret = el.selectionStart ?? el.value.length;
+                              replaceRange(activeTrigger.start, caret, `@${u.username} `);
+                              setSuggestOpen(false);
+                              setActiveTrigger(null);
+                            }}
+                          >
+                            <Avatar user={u} size="sm" alt={u.name ?? u.username} />
+                            <span className="min-w-0">
+                              <span className="block truncate font-medium">{u.name ?? u.username}</span>
+                              <span className="block truncate text-xs text-muted-foreground">@{u.username}</span>
+                            </span>
+                          </button>
+                        ))
+                      : hashtagTopics.map((t) => (
+                          <button
+                            key={t.slug}
+                            type="button"
+                            className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted"
+                            onClick={() => {
+                              const el = textareaRef.current;
+                              if (!el) return;
+                              const caret = el.selectionStart ?? el.value.length;
+                              replaceRange(activeTrigger.start, caret, `#${t.slug} `);
+                              setSuggestOpen(false);
+                              setActiveTrigger(null);
+                            }}
+                          >
+                            <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border/60 bg-card text-sm font-semibold">
+                              #
+                            </span>
+                            <span className="min-w-0">
+                              <span className="block truncate font-medium">{t.name}</span>
+                              <span className="block truncate text-xs text-muted-foreground">#{t.slug}</span>
+                            </span>
+                          </button>
+                        ))}
+
+                    {activeTrigger.trigger === "@" && mentionUsers.length === 0 ? (
+                      <div className="px-3 py-2 text-sm text-muted-foreground">No matches</div>
+                    ) : null}
+                    {activeTrigger.trigger === "#" && hashtagTopics.length === 0 ? (
+                      <div className="px-3 py-2 text-sm text-muted-foreground">No matches</div>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
+
               <div className="flex flex-wrap items-center gap-2">
                 <EmojiPicker open={emojiOpen} onOpenChange={setEmojiOpen} onPick={insertEmoji} />
+
+                <button
+                  type="button"
+                  className="ui-btn ui-btn-secondary"
+                  onClick={() => {
+                    insertAtCaret("@");
+                    setTimeout(handleComposerChange, 0);
+                  }}
+                >
+                  <span aria-hidden="true" className="mr-2">
+                    @
+                  </span>
+                  <span>Mention</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="ui-btn ui-btn-secondary"
+                  onClick={() => {
+                    insertAtCaret("#");
+                    setTimeout(handleComposerChange, 0);
+                  }}
+                >
+                  <span aria-hidden="true" className="mr-2">
+                    #
+                  </span>
+                  <span>Hashtag</span>
+                </button>
 
                 <button type="button" className="ui-btn ui-btn-secondary" onClick={handlePickImages}>
                   <span aria-hidden="true" className="mr-2">

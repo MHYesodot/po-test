@@ -2,17 +2,18 @@ import Link from "next/link";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 
-import { sendDirectMessage } from "@/app/actions";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { SubmitButton } from "@/components/SubmitButton";
 import { RealtimeRefreshOnEvents } from "@/components/RealtimeRefreshOnEvents";
+import { MessageThreadClient } from "@/components/MessageThreadClient";
 
 type MessageRow = {
   id: string;
   senderId: string;
+  recipientId: string;
   content: string;
   createdAt: Date;
+  readAt: Date | null;
 };
 
 export default async function MessageThreadPage({
@@ -60,19 +61,21 @@ export default async function MessageThreadPage({
     select: {
       id: true,
       senderId: true,
+      recipientId: true,
       content: true,
       createdAt: true,
+      readAt: true,
     },
   });
 
-  await prisma.directMessage.updateMany({
-    where: { senderId: other.id, recipientId: me.id, readAt: null },
-    data: { readAt: new Date() },
-  });
+  const lastReadIncoming = [...messages]
+    .reverse()
+    .find((m) => m.senderId === other.id && m.recipientId === me.id && m.readAt);
+  const lastReadMessageId = lastReadIncoming?.id ?? null;
 
   return (
-    <main className="space-y-4">
-      <RealtimeRefreshOnEvents events={["dm:new"]} />
+    <main className="fixed inset-x-0 top-16 bottom-24 flex flex-col gap-4 overflow-hidden px-4 py-4 sm:bottom-0 sm:px-6 lg:px-8">
+      <RealtimeRefreshOnEvents events={["dm:new"]} ignoreFromUserId={me.id} />
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           {other.avatarUrl ? (
@@ -99,46 +102,19 @@ export default async function MessageThreadPage({
         </div>
       </div>
 
-      <div className="space-y-2 rounded-lg border border-border/60 bg-card p-3">
-        {messages.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No messages yet. Say hi.</p>
-        ) : (
-          messages.map((m) => {
-            const mine = m.senderId === me.id;
-            return (
-              <div key={m.id} className={mine ? "flex justify-end" : "flex justify-start"}>
-                <div
-                  className={
-                    mine
-                      ? "max-w-[85%] rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground"
-                      : "max-w-[85%] rounded-lg border border-border/60 bg-background px-3 py-2 text-sm"
-                  }
-                >
-                  <div className="whitespace-pre-wrap">{m.content}</div>
-                  <div className={mine ? "mt-1 text-[10px] text-primary-foreground/80" : "mt-1 text-[10px] text-muted-foreground"}>
-                    {m.createdAt.toLocaleString()}
-                  </div>
-                </div>
-              </div>
-            );
-          })
-        )}
-      </div>
-
-      <form action={sendDirectMessage} className="space-y-2">
-        <input type="hidden" name="recipientId" value={other.id} />
-        <input type="hidden" name="returnTo" value={`/messages/${other.username}`} />
-        <textarea
-          name="content"
-          rows={3}
-          required
-          className="ui-textarea"
-          placeholder="Write a message…"
-        />
-        <SubmitButton className="ui-btn ui-btn-primary px-4" pendingText="Sending…">
-          Send
-        </SubmitButton>
-      </form>
+      <MessageThreadClient
+        meId={me.id}
+        other={other}
+        lastReadMessageId={lastReadMessageId}
+        messages={messages.map((m) => ({
+          id: m.id,
+          senderId: m.senderId,
+          recipientId: m.recipientId,
+          content: m.content,
+          createdAt: m.createdAt.toISOString(),
+          readAt: m.readAt ? m.readAt.toISOString() : null,
+        }))}
+      />
     </main>
   );
 }
