@@ -8,7 +8,7 @@ const MAX_BYTES: Record<MediaKind, number> = {
   images: 10 * 1024 * 1024,
   videos: 5000 * 1024 * 1024,
   audio: 25 * 1024 * 1024,
-  files: 2 * 1024 * 1024,
+  files: 10 * 1024 * 1024,
 };
 
 function isFile(value: unknown): value is File {
@@ -27,7 +27,8 @@ function kindOk(kind: MediaKind, mime: string) {
   if (kind === "images") return mime.startsWith("image/");
   if (kind === "videos") return mime.startsWith("video/");
   if (kind === "audio") return mime.startsWith("audio/");
-  return mime.startsWith("text/");
+  // "files" is used for generic attachments.
+  return true;
 }
 
 function getEnv(name: string) {

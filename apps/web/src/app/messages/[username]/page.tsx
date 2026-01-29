@@ -11,6 +11,9 @@ type MessageRow = {
   senderId: string;
   recipientId: string;
   content: string;
+  attachmentUrl: string | null;
+  attachmentName: string | null;
+  attachmentMime: string | null;
   createdAt: Date;
   readAt: Date | null;
 };
@@ -62,6 +65,9 @@ export default async function MessageThreadPage({
       senderId: true,
       recipientId: true,
       content: true,
+      attachmentUrl: true,
+      attachmentName: true,
+      attachmentMime: true,
       createdAt: true,
       readAt: true,
     },
@@ -109,6 +115,9 @@ export default async function MessageThreadPage({
           senderId: m.senderId,
           recipientId: m.recipientId,
           content: m.content,
+          attachmentUrl: m.attachmentUrl,
+          attachmentName: m.attachmentName,
+          attachmentMime: m.attachmentMime,
           createdAt: m.createdAt.toISOString(),
           readAt: m.readAt ? m.readAt.toISOString() : null,
         }))}

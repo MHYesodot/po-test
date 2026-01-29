@@ -117,6 +117,9 @@ model DirectMessage {
   senderId    String
   recipientId String
   content     String
+  attachmentUrl  String?
+  attachmentName String?
+  attachmentMime String?
   createdAt   DateTime @default(now())
   readAt      DateTime?
 

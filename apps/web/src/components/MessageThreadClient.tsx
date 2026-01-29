@@ -16,6 +16,9 @@ type Message = {
   senderId: string;
   recipientId: string;
   content: string;
+  attachmentUrl?: string | null;
+  attachmentName?: string | null;
+  attachmentMime?: string | null;
   createdAt: string;
   readAt: string | null;
 };
@@ -33,6 +36,7 @@ export function MessageThreadClient({ meId, other, messages, lastReadMessageId }
   const latestServerCreatedAtRef = useRef<string | null>(null);
   const [locallyRead, setLocallyRead] = useState(() => new Set<string>());
   const [content, setContent] = useState("");
+  const [attachment, setAttachment] = useState<File | null>(null);
   const [sending, setSending] = useState(false);
   const [localMessages, setLocalMessages] = useState<Message[]>(() => messages);
   const [newBelowCount, setNewBelowCount] = useState(0);
@@ -207,7 +211,11 @@ export function MessageThreadClient({ meId, other, messages, lastReadMessageId }
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = content.trim();
-    if (!trimmed || sending) return;
+    if (sending) return;
+
+    if (!trimmed && !attachment) return;
+
+    const fileToSend = attachment;
 
     const tempId = `temp:${Date.now()}:${Math.random().toString(16).slice(2)}`;
     const optimistic: Message = {
@@ -215,21 +223,40 @@ export function MessageThreadClient({ meId, other, messages, lastReadMessageId }
       senderId: meId,
       recipientId: other.id,
       content: trimmed,
+      attachmentUrl: null,
+      attachmentName: fileToSend?.name ?? null,
+      attachmentMime: fileToSend?.type ?? null,
       createdAt: new Date().toISOString(),
       readAt: null,
     };
 
     setContent("");
+    setAttachment(null);
     setLocalMessages((prev) => [...prev, optimistic]);
     requestAnimationFrame(scrollToBottom);
 
     setSending(true);
     try {
-      const res = await fetch("/api/messages/send", {
-        method: "POST",
-        headers: { "content-type": "application/json", accept: "application/json" },
-        body: JSON.stringify({ recipientId: other.id, content: trimmed }),
-      });
+      const res = await (async () => {
+        if (fileToSend) {
+          const form = new FormData();
+          form.set("recipientId", other.id);
+          form.set("content", trimmed);
+          form.set("attachment", fileToSend);
+          return fetch("/api/messages/send", {
+            method: "POST",
+            headers: { accept: "application/json" },
+            body: form,
+          });
+        }
+
+        return fetch("/api/messages/send", {
+          method: "POST",
+          headers: { "content-type": "application/json", accept: "application/json" },
+          body: JSON.stringify({ recipientId: other.id, content: trimmed }),
+        });
+      })();
+
       if (!res.ok) throw new Error("send failed");
       const data = (await res.json()) as { ok: boolean; message?: Message };
       if (!data?.ok || !data.message) throw new Error("send failed");
@@ -241,6 +268,7 @@ export function MessageThreadClient({ meId, other, messages, lastReadMessageId }
     } catch {
       setLocalMessages((prev) => prev.filter((m) => m.id !== tempId));
       setContent(trimmed);
+      if (fileToSend) setAttachment(fileToSend);
     } finally {
       setSending(false);
     }
@@ -259,6 +287,9 @@ export function MessageThreadClient({ meId, other, messages, lastReadMessageId }
             localMessages.map((m) => {
               const mine = m.senderId === meId;
               const effectiveReadAt = m.readAt ?? (locallyRead.has(m.id) ? new Date().toISOString() : null);
+              const attachmentUrl = m.attachmentUrl ?? null;
+              const attachmentName = m.attachmentName ?? null;
+              const attachmentMime = m.attachmentMime ?? null;
               return (
                 <div
                   key={m.id}
@@ -272,7 +303,34 @@ export function MessageThreadClient({ meId, other, messages, lastReadMessageId }
                         : "max-w-[85%] rounded-lg border border-border/60 bg-background px-3 py-2 text-sm"
                     }
                   >
-                    <div className="whitespace-pre-wrap">{m.content}</div>
+                    {m.content ? <div className="whitespace-pre-wrap">{m.content}</div> : null}
+
+                    {attachmentUrl ? (
+                      attachmentMime?.startsWith("image/") ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={attachmentUrl}
+                          alt={attachmentName ?? "Attachment"}
+                          className="mt-2 max-h-64 w-auto rounded-md border border-border/60 object-contain"
+                        />
+                      ) : attachmentMime?.startsWith("video/") ? (
+                        <video
+                          src={attachmentUrl}
+                          controls
+                          className="mt-2 max-h-64 w-full rounded-md border border-border/60"
+                        />
+                      ) : (
+                        <a
+                          className={mine ? "ui-link mt-2 block break-all text-primary-foreground" : "ui-link mt-2 block break-all"}
+                          href={attachmentUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {attachmentName ?? "Download attachment"}
+                        </a>
+                      )
+                    ) : null}
+
                     <div
                       className={
                         mine
@@ -310,18 +368,46 @@ export function MessageThreadClient({ meId, other, messages, lastReadMessageId }
 
       <div className="sticky bottom-0 z-10 mt-3 rounded-lg border border-border/60 bg-background p-3">
         <form className="space-y-2" onSubmit={handleSubmit}>
+          <div className="flex items-center justify-between gap-2">
+            <label className="ui-btn ui-btn-secondary" role="button">
+              Attach
+              <input
+                type="file"
+                className="sr-only"
+                onChange={(e) => {
+                  const f = e.currentTarget.files?.[0] ?? null;
+                  setAttachment(f);
+                  // allow selecting the same file again
+                  e.currentTarget.value = "";
+                }}
+              />
+            </label>
+
+            {attachment ? (
+              <div className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+                <span className="min-w-0 truncate">{attachment.name}</span>
+                <button
+                  type="button"
+                  className="ui-link shrink-0"
+                  onClick={() => setAttachment(null)}
+                >
+                  Remove
+                </button>
+              </div>
+            ) : null}
+          </div>
+
           <div className="relative">
             <textarea
               name="content"
               rows={3}
-              required
               className="ui-textarea pr-14"
               placeholder="Write a message…"
               value={content}
               onChange={(e) => setContent(e.target.value)}
             />
 
-            {content.trim().length > 0 ? (
+            {content.trim().length > 0 || attachment ? (
               <button
                 type="submit"
                 className="absolute bottom-2 right-2 ui-btn ui-btn-primary px-3"

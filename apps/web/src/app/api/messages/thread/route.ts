@@ -4,6 +4,18 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
+type ThreadMessageRow = {
+  id: string;
+  senderId: string;
+  recipientId: string;
+  content: string;
+  attachmentUrl: string | null;
+  attachmentName: string | null;
+  attachmentMime: string | null;
+  createdAt: Date;
+  readAt: Date | null;
+};
+
 export async function GET(req: Request) {
   const session = await getServerSession(authOptions);
   const email = session?.user?.email;
@@ -25,7 +37,7 @@ export async function GET(req: Request) {
     if (Number.isFinite(d.getTime())) after = d;
   }
 
-  const messages = await prisma.directMessage.findMany({
+  const findManyArgs = {
     where: {
       OR: [
         { senderId: me.id, recipientId: otherId },
@@ -40,10 +52,15 @@ export async function GET(req: Request) {
       senderId: true,
       recipientId: true,
       content: true,
+      attachmentUrl: true,
+      attachmentName: true,
+      attachmentMime: true,
       createdAt: true,
       readAt: true,
     },
-  });
+  } as unknown as Parameters<typeof prisma.directMessage.findMany>[0];
+
+  const messages = (await prisma.directMessage.findMany(findManyArgs)) as unknown as ThreadMessageRow[];
 
   return NextResponse.json(
     {
@@ -53,6 +70,9 @@ export async function GET(req: Request) {
         senderId: m.senderId,
         recipientId: m.recipientId,
         content: m.content,
+        attachmentUrl: m.attachmentUrl,
+        attachmentName: m.attachmentName,
+        attachmentMime: m.attachmentMime,
         createdAt: m.createdAt.toISOString(),
         readAt: m.readAt ? m.readAt.toISOString() : null,
       })),
