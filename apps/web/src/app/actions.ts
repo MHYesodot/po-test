@@ -524,7 +524,10 @@ export async function createPost(formData: FormData) {
   const topicNames = splitKeywords(String(formData.get("topics") ?? ""));
   const topicIds = await ensureTopics(topicNames);
 
-  if (!content) throw new Error("Content is required");
+  const hasAnyAttachment = Boolean(
+    attachmentUrl || videoUrl || audioUrl || (Array.isArray(imageUrls) && imageUrls.length > 0),
+  );
+  if (!content && !hasAnyAttachment) throw new Error("Content is required");
 
   const now = new Date();
   const createdAt = scheduledAt && scheduledAt.getTime() > now.getTime() ? scheduledAt : null;
