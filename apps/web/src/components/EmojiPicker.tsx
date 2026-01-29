@@ -6,6 +6,7 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onPick: (emoji: string) => void;
+  variant?: "default" | "icon";
 };
 
 const EMOJIS = [
@@ -39,7 +40,7 @@ function cn(...parts: Array<string | false | null | undefined>) {
   return parts.filter(Boolean).join(" ");
 }
 
-export function EmojiPicker({ open, onOpenChange, onPick }: Props) {
+export function EmojiPicker({ open, onOpenChange, onPick, variant = "default" }: Props) {
   useEffect(() => {
     if (!open) return;
     const onDoc = (e: MouseEvent) => {
@@ -56,14 +57,15 @@ export function EmojiPicker({ open, onOpenChange, onPick }: Props) {
     <div className="relative" data-emoji-root="true">
       <button
         type="button"
-        className="ui-btn ui-btn-secondary"
+        className={variant === "icon" ? "ui-action" : "ui-btn ui-btn-secondary"}
         onClick={() => onOpenChange(!open)}
         aria-expanded={open}
+        aria-label={variant === "icon" ? "Emoji" : undefined}
       >
-        <span aria-hidden="true" className="mr-2">
+        <span aria-hidden="true" className={variant === "icon" ? "" : "mr-2"}>
           🙂
         </span>
-        <span>Emoji</span>
+        {variant === "default" ? <span>Emoji</span> : null}
       </button>
 
       {open ? (

@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+
+import { EmojiPicker } from "@/components/EmojiPicker";
 
 type CommentAuthor = { username: string; name: string | null };
 
@@ -186,14 +188,12 @@ export function PostComments(props: Props) {
 
   return (
     <div className="mt-3">
-      <form action={addCommentAction} className="flex gap-2">
-        <input type="hidden" name="postId" value={postId} />
-        <input type="hidden" name="returnTo" value={returnTo} />
-        <input name="content" className="ui-input" placeholder="Write a comment…" />
-        <button type="submit" className="ui-btn ui-btn-primary">
-          Send
-        </button>
-      </form>
+      <InlineCommentComposer
+        action={addCommentAction}
+        hiddenFields={{ postId, returnTo }}
+        placeholder="Add a comment…"
+        submitLabel="Comment"
+      />
 
       {totalCount > previewCount && !expanded ? (
         <button type="button" className="ui-link mt-2 text-sm" onClick={() => void openAll()}>
@@ -317,15 +317,15 @@ function ThreadNode(props: {
 
           <details>
             <summary className="ui-action list-none cursor-pointer text-xs">Reply</summary>
-            <form action={addCommentAction} className="mt-2 flex gap-2">
-              <input type="hidden" name="postId" value={postId} />
-              <input type="hidden" name="parentCommentId" value={item.id} />
-              <input type="hidden" name="returnTo" value={returnTo} />
-              <input name="content" className="ui-input" placeholder="Write a reply…" />
-              <button type="submit" className="ui-btn ui-btn-primary">
-                Send
-              </button>
-            </form>
+            <div className="mt-2">
+              <InlineCommentComposer
+                action={addCommentAction}
+                hiddenFields={{ postId, parentCommentId: item.id, returnTo }}
+                placeholder="Write a reply…"
+                submitLabel="Reply"
+                size="sm"
+              />
+            </div>
           </details>
         </div>
       </div>
@@ -363,5 +363,95 @@ function ThreadNode(props: {
         </div>
       ) : null}
     </div>
+  );
+}
+
+function InlineCommentComposer(props: {
+  action: (formData: FormData) => Promise<void>;
+  hiddenFields: Record<string, string>;
+  placeholder: string;
+  submitLabel: string;
+  size?: "md" | "sm";
+}) {
+  const { action, hiddenFields, placeholder, submitLabel, size = "md" } = props;
+
+  const [value, setValue] = useState("");
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const canSubmit = value.trim().length > 0;
+
+  function insertEmoji(emoji: string) {
+    const el = inputRef.current;
+    if (!el) return;
+    const start = el.selectionStart ?? el.value.length;
+    const end = el.selectionEnd ?? el.value.length;
+    const next = el.value.slice(0, start) + emoji + el.value.slice(end);
+    setValue(next);
+    requestAnimationFrame(() => {
+      try {
+        const caret = start + emoji.length;
+        el.setSelectionRange(caret, caret);
+      } catch {
+        // no-op
+      }
+      el.focus();
+    });
+  }
+
+  return (
+    <form
+      action={action}
+      onSubmit={(e) => {
+        if (!canSubmit) {
+          e.preventDefault();
+          inputRef.current?.focus();
+        }
+      }}
+    >
+      {Object.entries(hiddenFields).map(([k, v]) => (
+        <input key={k} type="hidden" name={k} value={v} />
+      ))}
+
+      <input ref={fileInputRef} type="file" accept="image/*" className="sr-only" />
+
+      <div
+        className={
+          "flex items-center gap-2 rounded-full border border-input bg-background " +
+          (size === "sm" ? "px-3 py-1.5" : "px-3 py-2")
+        }
+      >
+        <input
+          ref={inputRef}
+          name="content"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder={placeholder}
+          className={
+            "flex-1 bg-transparent outline-none placeholder:text-muted-foreground " +
+            (size === "sm" ? "text-sm" : "text-sm")
+          }
+        />
+
+        <EmojiPicker open={emojiOpen} onOpenChange={setEmojiOpen} onPick={insertEmoji} variant="icon" />
+
+        <button
+          type="button"
+          className="ui-action"
+          onClick={() => fileInputRef.current?.click()}
+          aria-label="Add image"
+          title="Add image"
+        >
+          <span aria-hidden="true">🖼️</span>
+        </button>
+
+        {canSubmit ? (
+          <button type="submit" className={"ui-btn ui-btn-primary " + (size === "sm" ? "px-3" : "px-4")}>
+            {submitLabel}
+          </button>
+        ) : null}
+      </div>
+    </form>
   );
 }
