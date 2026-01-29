@@ -83,6 +83,20 @@ if ! curl -fsS "http://localhost:${NEO4J_HTTP_PORT}" >/dev/null 2>&1; then
   exit 1
 fi
 
+echo "Waiting for Realtime health..." >&2
+for i in {1..30}; do
+  if curl -fsS http://localhost:8787/health >/dev/null 2>&1; then
+    break
+  fi
+  sleep 1
+done
+
+if ! curl -fsS http://localhost:8787/health >/dev/null 2>&1; then
+  echo "ERROR: Realtime service did not become ready in time." >&2
+  echo "Try: cd apps/web && npm run infra:logs" >&2
+  exit 1
+fi
+
 echo "Applying Prisma migrations..." >&2
 npx prisma migrate dev --name dev
 

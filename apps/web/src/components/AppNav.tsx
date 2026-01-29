@@ -6,6 +6,7 @@ import { signOut } from "next-auth/react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Avatar } from "@/components/Avatar";
+import { connectRealtime } from "@/lib/realtimeClient";
 
 type Me = {
   id: string;
@@ -176,6 +177,37 @@ export function AppNav({
       controller.abort();
     };
   }, [me, pathname]);
+
+  useEffect(() => {
+    if (!me) return;
+
+    const fetchUnread = async () => {
+      try {
+        const res = await fetch("/api/unread-counts", {
+          headers: { accept: "application/json" },
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as { notifications: number; messages: number };
+        setUnreadNotificationsState(Number(data.notifications ?? 0));
+        setUnreadMessagesState(Number(data.messages ?? 0));
+      } catch {
+        // best-effort only
+      }
+    };
+
+    const conn = connectRealtime({
+      onEvent: (event) => {
+        if (!event || typeof event !== "object") return;
+        const type = (event as { type?: unknown }).type;
+        if (type === "unread:update" || type === "dm:new") {
+          void fetchUnread();
+        }
+      },
+    });
+
+    return () => conn.close();
+  }, [me]);
 
   const items: NavItem[] = useMemo(() => {
     if (!me) return [];

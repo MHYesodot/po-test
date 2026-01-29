@@ -18,6 +18,7 @@ import {
 import { Avatar } from "@/components/Avatar";
 import { CreatePostWidget } from "@/components/CreatePostWidget";
 import { PostFooter } from "@/components/PostFooter";
+import { RealtimeRefreshOnEvents } from "@/components/RealtimeRefreshOnEvents";
 
 import type { ReactionType } from "@prisma/client";
 
@@ -273,6 +274,7 @@ export default async function Home() {
 
   return (
     <main className="space-y-6">
+      <RealtimeRefreshOnEvents events={["feed:new-post"]} />
       <CreatePostWidget
         me={{ username: me.username, name: me.name, avatarUrl: me.avatarUrl }}
         createPostAction={createPost}

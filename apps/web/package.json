@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "infra:up": "docker compose -f ../../docker-compose.yml up -d db minio minio-init neo4j",
+    "infra:up": "docker compose -f ../../docker-compose.yml up -d db minio minio-init neo4j realtime",
     "infra:down": "docker compose -f ../../docker-compose.yml down",
     "infra:logs": "docker compose -f ../../docker-compose.yml logs -f",
     "db:up": "docker compose -f ../../docker-compose.yml up -d db",

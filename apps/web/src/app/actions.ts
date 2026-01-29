@@ -11,6 +11,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { saveUploadedFile, saveUploadedFiles } from "@/lib/uploads";
 import { graph } from "@/lib/graph";
+import { broadcastRealtimeEvent, publishRealtimeToUser } from "@/lib/realtimePublish";
 
 async function setToast(message: string) {
   const cookieStore = await cookies();
@@ -253,6 +254,8 @@ async function notify(args: {
       href: args.href ?? null,
     },
   });
+
+  await publishRealtimeToUser(args.userId, { type: "unread:update" });
 }
 
 export async function sendDirectMessage(formData: FormData) {
@@ -286,6 +289,9 @@ export async function sendDirectMessage(formData: FormData) {
     body: content.slice(0, 120),
     href: `/messages/${me.username}`,
   });
+
+  await publishRealtimeToUser(recipientId, { type: "dm:new", fromUserId: me.id, toUserId: recipientId });
+  await publishRealtimeToUser(me.id, { type: "dm:new", fromUserId: me.id, toUserId: recipientId });
 
   revalidatePath("/messages");
   revalidatePath(`/messages/${recipient.username}`);
@@ -325,7 +331,7 @@ export async function sendDirectMessageToMany(formData: FormData) {
     })),
   });
 
-    await prisma.notification.createMany({
+  await prisma.notification.createMany({
     data: recipients.map((r) => ({
       userId: r.id,
       actorId: me.id,
@@ -336,6 +342,13 @@ export async function sendDirectMessageToMany(formData: FormData) {
       createdAt: now,
     })),
   });
+
+  await Promise.all(
+    recipients.map((r) => publishRealtimeToUser(r.id, { type: "dm:new", fromUserId: me.id, toUserId: r.id })),
+  );
+  await Promise.all(
+    recipients.map((r) => publishRealtimeToUser(me.id, { type: "dm:new", fromUserId: me.id, toUserId: r.id })),
+  );
 
   revalidatePath("/messages");
   revalidatePath("/notifications");
@@ -355,6 +368,8 @@ export async function markNotificationRead(formData: FormData) {
     data: { readAt: new Date() },
   });
 
+  await publishRealtimeToUser(me.id, { type: "unread:update" });
+
   revalidatePath("/notifications");
   redirect(returnTo ?? "/notifications");
 }
@@ -365,6 +380,8 @@ export async function markAllNotificationsRead() {
     where: { userId: me.id, readAt: null },
     data: { readAt: new Date() },
   });
+
+  await publishRealtimeToUser(me.id, { type: "unread:update" });
   revalidatePath("/notifications");
   redirect("/notifications");
 }
@@ -561,6 +578,10 @@ export async function createPost(formData: FormData) {
     delta: 6,
   });
 
+  if (!createdAt) {
+    await broadcastRealtimeEvent({ type: "feed:new-post", postId: post.id, authorId: me.id });
+  }
+
   revalidatePath("/");
   await setToast("Post created");
   redirect("/");
@@ -620,6 +641,8 @@ export async function repostPost(formData: FormData) {
 
   await graph.upsertPost({ id: post.id, authorId: post.authorId, createdAt: post.createdAt });
   await graph.logEvent({ userId: me.id, type: "CREATE_POST", targetLabel: "Post", targetId: post.id, delta: 2 });
+
+  await broadcastRealtimeEvent({ type: "feed:new-post", postId: post.id, authorId: me.id });
 
   revalidatePath("/");
   await setToast("Reposted");

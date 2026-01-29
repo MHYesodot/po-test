@@ -16,6 +16,19 @@ services:
       timeout: 5s
       retries: 10
 
+
+  realtime:
+    image: node:20-alpine
+    working_dir: /app
+    volumes:
+      - ./apps/realtime:/app
+    command: sh -c "npm install && npm run start"
+    environment:
+      PORT: 8787
+      REALTIME_SECRET: ${REALTIME_SECRET}
+      REALTIME_PUBLISH_SECRET: ${REALTIME_PUBLISH_SECRET}
+    ports:
+      - "8787:8787"
   minio:
     image: minio/minio:latest
     container_name: portfolio_network_minio

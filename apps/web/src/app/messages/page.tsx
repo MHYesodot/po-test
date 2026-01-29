@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { MessagesInbox } from "@/components/MessagesInbox";
+import { RealtimeRefreshOnEvents } from "@/components/RealtimeRefreshOnEvents";
 
 type LatestRow = {
   id: string;
@@ -64,13 +65,16 @@ export default async function MessagesPage() {
   const threads = Array.from(byUser.values()).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 
   return (
-    <MessagesInbox
-      meUsername={me.username}
-      threads={threads.map((t) => ({
-        other: t.other,
-        content: t.content,
-        createdAt: t.createdAt.toISOString(),
-      }))}
-    />
+    <>
+      <RealtimeRefreshOnEvents events={["dm:new"]} />
+      <MessagesInbox
+        meUsername={me.username}
+        threads={threads.map((t) => ({
+          other: t.other,
+          content: t.content,
+          createdAt: t.createdAt.toISOString(),
+        }))}
+      />
+    </>
   );
 }

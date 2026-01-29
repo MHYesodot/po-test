@@ -6,6 +6,7 @@ import { sendDirectMessage } from "@/app/actions";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { SubmitButton } from "@/components/SubmitButton";
+import { RealtimeRefreshOnEvents } from "@/components/RealtimeRefreshOnEvents";
 
 type MessageRow = {
   id: string;
@@ -71,6 +72,7 @@ export default async function MessageThreadPage({
 
   return (
     <main className="space-y-4">
+      <RealtimeRefreshOnEvents events={["dm:new"]} />
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           {other.avatarUrl ? (

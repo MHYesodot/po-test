@@ -6,6 +6,7 @@ import { markAllNotificationsRead, markNotificationRead } from "@/app/actions";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { SubmitButton } from "@/components/SubmitButton";
+import { RealtimeRefreshOnEvents } from "@/components/RealtimeRefreshOnEvents";
 
 type NotificationItem = {
   id: string;
@@ -37,6 +38,7 @@ export default async function NotificationsPage() {
 
   return (
     <main className="space-y-6">
+      <RealtimeRefreshOnEvents events={["unread:update"]} />
       <div className="flex items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">Notifications</h1>
