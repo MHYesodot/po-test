@@ -238,7 +238,7 @@ export function AppNav({
 
   return (
     <>
-      <header className="border-b border-border/60 bg-background">
+      <header className="border-b border-border/60 bg-background sm:sticky sm:top-0 sm:z-40">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
           {!me ? (
             <Link href="/" className="font-semibold">
