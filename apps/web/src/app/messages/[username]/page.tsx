@@ -79,7 +79,7 @@ export default async function MessageThreadPage({
   const lastReadMessageId = lastReadIncoming?.id ?? null;
 
   return (
-    <main className="fixed inset-x-0 top-16 bottom-24 flex flex-col gap-4 overflow-hidden px-4 py-4 sm:bottom-0 sm:px-6 lg:px-8">
+    <main className="fixed left-1/2 top-16 bottom-24 flex w-full max-w-5xl -translate-x-1/2 flex-col gap-4 overflow-hidden px-4 py-4 sm:bottom-0 sm:px-6 lg:px-8">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           {other.avatarUrl ? (
