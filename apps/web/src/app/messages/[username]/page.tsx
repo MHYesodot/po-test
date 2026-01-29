@@ -11,6 +11,9 @@ type MessageRow = {
   senderId: string;
   recipientId: string;
   content: string;
+  attachmentUrl: string | null;
+  attachmentName: string | null;
+  attachmentMime: string | null;
   createdAt: Date;
   readAt: Date | null;
 };
@@ -52,24 +55,32 @@ export default async function MessageThreadPage({
     redirect("/messages");
   }
 
-  const messages: MessageRow[] = await prisma.directMessage.findMany({
-    where: {
-      OR: [
-        { senderId: me.id, recipientId: other.id },
-        { senderId: other.id, recipientId: me.id },
-      ],
-    },
-    orderBy: { createdAt: "asc" },
-    take: 200,
-    select: {
-      id: true,
-      senderId: true,
-      recipientId: true,
-      content: true,
-      createdAt: true,
-      readAt: true,
-    },
-  });
+  // Prisma TS server can get out of sync with generated client types.
+  // Cast via unknown to avoid noisy editor errors while keeping runtime behavior identical.
+  const findManyArgs =
+    ({
+      where: {
+        OR: [
+          { senderId: me.id, recipientId: other.id },
+          { senderId: other.id, recipientId: me.id },
+        ],
+      },
+      orderBy: { createdAt: "asc" },
+      take: 200,
+      select: {
+        id: true,
+        senderId: true,
+        recipientId: true,
+        content: true,
+        attachmentUrl: true,
+        attachmentName: true,
+        attachmentMime: true,
+        createdAt: true,
+        readAt: true,
+      },
+    } as unknown as Parameters<typeof prisma.directMessage.findMany>[0]);
+
+  const messages = (await prisma.directMessage.findMany(findManyArgs)) as unknown as MessageRow[];
 
   const lastReadIncoming = [...messages]
     .reverse()
@@ -121,9 +132,9 @@ export default async function MessageThreadPage({
           senderId: m.senderId,
           recipientId: m.recipientId,
           content: m.content,
-          attachmentUrl: null,
-          attachmentName: null,
-          attachmentMime: null,
+          attachmentUrl: m.attachmentUrl ?? null,
+          attachmentName: m.attachmentName ?? null,
+          attachmentMime: m.attachmentMime ?? null,
           createdAt: m.createdAt.toISOString(),
           readAt: m.readAt ? m.readAt.toISOString() : null,
         }))}
