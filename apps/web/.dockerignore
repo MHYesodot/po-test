@@ -1,0 +1,11 @@
+node_modules
+.next
+.next/cache
+out
+dist
+coverage
+*.log
+.DS_Store
+.env
+.env.*
+prisma/dev.db

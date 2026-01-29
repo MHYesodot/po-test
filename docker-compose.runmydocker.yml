@@ -1,0 +1,81 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: "postgres"
+      POSTGRES_DB: portfolio_network
+    volumes:
+      - portfolio_network_pgdata:/var/lib/postgresql/data
+
+  neo4j:
+    image: neo4j:5
+    environment:
+      NEO4J_AUTH: "neo4j/neo4j12345"
+      NEO4J_server_memory_pagecache_size: "512M"
+      NEO4J_server_memory_heap_initial__size: "512M"
+      NEO4J_server_memory_heap_max__size: "512M"
+    volumes:
+      - portfolio_network_neo4j_data:/data
+
+  minio:
+    image: minio/minio:latest
+    environment:
+      MINIO_ROOT_USER: "minio"
+      MINIO_ROOT_PASSWORD: "minio12345"
+    command: server /data --console-address ":9001"
+    ports:
+      - "9000:9000"
+    volumes:
+      - portfolio_network_minio_data:/data
+
+  realtime:
+    image: michaelhy1/po-test-realtime:latest
+    environment:
+      PORT: 80
+      REALTIME_SECRET: "CHANGE_ME_REALTIME_SECRET"
+      REALTIME_PUBLISH_SECRET: "CHANGE_ME_REALTIME_PUBLISH_SECRET"
+    ports:
+      - "8787:80"
+
+  web:
+    image: michaelhy1/po-test-web:latest
+    depends_on:
+      - db
+      - neo4j
+      - minio
+      - realtime
+    environment:
+      DATABASE_URL: "postgresql://postgres:postgres@db:5432/portfolio_network?schema=public"
+      PORT: "80"
+      NEXTAUTH_URL: "https://po-test-web.runmydocker-app.com"
+      NEXTAUTH_SECRET: "po-test12345"
+
+      REALTIME_SECRET: "po-test12345"
+      REALTIME_PUBLISH_URL: "http://realtime:8787/publish"
+      REALTIME_PUBLISH_SECRET: "po-test12345"
+      NEXT_PUBLIC_REALTIME_WS_URL: "wss://po-test-realtime.runmydocker-app.com/ws"
+
+      MINIO_ENDPOINT: "http://minio:9000"
+      MINIO_REGION: "us-east-1"
+      MINIO_ACCESS_KEY: "minio"
+      MINIO_SECRET_KEY: "minio12345"
+      MINIO_BUCKET: "portfolio-network"
+      MINIO_PUBLIC_URL: "https://po-test-minio.runmydocker-app.com"
+
+      NEO4J_URI: "bolt://neo4j:7687"
+      NEO4J_USER: "neo4j"
+      NEO4J_PASSWORD: "neo4j12345"
+    command: >
+      sh -lc "
+      node -e \"const net=require('net');const host='db';const port=5432;let left=90;const go=()=>{const s=net.createConnection(port,host);s.on('connect',()=>{console.log('[wait] db is up');s.end();process.exit(0)});s.on('error',()=>{s.destroy();if(--left<=0){console.error('[wait] db not reachable');process.exit(1)};setTimeout(go,1000)});};go();\";
+      npx prisma migrate deploy;
+      npm run start
+      "
+    ports:
+      - "3000:80"
+
+volumes:
+  portfolio_network_pgdata:
+  portfolio_network_minio_data:
+  portfolio_network_neo4j_data:

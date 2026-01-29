@@ -16,6 +16,7 @@ import {
   togglePostLike,
 } from "@/app/actions";
 import { Avatar } from "@/components/Avatar";
+import { AuthForm } from "@/components/AuthForm";
 import { CreatePostWidget } from "@/components/CreatePostWidget";
 import { PostFooter } from "@/components/PostFooter";
 import { RealtimeRefreshOnEvents } from "@/components/RealtimeRefreshOnEvents";
@@ -28,17 +29,13 @@ export default async function Home() {
 
   if (!email) {
     return (
-      <main className="space-y-4">
+      <main className="mx-auto max-w-md space-y-4 px-4 py-10">
         <h1 className="text-2xl font-semibold">Portfolio Network</h1>
         <p className="text-muted-foreground">
           Create a profile, share your projects, and post updates.
         </p>
-        <Link
-          href="/auth"
-          className="ui-btn ui-btn-primary px-4"
-        >
-          Sign in
-        </Link>
+
+        <AuthForm />
       </main>
     );
   }

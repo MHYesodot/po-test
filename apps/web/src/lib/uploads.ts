@@ -1,6 +1,12 @@
 import crypto from "crypto";
 
-import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import {
+  CreateBucketCommand,
+  HeadBucketCommand,
+  PutBucketPolicyCommand,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
 
 type MediaKind = "images" | "videos" | "audio" | "files";
 
@@ -51,6 +57,55 @@ function getS3() {
   });
 }
 
+const globalForUploads = globalThis as unknown as {
+  bucketReady?: boolean;
+};
+
+async function ensureBucketReady() {
+  if (globalForUploads.bucketReady) return;
+
+  const bucket = getEnv("MINIO_BUCKET");
+  const s3 = getS3();
+
+  try {
+    await s3.send(new HeadBucketCommand({ Bucket: bucket }));
+  } catch {
+    // Best-effort: create bucket if it doesn't exist.
+    try {
+      await s3.send(new CreateBucketCommand({ Bucket: bucket }));
+    } catch {
+      // ignore
+    }
+  }
+
+  // Best-effort: make bucket objects publicly readable (matches publicUrlFor usage).
+  try {
+    const policy = {
+      Version: "2012-10-17",
+      Statement: [
+        {
+          Sid: "PublicReadGetObject",
+          Effect: "Allow",
+          Principal: "*",
+          Action: ["s3:GetObject"],
+          Resource: [`arn:aws:s3:::${bucket}/*`],
+        },
+      ],
+    };
+
+    await s3.send(
+      new PutBucketPolicyCommand({
+        Bucket: bucket,
+        Policy: JSON.stringify(policy),
+      }),
+    );
+  } catch {
+    // ignore
+  }
+
+  globalForUploads.bucketReady = true;
+}
+
 function publicUrlFor(key: string) {
   const bucket = getEnv("MINIO_BUCKET");
   const base = (process.env.MINIO_PUBLIC_URL || process.env.MINIO_ENDPOINT || "").replace(/\/$/, "");
@@ -66,6 +121,8 @@ export async function saveUploadedFiles(params: {
   const { userId, kind } = params;
   const files = params.files.filter(isFile).filter((f) => f.size > 0);
   if (files.length === 0) return [];
+
+  await ensureBucketReady();
 
   const bucket = getEnv("MINIO_BUCKET");
   const s3 = getS3();

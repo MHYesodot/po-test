@@ -1,0 +1,60 @@
+# Deploy (docker-compose)
+
+This project is **not** deployable using the dev docker-compose.yml as-is, because it uses local bind mounts.
+
+There are two deployment modes:
+
+- `docker-compose.deploy.yml`: platforms that can build images from source (needs the full repo, not just the YAML)
+- `docker-compose.runmydocker.yml`: platforms that only accept a YAML file and cannot access your source tree (requires pushing images to a registry)
+
+## Option A: Platform supports `build:`
+
+1. Upload `docker-compose.deploy.yml`.
+2. Set environment variables in the platform UI:
+   - `NEXTAUTH_URL` (public URL of the web app)
+   - `NEXTAUTH_SECRET`
+   - `REALTIME_SECRET`
+   - `REALTIME_PUBLISH_SECRET`
+   - `NEXT_PUBLIC_REALTIME_WS_URL` (public websocket url)
+   - `MINIO_PUBLIC_URL` (public minio/S3 base url)
+   - Optional overrides: `POSTGRES_PASSWORD`, `NEO4J_PASSWORD`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET`
+3. Expose services (depends on your platform constraints):
+   - `web:3000` (required)
+   - `realtime:8787` (required for websockets unless you proxy it)
+   - `minio:9000` (required if `MINIO_PUBLIC_URL` points to minio)
+
+## Option B: Platform does NOT support builds
+
+You must push images to a registry (Docker Hub / GHCR) and replace `build:` with `image:`.
+
+## Notes
+
+- If your platform can only expose **one** service, you must proxy `realtime` and `minio` behind the same domain (not included here).
+- Free tiers often have limited RAM/CPU; Neo4j + Postgres + Next.js may exceed limits.
+
+## RunMyDocker (YAML-only) quickstart
+
+RunMyDocker errors like `unable to prepare context: .../apps/web not found` mean the platform only received the YAML, so it cannot build from `build.context`.
+
+1. Build & push images (Docker Hub example):
+   - `docker build -t <dockerhub_user>/po-test-web:latest apps/web`
+   - `docker build -t <dockerhub_user>/po-test-realtime:latest apps/realtime`
+   - `docker push <dockerhub_user>/po-test-web:latest`
+   - `docker push <dockerhub_user>/po-test-realtime:latest`
+2. Upload `docker-compose.runmydocker.yml`.
+3. Set env vars in the platform UI:
+   - `WEB_IMAGE=<dockerhub_user>/po-test-web:latest`
+   - `REALTIME_IMAGE=<dockerhub_user>/po-test-realtime:latest`
+   - `NEXTAUTH_URL` (web public URL)
+   - `NEXTAUTH_SECRET`
+   - `REALTIME_SECRET`
+   - `REALTIME_PUBLISH_SECRET`
+   - `NEXT_PUBLIC_REALTIME_WS_URL` (wss://.../ws)
+   - `MINIO_PUBLIC_URL` (minio public URL)
+
+Notes:
+- RunMyDocker free tier shows a **5 containers limit**; `docker-compose.runmydocker.yml` intentionally omits Neo4j because the app treats Neo4j as optional when `NEO4J_*` env vars are not set.
+
+Update (2026-01-29):
+- `docker-compose.runmydocker.yml` now includes Neo4j (5 containers total) and removes the `minio-init` service.
+- The web app performs best-effort bucket creation + public-read policy via S3 API before uploading, so MinIO does not require a separate init container.
