@@ -67,16 +67,6 @@ function IconSettings({ className }: { className?: string }) {
   );
 }
 
-function IconLogout({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M10 17l1 1h7a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7l-1 1" />
-      <path strokeLinecap="round" strokeLinejoin="round" d="M15 12H3" />
-      <path strokeLinecap="round" strokeLinejoin="round" d="M6 9l-3 3 3 3" />
-    </svg>
-  );
-}
-
 function IconBell({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
@@ -217,12 +207,6 @@ export function AppNav({
       { key: "friends", href: "/friends", label: "Friends", icon: IconUsers },
       { key: "notifications", href: "/notifications", label: "Notifications", icon: IconBell },
       { key: "settings", href: "/settings/profile", label: "Settings", icon: IconSettings },
-      {
-        key: "logout",
-        label: "Logout",
-        icon: IconLogout,
-        onClick: () => signOut({ callbackUrl: "/auth" }),
-      },
     ];
   }, [me]);
 
@@ -238,7 +222,7 @@ export function AppNav({
 
   return (
     <>
-      <header className="border-b border-border/60 bg-background sm:sticky sm:top-0 sm:z-40">
+      <header className="sticky top-0 z-40 border-b border-border/60 bg-background">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
           {!me ? (
             <Link href="/" className="font-semibold">
@@ -332,7 +316,7 @@ export function AppNav({
 
       {me ? (
         <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-border/60 bg-background sm:hidden">
-          <div className="mx-auto grid max-w-5xl grid-cols-6 px-2 py-2">
+          <div className="mx-auto grid max-w-5xl grid-cols-5 px-2 py-2">
             {items.map((it) => {
               const isActive = activeKey === it.key;
               const cls = cn(
@@ -414,6 +398,19 @@ export function AppNav({
               >
                 Edit profile
               </Link>
+            </div>
+
+            <div className="mt-3">
+              <button
+                type="button"
+                className="w-full rounded-md border border-border/60 bg-card px-3 py-2 text-sm transition-colors hover:bg-muted"
+                onClick={() => {
+                  setProfileOpen(false);
+                  void signOut({ callbackUrl: "/auth" });
+                }}
+              >
+                Logout
+              </button>
             </div>
 
             <div className="mt-5 border-t border-border/60 pt-4">
