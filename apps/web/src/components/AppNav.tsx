@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { Avatar } from "@/components/Avatar";
+
 type Me = {
   id: string;
   username: string;
@@ -96,24 +98,6 @@ function IconMessage({ className }: { className?: string }) {
         d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v8Z"
       />
     </svg>
-  );
-}
-
-function Avatar({ me, className }: { me: Me; className?: string }) {
-  const initial = (me.name ?? me.username ?? "?").trim().slice(0, 1).toUpperCase();
-  if (me.avatarUrl) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={me.avatarUrl} alt="Profile" className={cn("h-9 w-9 rounded-full object-cover", className)} />;
-  }
-  return (
-    <div
-      className={cn(
-        "flex h-9 w-9 items-center justify-center rounded-full border border-border/60 bg-muted text-sm font-medium",
-        className,
-      )}
-    >
-      {initial}
-    </div>
   );
 }
 
@@ -307,7 +291,7 @@ export function AppNav({
                 onClick={() => setProfileOpen(true)}
                 aria-label="Open profile"
               >
-                <Avatar me={me} />
+                <Avatar user={me} size="sm" alt="Profile" />
               </button>
             </div>
           )}
@@ -368,7 +352,7 @@ export function AppNav({
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <Avatar me={me} className="h-10 w-10" />
+                <Avatar user={me} alt="Profile" />
                 <div>
                   <div className="font-semibold">{me.name ?? me.username}</div>
                   <div className="text-sm text-muted-foreground">@{me.username}</div>

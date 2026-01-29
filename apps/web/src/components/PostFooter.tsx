@@ -182,10 +182,16 @@ export function PostFooter(props: Props) {
             />
             <div className="flex items-center justify-end gap-2">
               <button type="button" className="ui-action" onClick={() => setRepostOpen(false)}>
-                Cancel
+                <span aria-hidden="true" className="mr-2">
+                  ✖
+                </span>
+                <span>Cancel</span>
               </button>
               <button type="submit" className="ui-btn ui-btn-primary px-4">
-                Repost
+                <span aria-hidden="true" className="mr-2">
+                  🔁
+                </span>
+                <span>Repost</span>
               </button>
             </div>
           </form>

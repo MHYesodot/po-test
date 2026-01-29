@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { Avatar } from "@/components/Avatar";
+import { EmojiPicker } from "@/components/EmojiPicker";
 import { SubmitButton } from "@/components/SubmitButton";
 
 type Me = {
@@ -14,25 +16,6 @@ type Props = {
   me: Me;
   createPostAction: (formData: FormData) => Promise<void>;
 };
-
-function cn(...parts: Array<string | false | null | undefined>) {
-  return parts.filter(Boolean).join(" ");
-}
-
-function Avatar({ me }: { me: Me }) {
-  const initial = (me.name ?? me.username ?? "?").trim().slice(0, 1).toUpperCase();
-  if (me.avatarUrl) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={me.avatarUrl} alt="Profile" className="h-10 w-10 rounded-full object-cover" />;
-  }
-  return (
-    <div className="flex h-10 w-10 items-center justify-center rounded-full border border-border/60 bg-muted text-sm font-medium">
-      {initial}
-    </div>
-  );
-}
-
-const EMOJIS = ["😀", "😅", "😂", "😊", "😍", "🥳", "🤔", "👍", "👏", "🙏", "🔥", "🎉", "💡", "✅", "🚀", "💪", "❤️", "😮", "😢", "😡", "🙌", "🤝", "📌", "⭐"];
 
 export function CreatePostWidget({ me, createPostAction }: Props) {
   const [open, setOpen] = useState(false);
@@ -144,19 +127,6 @@ export function CreatePostWidget({ me, createPostAction }: Props) {
     el.focus();
   }
 
-  // Close the emoji popover on outside click when composer is open.
-  useEffect(() => {
-    if (!open || !emojiOpen) return;
-    const onDoc = (e: MouseEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (!target) return;
-      if (target.closest("[data-emoji-root='true']")) return;
-      setEmojiOpen(false);
-    };
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, [open, emojiOpen]);
-
   return (
     <section className="ui-card-padded">
       {/* These inputs must exist even before opening the composer so we can pick files first. */}
@@ -190,7 +160,7 @@ export function CreatePostWidget({ me, createPostAction }: Props) {
       />
 
       <div className="flex items-center gap-3">
-        <Avatar me={me} />
+        <Avatar user={me} />
         <button
           type="button"
           className="flex-1 rounded-full border border-input bg-background px-4 py-3 text-left text-sm text-muted-foreground transition-colors hover:bg-muted"
@@ -226,14 +196,17 @@ export function CreatePostWidget({ me, createPostAction }: Props) {
           >
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <Avatar me={me} />
+                <Avatar user={me} />
                 <div>
                   <div className="font-semibold">{me.name ?? me.username}</div>
                   <div className="text-sm text-muted-foreground">@{me.username}</div>
                 </div>
               </div>
               <button type="button" className="ui-btn ui-btn-secondary" onClick={closeAndReset}>
-                Close
+                <span aria-hidden="true" className="mr-2">
+                  ✖
+                </span>
+                <span>Close</span>
               </button>
             </div>
 
@@ -253,39 +226,13 @@ export function CreatePostWidget({ me, createPostAction }: Props) {
               </label>
 
               <div className="flex flex-wrap items-center gap-2">
-                <div className="relative" data-emoji-root="true">
-                  <button
-                    type="button"
-                    className="ui-btn ui-btn-secondary"
-                    onClick={() => setEmojiOpen((v) => !v)}
-                    aria-expanded={emojiOpen}
-                  >
-                    Emoji
-                  </button>
-
-                  {emojiOpen ? (
-                    <div className="absolute left-0 top-full z-10 mt-2 w-64 rounded-lg border border-border/60 bg-card p-2 shadow-sm">
-                      <div className="grid grid-cols-8 gap-1">
-                        {EMOJIS.map((e) => (
-                          <button
-                            key={e}
-                            type="button"
-                            className={cn(
-                              "h-8 w-8 rounded-md text-lg transition-colors",
-                              "hover:bg-muted",
-                            )}
-                            onClick={() => insertEmoji(e)}
-                          >
-                            {e}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  ) : null}
-                </div>
+                <EmojiPicker open={emojiOpen} onOpenChange={setEmojiOpen} onPick={insertEmoji} />
 
                 <button type="button" className="ui-btn ui-btn-secondary" onClick={handlePickImages}>
-                  Image
+                  <span aria-hidden="true" className="mr-2">
+                    🖼️
+                  </span>
+                  <span>Image</span>
                 </button>
 
                 <label className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -323,7 +270,10 @@ export function CreatePostWidget({ me, createPostAction }: Props) {
                             setImageFiles([]);
                           }}
                         >
-                          Remove
+                          <span aria-hidden="true" className="mr-1">
+                            ✖
+                          </span>
+                          <span>Remove</span>
                         </button>
                       </div>
                     </div>
@@ -339,7 +289,10 @@ export function CreatePostWidget({ me, createPostAction }: Props) {
                           setVideoFileName(null);
                         }}
                       >
-                        Remove
+                        <span aria-hidden="true" className="mr-1">
+                          ✖
+                        </span>
+                        <span>Remove</span>
                       </button>
                     </div>
                   ) : null}
@@ -354,7 +307,10 @@ export function CreatePostWidget({ me, createPostAction }: Props) {
                           setTextFileName(null);
                         }}
                       >
-                        Remove
+                        <span aria-hidden="true" className="mr-1">
+                          ✖
+                        </span>
+                        <span>Remove</span>
                       </button>
                     </div>
                   ) : null}
@@ -363,7 +319,10 @@ export function CreatePostWidget({ me, createPostAction }: Props) {
 
               <div className="flex items-center justify-end gap-2">
                 <button type="button" className="ui-btn ui-btn-secondary" onClick={closeAndReset}>
-                  Cancel
+                  <span aria-hidden="true" className="mr-2">
+                    ✖
+                  </span>
+                  <span>Cancel</span>
                 </button>
                 <SubmitButton className="ui-btn ui-btn-primary" pendingText="Posting…">
                   Post

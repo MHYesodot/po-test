@@ -2,26 +2,17 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { Avatar } from "@/components/Avatar";
+import { EmojiPicker } from "@/components/EmojiPicker";
+import { ImagePreviewGrid } from "@/components/ImagePreviewGrid";
 import { SubmitButton } from "@/components/SubmitButton";
+import { setInputFiles } from "@/lib/fileInput";
 
 type Me = {
   username: string;
   name: string | null;
   avatarUrl: string | null;
 };
-
-function Avatar({ me }: { me: Me }) {
-  const initial = (me.name ?? me.username ?? "?").trim().slice(0, 1).toUpperCase();
-  if (me.avatarUrl) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={me.avatarUrl} alt="Profile" className="h-10 w-10 rounded-full object-cover" />;
-  }
-  return (
-    <div className="flex h-10 w-10 items-center justify-center rounded-full border border-border/60 bg-muted text-sm font-medium">
-      {initial}
-    </div>
-  );
-}
 
 type Props = {
   me: Me;
@@ -31,44 +22,6 @@ type Props = {
   initialImageUrls: string[];
   action: (formData: FormData) => Promise<void>;
 };
-
-function cn(...parts: Array<string | false | null | undefined>) {
-  return parts.filter(Boolean).join(" ");
-}
-
-const EMOJIS = [
-  "😀",
-  "😅",
-  "😂",
-  "😊",
-  "😍",
-  "🥳",
-  "🤔",
-  "👍",
-  "👏",
-  "🙏",
-  "🔥",
-  "🎉",
-  "💡",
-  "✅",
-  "🚀",
-  "💪",
-  "❤️",
-  "😮",
-  "😢",
-  "😡",
-  "🙌",
-  "🤝",
-  "📌",
-  "⭐",
-];
-
-function setInputFiles(input: HTMLInputElement | null, files: File[]) {
-  if (!input) return;
-  const dt = new DataTransfer();
-  for (const f of files) dt.items.add(f);
-  input.files = dt.files;
-}
 
 export function EditPostComposer({ me, postId, returnTo, initialContent, initialImageUrls, action }: Props) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -98,18 +51,6 @@ export function EditPostComposer({ me, postId, returnTo, initialContent, initial
       // no-op
     }
   }, []);
-
-  useEffect(() => {
-    if (!emojiOpen) return;
-    const onDoc = (e: MouseEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (!target) return;
-      if (target.closest("[data-emoji-root='true']")) return;
-      setEmojiOpen(false);
-    };
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, [emojiOpen]);
 
   useEffect(() => {
     return () => {
@@ -168,14 +109,17 @@ export function EditPostComposer({ me, postId, returnTo, initialContent, initial
       <div className="w-full max-w-2xl rounded-lg border border-border/60 bg-card p-4 shadow-sm">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <Avatar me={me} />
+            <Avatar user={me} />
             <div>
               <div className="font-semibold">{me.name ?? me.username}</div>
               <div className="text-sm text-muted-foreground">@{me.username}</div>
             </div>
           </div>
           <a className="ui-btn ui-btn-secondary" href={returnTo}>
-            Close
+            <span aria-hidden="true" className="mr-2">
+              ✖
+            </span>
+            <span>Close</span>
           </a>
         </div>
 
@@ -211,83 +155,36 @@ export function EditPostComposer({ me, postId, returnTo, initialContent, initial
           </label>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative" data-emoji-root="true">
-              <button
-                type="button"
-                className="ui-btn ui-btn-secondary"
-                onClick={() => setEmojiOpen((v) => !v)}
-                aria-expanded={emojiOpen}
-              >
-                Emoji
-              </button>
-
-              {emojiOpen ? (
-                <div className="absolute left-0 top-full z-10 mt-2 w-64 rounded-lg border border-border/60 bg-card p-2 shadow-sm">
-                  <div className="grid grid-cols-8 gap-1">
-                    {EMOJIS.map((e) => (
-                      <button
-                        key={e}
-                        type="button"
-                        className={cn("h-8 w-8 rounded-md text-lg transition-colors", "hover:bg-muted")}
-                        onClick={() => insertEmoji(e)}
-                      >
-                        {e}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-            </div>
+            <EmojiPicker open={emojiOpen} onOpenChange={setEmojiOpen} onPick={insertEmoji} />
 
             <button type="button" className="ui-btn ui-btn-secondary" onClick={handlePickImages}>
-              Image
+              <span aria-hidden="true" className="mr-2">
+                🖼️
+              </span>
+              <span>Image</span>
             </button>
           </div>
 
-          {(keptImageUrls.length > 0 || newImageUrls.length > 0) ? (
-            <div className="ui-card-padded bg-muted/40">
-              <div className="text-sm font-medium">Images</div>
-              <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {keptImageUrls.map((url) => (
-                  <div key={url} className="relative rounded-md border border-border bg-card">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={url} alt="" className="h-28 w-full rounded-md object-cover" />
-                    <button
-                      type="button"
-                      className="absolute right-1 top-1 ui-btn ui-btn-secondary px-2 py-1 text-xs"
-                      onClick={() => removeKeptImage(url)}
-                    >
-                      Remove
-                    </button>
-                  </div>
-                ))}
-
-                {newImageUrls.map((url, idx) => (
-                  <div key={url} className="relative rounded-md border border-border bg-card">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={url} alt="" className="h-28 w-full rounded-md object-cover" />
-                    <button
-                      type="button"
-                      className="absolute right-1 top-1 ui-btn ui-btn-secondary px-2 py-1 text-xs"
-                      onClick={() => removeNewImageAt(idx)}
-                    >
-                      Remove
-                    </button>
-                  </div>
-                ))}
-              </div>
-              {remainingSlots === 0 ? (
-                <div className="mt-2 text-xs text-muted-foreground">Max 10 images</div>
-              ) : null}
-            </div>
-          ) : null}
+          <ImagePreviewGrid
+            keptUrls={keptImageUrls}
+            newPreviewUrls={newImageUrls}
+            onRemoveKept={removeKeptImage}
+            onRemoveNewAt={removeNewImageAt}
+            footerText={remainingSlots === 0 ? "Max 10 images" : null}
+          />
 
           <div className="flex items-center justify-end gap-2">
             <a className="ui-btn ui-btn-secondary" href={returnTo}>
-              Cancel
+              <span aria-hidden="true" className="mr-2">
+                ✖
+              </span>
+              <span>Cancel</span>
             </a>
             <SubmitButton className="ui-btn ui-btn-primary" pendingText="Saving…">
-              Save
+              <span aria-hidden="true" className="mr-2">
+                💾
+              </span>
+              <span>Save</span>
             </SubmitButton>
           </div>
         </form>
