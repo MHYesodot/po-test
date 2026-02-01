@@ -6,7 +6,7 @@ function isLocalhostHost(hostname: string) {
  * Normalizes stored media URLs so they work from external devices.
  *
  * - New uploads are stored as same-origin URLs: `/api/media/<key>`.
- * - Older rows may contain absolute MinIO URLs like `http://localhost:9000/<bucket>/<key>`.
+ * - Older rows may contain absolute MinIO URLs like `https://exciting-anywhere-sleeve-greetings.trycloudflare.com:9000/<bucket>/<key>`.
  *   Those break when accessed over a tunnel, so we rewrite them to `/api/media/<key>`.
  */
 export function toPublicMediaUrl(url: string | null | undefined): string | null {

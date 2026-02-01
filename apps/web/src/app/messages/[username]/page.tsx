@@ -5,6 +5,15 @@ import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { MessageThreadClient } from "@/components/MessageThreadClient";
+import { toPublicMediaUrl } from "@/lib/mediaUrl";
+
+function IconArrowLeft({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M15 18l-6-6 6-6" />
+    </svg>
+  );
+}
 
 type MessageRow = {
   id: string;
@@ -95,31 +104,35 @@ export default async function MessageThreadPage({
   const lastReadMessageId = hasUnreadIncoming ? (lastReadIncoming?.id ?? null) : null;
 
   return (
-    <main className="fixed left-1/2 top-16 bottom-24 flex w-full max-w-5xl -translate-x-1/2 flex-col gap-4 overflow-hidden px-4 py-4 sm:bottom-0 sm:px-6 lg:px-8">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+    <main className="fixed left-1/2 top-0 bottom-0 flex w-full max-w-5xl -translate-x-1/2 flex-col gap-3 overflow-hidden px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-0 sm:top-16 sm:gap-4 sm:px-6 sm:py-4 lg:px-8">
+      <div className="flex items-center gap-3">
+        <Link
+          href="/messages"
+          className="ui-btn ui-btn-ghost h-10 w-10 shrink-0 rounded-full p-0 text-muted-foreground"
+          aria-label="Back"
+          title="Back"
+        >
+          <IconArrowLeft className="h-6 w-6" />
+        </Link>
+
+        <Link href={`/u/${other.username}`} className="flex min-w-0 flex-1 items-center gap-3" aria-label="Open profile">
           {other.avatarUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={other.avatarUrl} alt={other.name ?? other.username} className="h-10 w-10 rounded-full object-cover" />
+            <img
+              src={toPublicMediaUrl(other.avatarUrl) ?? other.avatarUrl}
+              alt={other.name ?? other.username}
+              className="h-10 w-10 rounded-full object-cover"
+            />
           ) : (
             <div className="flex h-10 w-10 items-center justify-center rounded-full border border-border/60 bg-muted text-sm font-medium">
               {(other.name ?? other.username).slice(0, 1).toUpperCase()}
             </div>
           )}
-          <div>
-            <h1 className="text-xl font-semibold">{other.name ?? other.username}</h1>
-            <p className="text-sm text-muted-foreground">@{other.username}</p>
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-semibold">{other.name ?? other.username}</h1>
+            <p className="truncate text-sm text-muted-foreground">@{other.username}</p>
           </div>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <Link href={`/u/${other.username}`} className="ui-link text-sm">
-            Profile
-          </Link>
-          <Link href="/messages" className="ui-link text-sm">
-            Back
-          </Link>
-        </div>
+        </Link>
       </div>
 
       <MessageThreadClient

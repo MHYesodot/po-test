@@ -1385,6 +1385,7 @@ export function MessageThreadClient({ meId, meUser, other, messages, lastReadMes
       setRecordError("הדפדפן לא תומך בהקלטת קול");
       return;
     }
+
     if (typeof MediaRecorder === "undefined") {
       setRecordError("הדפדפן לא תומך בהקלטת קול");
       return;
@@ -1723,7 +1724,7 @@ export function MessageThreadClient({ meId, meUser, other, messages, lastReadMes
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <CameraCaptureModal
         open={cameraOpen}
         onClose={() => setCameraOpen(false)}
@@ -1742,7 +1743,7 @@ export function MessageThreadClient({ meId, meUser, other, messages, lastReadMes
       <div className="relative min-h-0 flex-1">
         <div
           ref={scrollRef}
-          className="min-h-0 h-full space-y-2 overflow-auto rounded-lg border border-border/60 bg-card p-3 lg:px-15"
+          className="min-h-0 h-full space-y-2 overflow-auto overscroll-contain rounded-lg border border-border/60 bg-card p-3 lg:px-15"
         >
           {localMessages.length === 0 ? (
             <p className="text-sm text-muted-foreground">No messages yet. Say hi.</p>
@@ -1862,7 +1863,7 @@ export function MessageThreadClient({ meId, meUser, other, messages, lastReadMes
         ) : null}
       </div>
 
-      <div className="sticky bottom-0 z-10 mt-3 bg-background pb-3">
+      <div className="sticky bottom-0 z-10 mt-3 bg-background pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
         <form className="space-y-2" onSubmit={handleSubmit}>
           {recordError ? (
             <div className="rounded-lg border border-border/60 bg-card px-3 py-2 text-sm text-muted-foreground">

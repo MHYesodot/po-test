@@ -73,7 +73,7 @@ services:
     volumes:
       - portfolio_network_neo4j_data:/data
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:7474 >/dev/null 2>&1 || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- https://exciting-anywhere-sleeve-greetings.trycloudflare.com:7474 >/dev/null 2>&1 || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 10

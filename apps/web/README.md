@@ -66,4 +66,4 @@ cd apps/web
 npm run dev
 ```
 
-Open http://localhost:3000
+Open https://exciting-anywhere-sleeve-greetings.trycloudflare.com

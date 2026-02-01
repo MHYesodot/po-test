@@ -63,6 +63,9 @@ services:
     build:
       context: ./apps/web
       dockerfile: Dockerfile
+      args:
+        # NextAuth reads NEXTAUTH_URL at build time for the client bundle.
+        NEXTAUTH_URL: ${NEXTAUTH_URL}
     depends_on:
       - db
       - minio
@@ -73,6 +76,8 @@ services:
       DATABASE_URL: "postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/portfolio_network?schema=public"
 
       NEXTAUTH_URL: ${NEXTAUTH_URL}
+      # Trust X-Forwarded-* host/proto headers when behind a reverse proxy/tunnel.
+      AUTH_TRUST_HOST: "true"
       NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}
 
       REALTIME_SECRET: ${REALTIME_SECRET}

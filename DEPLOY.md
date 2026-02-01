@@ -37,7 +37,8 @@ You must push images to a registry (Docker Hub / GHCR) and replace `build:` with
 RunMyDocker errors like `unable to prepare context: .../apps/web not found` mean the platform only received the YAML, so it cannot build from `build.context`.
 
 1. Build & push images (Docker Hub example):
-   - `docker build -t <dockerhub_user>/po-test-web:latest apps/web`
+   - IMPORTANT: `NEXTAUTH_URL` must be provided at image build time too (next-auth bakes it into the client bundle).
+   - `docker build --build-arg NEXTAUTH_URL=https://your-public-domain.example -t <dockerhub_user>/po-test-web:latest apps/web`
    - `docker build -t <dockerhub_user>/po-test-realtime:latest apps/realtime`
    - `docker push <dockerhub_user>/po-test-web:latest`
    - `docker push <dockerhub_user>/po-test-realtime:latest`
@@ -54,6 +55,9 @@ RunMyDocker errors like `unable to prepare context: .../apps/web not found` mean
 
 Notes:
 - RunMyDocker free tier shows a **5 containers limit**; `docker-compose.runmydocker.yml` intentionally omits Neo4j because the app treats Neo4j as optional when `NEO4J_*` env vars are not set.
+
+Proxy/tunnel note:
+- If you run behind Cloudflare Tunnel / reverse-proxy, set `AUTH_TRUST_HOST=true` so NextAuth can safely derive the origin from `X-Forwarded-Host` / `X-Forwarded-Proto`.
 
 Update (2026-01-29):
 - `docker-compose.runmydocker.yml` now includes Neo4j (5 containers total) and removes the `minio-init` service.

@@ -6,6 +6,7 @@ import { signOut } from "next-auth/react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Avatar } from "@/components/Avatar";
+import { hardRedirect } from "@/lib/hardRedirect";
 import { connectRealtime } from "@/lib/realtimeClient";
 
 type Me = {
@@ -119,6 +120,9 @@ export function AppNav({
   unreadMessages?: number;
 }) {
   const pathname = usePathname();
+  const isMessageThread = Boolean(
+    pathname && pathname.startsWith("/messages/") && pathname !== "/messages",
+  );
   const [profileOpen, setProfileOpen] = useState(false);
   const [unreadNotificationsState, setUnreadNotificationsState] = useState(unreadNotifications);
   const [unreadMessagesState, setUnreadMessagesState] = useState(unreadMessages);
@@ -215,7 +219,13 @@ export function AppNav({
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-border/60 bg-background">
+      <header
+        className={cn(
+          "sticky top-0 z-40 border-b border-border/60 bg-background",
+          // On mobile, a message thread should be fullscreen (no global header).
+          me && isMessageThread ? "hidden sm:block" : "",
+        )}
+      >
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
           {!me ? (
             <Link href="/" className="font-semibold">
@@ -307,7 +317,7 @@ export function AppNav({
         </div>
       </header>
 
-      {me ? (
+      {me && !isMessageThread ? (
         <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-border/60 bg-background sm:hidden">
           <div className="mx-auto grid max-w-5xl grid-cols-5 px-2 py-2">
             {items.slice(0, 2).map((it) => {
@@ -451,7 +461,10 @@ export function AppNav({
                 className="w-full rounded-md border border-border/60 bg-card px-3 py-2 text-sm transition-colors hover:bg-muted"
                 onClick={() => {
                   setProfileOpen(false);
-                  void signOut({ callbackUrl: "/auth" });
+                  void (async () => {
+                    await signOut({ callbackUrl: "/auth", redirect: false });
+                    hardRedirect("/auth");
+                  })();
                 }}
               >
                 Logout

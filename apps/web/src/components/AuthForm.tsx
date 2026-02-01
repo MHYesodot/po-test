@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { signIn } from "next-auth/react";
+import { hardRedirect } from "@/lib/hardRedirect";
 
 export function AuthForm() {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
@@ -36,11 +37,13 @@ export function AuthForm() {
       const result = await signIn("credentials", {
         email,
         password,
-        redirect: true,
+        redirect: false,
         callbackUrl: "/",
       });
 
       if (result?.error) throw new Error("Invalid credentials");
+
+      hardRedirect("/");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
       setLoading(false);

@@ -4,7 +4,7 @@ export type RealtimeEvent =
   | { type: "feed:new-post"; postId: string; authorId: string };
 
 function getPublishConfig() {
-  const url = process.env.REALTIME_PUBLISH_URL ?? "http://localhost:8787/publish";
+  const url = process.env.REALTIME_PUBLISH_URL ?? "https://exciting-anywhere-sleeve-greetings.trycloudflare.com:8787/publish";
   const secret = process.env.REALTIME_PUBLISH_SECRET ?? "";
   return { url, secret };
 }

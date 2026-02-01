@@ -25,7 +25,7 @@ npx prisma migrate dev
 npm run dev
 ```
 
-Open http://localhost:3000
+Open http://https://exciting-anywhere-sleeve-greetings.trycloudflare.com
 
 ## Notes
 
@@ -34,7 +34,7 @@ Open http://localhost:3000
 
 Neo4j defaults:
 
-- Browser UI: http://localhost:7475
+- Browser UI: https://exciting-anywhere-sleeve-greetings.trycloudflare.com:7475
 - Bolt: bolt://localhost:7688
 - Override host ports with `NEO4J_HTTP_PORT` / `NEO4J_BOLT_PORT`.
 
