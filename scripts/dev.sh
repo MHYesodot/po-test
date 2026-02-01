@@ -58,13 +58,13 @@ fi
 
 echo "Waiting for MinIO health..." >&2
 for i in {1..30}; do
-  if curl -fsS https://exciting-anywhere-sleeve-greetings.trycloudflare.com:9000/minio/health/live >/dev/null 2>&1; then
+  if curl -fsS http://localhost:9000/minio/health/live >/dev/null 2>&1; then
     break
   fi
   sleep 1
 done
 
-if ! curl -fsS https://exciting-anywhere-sleeve-greetings.trycloudflare.com:9000/minio/health/live >/dev/null 2>&1; then
+if ! curl -fsS http://localhost:9000/minio/health/live >/dev/null 2>&1; then
   echo "ERROR: MinIO did not become ready in time." >&2
   exit 1
 fi
@@ -72,26 +72,26 @@ fi
 echo "Waiting for Neo4j health..." >&2
 NEO4J_HTTP_PORT="${NEO4J_HTTP_PORT:-7475}"
 for i in {1..45}; do
-  if curl -fsS "https://exciting-anywhere-sleeve-greetings.trycloudflare.com:${NEO4J_HTTP_PORT}" >/dev/null 2>&1; then
+  if curl -fsS "http://localhost:${NEO4J_HTTP_PORT}" >/dev/null 2>&1; then
     break
   fi
   sleep 1
 done
 
-if ! curl -fsS "https://exciting-anywhere-sleeve-greetings.trycloudflare.com:${NEO4J_HTTP_PORT}" >/dev/null 2>&1; then
+if ! curl -fsS "http://localhost:${NEO4J_HTTP_PORT}" >/dev/null 2>&1; then
   echo "ERROR: Neo4j did not become ready in time." >&2
   exit 1
 fi
 
 echo "Waiting for Realtime health..." >&2
 for i in {1..30}; do
-  if curl -fsS https://exciting-anywhere-sleeve-greetings.trycloudflare.com:8787/health >/dev/null 2>&1; then
+  if curl -fsS http://localhost:8787/health >/dev/null 2>&1; then
     break
   fi
   sleep 1
 done
 
-if ! curl -fsS https://exciting-anywhere-sleeve-greetings.trycloudflare.com:8787/health >/dev/null 2>&1; then
+if ! curl -fsS http://localhost:8787/health >/dev/null 2>&1; then
   echo "ERROR: Realtime service did not become ready in time." >&2
   echo "Try: cd apps/web && npm run infra:logs" >&2
   exit 1

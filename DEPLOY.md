@@ -13,6 +13,11 @@ There are two deployment modes:
 2. Set environment variables in the platform UI:
    - `NEXTAUTH_URL` (public URL of the web app)
    - `NEXTAUTH_SECRET`
+   - Optional OAuth:
+     - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
+     - `GITHUB_ID`, `GITHUB_SECRET`
+     - `GITLAB_CLIENT_ID`, `GITLAB_CLIENT_SECRET` (optional `GITLAB_ISSUER`)
+     - `APPLE_CLIENT_ID`, `APPLE_CLIENT_SECRET`
    - `REALTIME_SECRET`
    - `REALTIME_PUBLISH_SECRET`
    - `NEXT_PUBLIC_REALTIME_WS_URL` (public websocket url)
@@ -48,6 +53,11 @@ RunMyDocker errors like `unable to prepare context: .../apps/web not found` mean
    - `REALTIME_IMAGE=<dockerhub_user>/po-test-realtime:latest`
    - `NEXTAUTH_URL` (web public URL)
    - `NEXTAUTH_SECRET`
+   - Optional OAuth:
+     - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
+     - `GITHUB_ID`, `GITHUB_SECRET`
+     - `GITLAB_CLIENT_ID`, `GITLAB_CLIENT_SECRET` (optional `GITLAB_ISSUER`)
+     - `APPLE_CLIENT_ID`, `APPLE_CLIENT_SECRET`
    - `REALTIME_SECRET`
    - `REALTIME_PUBLISH_SECRET`
    - `NEXT_PUBLIC_REALTIME_WS_URL` (wss://.../ws)

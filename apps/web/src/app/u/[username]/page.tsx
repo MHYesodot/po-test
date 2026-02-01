@@ -13,6 +13,7 @@ import {
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { ReactionsWidget } from "@/components/ReactionsWidget";
+import { formatUtcYmd } from "@/lib/time";
 
 import type { ReactionType } from "@prisma/client";
 
@@ -361,9 +362,7 @@ export default async function ProfilePage({
                       </p>
                     ) : null}
                   </div>
-                  <time className="text-xs text-muted-foreground">
-                    {p.createdAt.toLocaleDateString()}
-                  </time>
+                  <time className="text-xs text-muted-foreground">{formatUtcYmd(p.createdAt)}</time>
                 </div>
 
                 {isMe ? (

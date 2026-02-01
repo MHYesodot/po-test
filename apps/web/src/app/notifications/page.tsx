@@ -6,6 +6,7 @@ import { markAllNotificationsRead, markNotificationRead } from "@/app/actions";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { SubmitButton } from "@/components/SubmitButton";
+import { formatUtcYmdHm } from "@/lib/time";
 import { RealtimeRefreshOnEvents } from "@/components/RealtimeRefreshOnEvents";
 
 type NotificationItem = {
@@ -95,7 +96,7 @@ export default async function NotificationsPage() {
                       <div className="font-semibold">{n.title}</div>
                       {n.body ? <div className="mt-0.5 text-sm text-muted-foreground">{n.body}</div> : null}
                       <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                        <time>{n.createdAt.toLocaleString()}</time>
+                        <time>{formatUtcYmdHm(n.createdAt)}</time>
                         <span className="rounded-full border border-border/60 bg-background px-2 py-0.5">{n.type}</span>
                       </div>
 

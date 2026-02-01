@@ -49,10 +49,21 @@ services:
       DATABASE_URL: "postgresql://postgres:postgres@db:5432/portfolio_network?schema=public"
       PORT: "80"
       # NOTE: next-auth also needs NEXTAUTH_URL at IMAGE BUILD time for the client bundle.
-      # If the image was built without it, sign-in/sign-out redirects can fall back to http://https://exciting-anywhere-sleeve-greetings.trycloudflare.com.
+      # If the image was built without it, sign-in/sign-out redirects can fall back to http://localhost:3000.
       NEXTAUTH_URL: "https://po-test-web.runmydocker-app.com"
       AUTH_TRUST_HOST: "true"
       NEXTAUTH_SECRET: "po-test12345"
+
+      # Optional OAuth providers
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GITHUB_ID: ${GITHUB_ID:-}
+      GITHUB_SECRET: ${GITHUB_SECRET:-}
+      GITLAB_CLIENT_ID: ${GITLAB_CLIENT_ID:-}
+      GITLAB_CLIENT_SECRET: ${GITLAB_CLIENT_SECRET:-}
+      GITLAB_ISSUER: ${GITLAB_ISSUER:-}
+      APPLE_CLIENT_ID: ${APPLE_CLIENT_ID:-}
+      APPLE_CLIENT_SECRET: ${APPLE_CLIENT_SECRET:-}
 
       REALTIME_SECRET: "po-test12345"
       REALTIME_PUBLISH_URL: "http://realtime:8787/publish"

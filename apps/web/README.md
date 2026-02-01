@@ -38,6 +38,12 @@ Set:
 - `DATABASE_URL`
 - `NEXTAUTH_URL`
 - `NEXTAUTH_SECRET`
+- `AUTH_TRUST_HOST` (recommended behind reverse-proxy / Cloudflare Tunnel)
+- Optional OAuth:
+	- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
+	- `GITHUB_ID`, `GITHUB_SECRET`
+	- `GITLAB_CLIENT_ID`, `GITLAB_CLIENT_SECRET` (optional `GITLAB_ISSUER`)
+	- `APPLE_CLIENT_ID`, `APPLE_CLIENT_SECRET`
 - `MINIO_ENDPOINT`
 - `MINIO_ACCESS_KEY`
 - `MINIO_SECRET_KEY`
@@ -66,4 +72,5 @@ cd apps/web
 npm run dev
 ```
 
-Open https://exciting-anywhere-sleeve-greetings.trycloudflare.com
+Open http://localhost:3000
+If you expose the app via a reverse proxy / Cloudflare Tunnel, open your stable public URL (e.g. https://app.your-domain.example).

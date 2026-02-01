@@ -16,7 +16,6 @@ import {
   togglePostLike,
 } from "@/app/actions";
 import { Avatar } from "@/components/Avatar";
-import { AuthForm } from "@/components/AuthForm";
 import { CreatePostWidget } from "@/components/CreatePostWidget";
 import { PostFooter } from "@/components/PostFooter";
 import { toPublicMediaUrl } from "@/lib/mediaUrl";
@@ -36,7 +35,11 @@ export default async function Home() {
           Create a profile, share your projects, and post updates.
         </p>
 
-        <AuthForm />
+        <div className="pt-2">
+          <Link href="/auth" className="ui-btn ui-btn-primary">
+            Sign in
+          </Link>
+        </div>
       </main>
     );
   }
@@ -329,7 +332,7 @@ export default async function Home() {
                       <div className="text-sm text-muted-foreground">{p.author.headline}</div>
                     ) : null}
                     <div className="text-xs text-muted-foreground">
-                      <time>{formatTimeAgo(p.createdAt)}</time>
+                      <time suppressHydrationWarning>{formatTimeAgo(p.createdAt)}</time>
                       {p.updatedAt.getTime() > p.createdAt.getTime() ? (
                         <span className="ml-2">נערך</span>
                       ) : null}
@@ -392,7 +395,7 @@ export default async function Home() {
                         {p.repostOf.author.headline ? (
                           <div className="text-sm text-muted-foreground">{p.repostOf.author.headline}</div>
                         ) : null}
-                        <time className="text-xs text-muted-foreground">
+                        <time className="text-xs text-muted-foreground" suppressHydrationWarning>
                           {formatTimeAgo(p.repostOf.createdAt)}
                           {p.repostOf.updatedAt.getTime() > p.repostOf.createdAt.getTime() ? (
                             <span className="ml-2">נערך</span>

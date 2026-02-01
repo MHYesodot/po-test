@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 
 import { sendDirectMessageToMany } from "@/app/actions";
+import { formatUtcYmdHm } from "@/lib/time";
 
 type UserLite = {
   username: string;
@@ -253,7 +254,7 @@ export function MessagesInbox({ meUsername, threads }: { meUsername: string; thr
               </div>
 
               <time className="shrink-0 text-xs text-muted-foreground">
-                {new Date(t.createdAt).toLocaleString()}
+                {formatUtcYmdHm(t.createdAt)}
               </time>
             </Link>
           ))}

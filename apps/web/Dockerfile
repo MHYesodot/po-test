@@ -17,7 +17,7 @@ WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 
 # NextAuth needs NEXTAUTH_URL at build-time for the client bundle.
-# If it's missing, next-auth defaults the client baseUrl to http://https://exciting-anywhere-sleeve-greetings.trycloudflare.com
+# If it's missing, next-auth can default the client baseUrl to http://localhost:3000,
 # which causes sign-in/sign-out redirects to go to localhost on external devices.
 ARG NEXTAUTH_URL
 ENV NEXTAUTH_URL=${NEXTAUTH_URL}
@@ -31,11 +31,11 @@ ENV DATABASE_URL=postgresql://postgres:postgres@localhost:5432/portfolio_network
 ENV NEXTAUTH_SECRET=buildtime_dummy
 ENV REALTIME_SECRET=buildtime_dummy
 ENV REALTIME_PUBLISH_SECRET=buildtime_dummy
-ENV MINIO_PUBLIC_URL=https://exciting-anywhere-sleeve-greetings.trycloudflare.com:9000
+ENV MINIO_PUBLIC_URL=http://localhost:9000
 ENV MINIO_ACCESS_KEY=minio
 ENV MINIO_SECRET_KEY=minio12345
 ENV MINIO_BUCKET=portfolio-network
-ENV MINIO_ENDPOINT=https://exciting-anywhere-sleeve-greetings.trycloudflare.com:9000
+ENV MINIO_ENDPOINT=http://localhost:9000
 ENV MINIO_REGION=us-east-1
 ENV NEO4J_URI=bolt://localhost:7687
 ENV NEO4J_USER=neo4j

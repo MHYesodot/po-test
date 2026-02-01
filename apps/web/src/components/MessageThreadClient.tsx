@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { connectRealtime } from "@/lib/realtimeClient";
 import { Avatar } from "@/components/Avatar";
 import { toPublicMediaUrl } from "@/lib/mediaUrl";
+import { formatUtcHm, formatUtcYmd, toDate } from "@/lib/time";
 
 function formatDuration(totalSeconds: number) {
   const s = Math.max(0, Math.floor(totalSeconds));
@@ -14,29 +15,21 @@ function formatDuration(totalSeconds: number) {
 }
 
 function formatTimeHM(iso: string) {
-  const d = new Date(iso);
-  if (!Number.isFinite(d.getTime())) return "";
-  return new Intl.DateTimeFormat(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(d);
+  const d = toDate(iso);
+  if (!d) return "";
+  return formatUtcHm(d);
 }
 
 function formatDayChip(iso: string) {
-  const d = new Date(iso);
-  if (!Number.isFinite(d.getTime())) return "";
-  return new Intl.DateTimeFormat(undefined, {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(d);
+  const d = toDate(iso);
+  if (!d) return "";
+  return formatUtcYmd(d);
 }
 
 function ymdKey(iso: string) {
-  const d = new Date(iso);
-  if (!Number.isFinite(d.getTime())) return "";
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const d = toDate(iso);
+  if (!d) return "";
+  return formatUtcYmd(d);
 }
 
 function MessageTicks({ status }: { status: "pending" | "sent" | "read" }) {
