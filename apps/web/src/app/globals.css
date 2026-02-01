@@ -83,7 +83,13 @@ body {
 }
 
 ::selection {
-  background: color-mix(in oklab, var(--primary) 25%, transparent);
+  background: rgba(37, 99, 235, 0.25);
+}
+
+@supports (background: color-mix(in oklab, white, transparent)) {
+  ::selection {
+    background: color-mix(in oklab, var(--primary) 25%, transparent);
+  }
 }
 
 @layer components {
