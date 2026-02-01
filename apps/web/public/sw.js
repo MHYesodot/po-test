@@ -11,8 +11,8 @@ self.addEventListener("push", (event) => {
   const title = data.title || "New notification";
   const options = {
     body: data.body || undefined,
-    icon: "/globe.svg",
-    badge: "/globe.svg",
+    icon: "/icon",
+    badge: "/icon",
     data: {
       url: data.url || "/",
     },

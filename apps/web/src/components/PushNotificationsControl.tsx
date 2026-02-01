@@ -14,7 +14,7 @@ function urlBase64ToUint8Array(base64String: string) {
 }
 
 export function PushNotificationsControl() {
-  const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || "";
+  const [vapidPublicKey, setVapidPublicKey] = useState("");
 
   const [supported, setSupported] = useState(false);
   const [permission, setPermission] = useState<NotificationPermission>("default");
@@ -39,6 +39,13 @@ export function PushNotificationsControl() {
     void (async () => {
       if (!ok) return;
       try {
+        const res = await fetch("/api/push/public-key", { method: "GET" });
+        if (res.ok) {
+          const data = (await res.json()) as { publicKey?: unknown };
+          const pk = String(data.publicKey ?? "").trim();
+          if (pk) setVapidPublicKey(pk);
+        }
+
         const reg = await navigator.serviceWorker.getRegistration();
         if (!reg) {
           setSubscribed(false);

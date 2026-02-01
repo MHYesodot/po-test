@@ -10,6 +10,7 @@ import { CreatePostLauncher } from "@/components/CreatePostLauncher";
 import { ToastHost } from "@/components/ToastHost";
 import { InstallPwaPrompt } from "@/components/InstallPwaPrompt";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
+import { PostInstallNotificationsPrompt } from "@/components/PostInstallNotificationsPrompt";
 import { createPost } from "@/app/actions";
 
 const geistSans = Geist({
@@ -70,6 +71,7 @@ export default async function RootLayout({
         <ToastHost />
         <ServiceWorkerRegister />
         <InstallPwaPrompt />
+        <PostInstallNotificationsPrompt enabled={Boolean(me)} />
 
         <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 sm:pb-6 lg:px-8">
           {children}
