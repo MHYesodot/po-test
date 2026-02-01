@@ -13,7 +13,7 @@ export async function GET() {
   if (!me) return NextResponse.json({ notifications: 0, messages: 0 }, { status: 200 });
 
   const [notifications, messages] = await Promise.all([
-    prisma.notification.count({ where: { userId: me.id, readAt: null } }),
+    prisma.notification.count({ where: { userId: me.id, readAt: null, type: { not: "DM" } } }),
     prisma.directMessage.count({ where: { recipientId: me.id, readAt: null } }),
   ]);
 

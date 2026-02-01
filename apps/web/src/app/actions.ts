@@ -12,6 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { saveUploadedFile, saveUploadedFiles } from "@/lib/uploads";
 import { graph } from "@/lib/graph";
 import { broadcastRealtimeEvent, publishRealtimeToUser } from "@/lib/realtimePublish";
+import { sendPushToUser } from "@/lib/push";
 
 async function setToast(message: string) {
   const cookieStore = await cookies();
@@ -256,6 +257,11 @@ async function notify(args: {
   });
 
   await publishRealtimeToUser(args.userId, { type: "unread:update" });
+  await sendPushToUser(args.userId, {
+    title: args.title,
+    body: args.body ?? undefined,
+    url: args.href ?? "/notifications",
+  });
 }
 
 export async function sendDirectMessage(formData: FormData) {
@@ -281,22 +287,18 @@ export async function sendDirectMessage(formData: FormData) {
     },
   });
 
-  await notify({
-    userId: recipientId,
-    actorId: me.id,
-    type: "DM",
-    title: "New message",
-    body: content.slice(0, 120),
-    href: `/messages/${me.username}`,
-  });
-
   await publishRealtimeToUser(recipientId, { type: "dm:new", fromUserId: me.id, toUserId: recipientId });
   await publishRealtimeToUser(me.id, { type: "dm:new", fromUserId: me.id, toUserId: recipientId });
+
+  await sendPushToUser(recipientId, {
+    title: `Message from @${me.username}`,
+    body: content.slice(0, 120),
+    url: `/messages/${me.username}`,
+  });
 
   revalidatePath("/messages");
   revalidatePath(`/messages/${recipient.username}`);
   revalidatePath(`/messages/${me.username}`);
-  revalidatePath("/notifications");
   redirect(returnTo ?? `/messages/${recipient.username}`);
 }
 
@@ -331,18 +333,6 @@ export async function sendDirectMessageToMany(formData: FormData) {
     })),
   });
 
-  await prisma.notification.createMany({
-    data: recipients.map((r) => ({
-      userId: r.id,
-      actorId: me.id,
-      type: "DM",
-      title: "New message",
-      body: content.slice(0, 120),
-      href: `/messages/${me.username}`,
-      createdAt: now,
-    })),
-  });
-
   await Promise.all(
     recipients.map((r) => publishRealtimeToUser(r.id, { type: "dm:new", fromUserId: me.id, toUserId: r.id })),
   );
@@ -350,8 +340,17 @@ export async function sendDirectMessageToMany(formData: FormData) {
     recipients.map((r) => publishRealtimeToUser(me.id, { type: "dm:new", fromUserId: me.id, toUserId: r.id })),
   );
 
+  await Promise.all(
+    recipients.map((r) =>
+      sendPushToUser(r.id, {
+        title: `Message from @${me.username}`,
+        body: content.slice(0, 120),
+        url: `/messages/${me.username}`,
+      }),
+    ),
+  );
+
   revalidatePath("/messages");
-  revalidatePath("/notifications");
 
   const first = recipients[0];
   redirect(returnTo ?? `/messages/${first.username}`);

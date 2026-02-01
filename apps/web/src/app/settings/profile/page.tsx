@@ -6,6 +6,7 @@ import { updateMyProfile } from "@/app/actions";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { SubmitButton } from "@/components/SubmitButton";
+import { PushNotificationsControl } from "@/components/PushNotificationsControl";
 
 export default async function ProfileSettingsPage() {
   const session = await getServerSession(authOptions);
@@ -158,6 +159,8 @@ export default async function ProfileSettingsPage() {
           Save
         </SubmitButton>
       </form>
+
+      <PushNotificationsControl />
     </main>
   );
 }

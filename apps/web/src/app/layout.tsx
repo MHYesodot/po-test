@@ -8,6 +8,8 @@ import { prisma } from "@/lib/prisma";
 import { AppNav } from "@/components/AppNav";
 import { CreatePostLauncher } from "@/components/CreatePostLauncher";
 import { ToastHost } from "@/components/ToastHost";
+import { InstallPwaPrompt } from "@/components/InstallPwaPrompt";
+import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { createPost } from "@/app/actions";
 
 const geistSans = Geist({
@@ -21,8 +23,15 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Portfolio Network",
+  title: "Codeza",
   description: "Share projects, posts, and connect with other developers.",
+  applicationName: "Codeza",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "Codeza",
+    statusBarStyle: "default",
+  },
 };
 
 export default async function RootLayout({
@@ -41,7 +50,7 @@ export default async function RootLayout({
 
   const [unreadNotifications, unreadMessages] = me
     ? await Promise.all([
-        prisma.notification.count({ where: { userId: me.id, readAt: null } }),
+        prisma.notification.count({ where: { userId: me.id, readAt: null, type: { not: "DM" } } }),
         prisma.directMessage.count({ where: { recipientId: me.id, readAt: null } }),
       ])
     : [0, 0];
@@ -59,6 +68,8 @@ export default async function RootLayout({
           />
         ) : null}
         <ToastHost />
+        <ServiceWorkerRegister />
+        <InstallPwaPrompt />
 
         <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 sm:pb-6 lg:px-8">
           {children}

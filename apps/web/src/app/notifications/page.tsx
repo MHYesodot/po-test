@@ -29,7 +29,7 @@ export default async function NotificationsPage() {
   if (!me) redirect("/auth");
 
   const items: NotificationItem[] = await prisma.notification.findMany({
-    where: { userId: me.id },
+    where: { userId: me.id, type: { not: "DM" } },
     orderBy: { createdAt: "desc" },
     take: 100,
     include: { actor: { select: { username: true, name: true, avatarUrl: true } } },

@@ -8,6 +8,12 @@ function isPublicPath(pathname: string) {
   if (pathname === AUTH_ROUTE) return true;
   if (pathname.startsWith("/api/auth")) return true;
 
+  // PWA / installability assets
+  if (pathname === "/manifest.webmanifest") return true;
+  if (pathname === "/sw.js") return true;
+  if (pathname === "/icon" || pathname.startsWith("/icon/")) return true;
+  if (pathname === "/apple-icon" || pathname.startsWith("/apple-icon/")) return true;
+
   // Next.js internals + static assets
   if (pathname.startsWith("/_next")) return true;
   if (pathname.startsWith("/favicon")) return true;

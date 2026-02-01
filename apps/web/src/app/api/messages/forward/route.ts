@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { publishRealtimeToUser } from "@/lib/realtimePublish";
+import { sendPushToUser } from "@/lib/push";
 
 function splitUsernames(raw: string) {
   return raw
@@ -142,21 +143,19 @@ export async function POST(req: Request) {
     })),
   });
 
-  await prisma.notification.createMany({
-    data: ids.map((id) => ({
-      userId: id,
-      actorId: me.id,
-      type: "DM",
-      title: "New message",
-      body: attachmentName ? `Attachment: ${attachmentName}` : (content ? content.slice(0, 120) : "Attachment"),
-      href: `/messages/${me.username}`,
-      createdAt: now,
-    })),
-  });
-
   await Promise.all(ids.map((id) => publishRealtimeToUser(id, { type: "unread:update" })));
   await Promise.all(ids.map((id) => publishRealtimeToUser(id, { type: "dm:new", fromUserId: me.id, toUserId: id })));
   await Promise.all(ids.map((id) => publishRealtimeToUser(me.id, { type: "dm:new", fromUserId: me.id, toUserId: id })));
+
+  await Promise.all(
+    ids.map((id) =>
+      sendPushToUser(id, {
+        title: `Message from @${me.username}`,
+        body: attachmentName ? `Attachment: ${attachmentName}` : (content ? content.slice(0, 120) : "Attachment"),
+        url: `/messages/${me.username}`,
+      }),
+    ),
+  );
 
   return NextResponse.json({ ok: true, sent: ids.length }, { status: 200 });
 }

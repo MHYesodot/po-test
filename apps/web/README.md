@@ -50,6 +50,28 @@ Set:
 - `MINIO_BUCKET`
 - `MINIO_PUBLIC_URL`
 
+## Device Push Notifications (Web Push)
+
+This app can send device-level notifications for DMs and in-app notifications using Web Push.
+
+1) Generate VAPID keys:
+
+`npx web-push generate-vapid-keys --json`
+
+2) Set env vars:
+
+- `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (the generated `publicKey`)
+- `VAPID_PRIVATE_KEY` (the generated `privateKey`)
+- `VAPID_SUBJECT` (optional, e.g. `mailto:admin@getcodeza.com`)
+
+Then go to `/settings/profile` and enable “Device notifications”.
+
+Optional Web Push (device notifications):
+	- `NEXT_PUBLIC_VAPID_PUBLIC_KEY`
+	- `VAPID_PUBLIC_KEY`
+	- `VAPID_PRIVATE_KEY`
+	- `VAPID_SUBJECT` (optional)
+
 3) Apply DB schema
 
 ```bash

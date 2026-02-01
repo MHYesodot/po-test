@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { publishRealtimeToUser } from "@/lib/realtimePublish";
+import { sendPushToUser } from "@/lib/push";
 import { saveUploadedFile } from "@/lib/uploads";
 
 type CreatedDirectMessageRow = {
@@ -130,19 +131,14 @@ export async function POST(req: Request) {
 
   const message = (await prisma.directMessage.create(createArgs)) as unknown as CreatedDirectMessageRow;
 
-  await prisma.notification.create({
-    data: {
-      userId: recipientId,
-      actorId: me.id,
-      type: "DM",
-      title: "New message",
-      body: (content ? content.slice(0, 120) : attachmentName ? `Attachment: ${attachmentName}` : "Attachment"),
-      href: `/messages/${me.username}`,
-    },
-  });
-
   await publishRealtimeToUser(recipientId, { type: "unread:update" });
   await publishRealtimeToUser(recipientId, { type: "dm:new", fromUserId: me.id, toUserId: recipientId });
+
+  await sendPushToUser(recipientId, {
+    title: `Message from @${me.username}`,
+    body: content ? content.slice(0, 120) : attachmentName ? `Attachment: ${attachmentName}` : "Attachment",
+    url: `/messages/${me.username}`,
+  });
 
   // Keep sender updated as well (e.g. inbox list), but chat thread can ignore own events.
   await publishRealtimeToUser(me.id, { type: "dm:new", fromUserId: me.id, toUserId: recipientId });

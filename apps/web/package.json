@@ -9,10 +9,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "infra:up": "docker compose -f ../../docker-compose.yml up -d db minio minio-init neo4j realtime",
+    "infra:up": "POSTGRES_PORT=5433 docker compose -f ../../docker-compose.yml up -d db minio minio-init neo4j realtime",
     "infra:down": "docker compose -f ../../docker-compose.yml down",
     "infra:logs": "docker compose -f ../../docker-compose.yml logs -f",
-    "db:up": "docker compose -f ../../docker-compose.yml up -d db",
+    "db:up": "POSTGRES_PORT=5433 docker compose -f ../../docker-compose.yml up -d db",
     "db:down": "docker compose -f ../../docker-compose.yml down",
     "db:logs": "docker compose -f ../../docker-compose.yml logs -f db",
     "prisma:generate": "prisma generate",
@@ -32,7 +32,8 @@
     "prisma": "^7.3.0",
     "react": "19.2.3",
     "react-dom": "19.2.3",
-    "react-icons": "^5.5.0"
+    "react-icons": "^5.5.0",
+    "web-push": "^3.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
@@ -41,6 +42,7 @@
     "@types/pg": "^8.16.0",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/web-push": "^3.6.4",
     "eslint": "^9",
     "eslint-config-next": "16.1.6",
     "tailwindcss": "^4",
