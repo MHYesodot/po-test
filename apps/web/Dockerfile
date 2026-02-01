@@ -19,11 +19,9 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # Next.js build may evaluate route modules that import env-dependent code.
 # Provide safe dummy values at build time; runtime values come from docker-compose.
 ENV DATABASE_URL=postgresql://postgres:postgres@localhost:5432/portfolio_network?schema=public
-ENV NEXTAUTH_URL=http://localhost:3000
 ENV NEXTAUTH_SECRET=buildtime_dummy
 ENV REALTIME_SECRET=buildtime_dummy
 ENV REALTIME_PUBLISH_SECRET=buildtime_dummy
-ENV NEXT_PUBLIC_REALTIME_WS_URL=ws://localhost:8787/ws
 ENV MINIO_PUBLIC_URL=http://localhost:9000
 ENV MINIO_ACCESS_KEY=minio
 ENV MINIO_SECRET_KEY=minio12345

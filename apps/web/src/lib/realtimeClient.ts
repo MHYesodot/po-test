@@ -7,8 +7,36 @@ export type RealtimeConnectOptions = {
   onReady?: () => void;
 };
 
+function isLocalhostHost(hostname: string) {
+  return hostname === "localhost" || hostname === "127.0.0.1";
+}
+
+function isLocalhostUrl(url: string) {
+  try {
+    const parsed = new URL(url);
+    return isLocalhostHost(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
 function getWsUrl() {
-  return process.env.NEXT_PUBLIC_REALTIME_WS_URL ?? "ws://localhost:8787/ws";
+  const envUrl = process.env.NEXT_PUBLIC_REALTIME_WS_URL;
+
+  // When accessed through a tunnel/reverse-proxy, a baked-in env like
+  // ws://localhost:8787/ws will break external clients. Prefer deriving from
+  // the current origin unless we're on localhost.
+  if (typeof window !== "undefined") {
+    const { protocol, hostname, host } = window.location;
+
+    if (!isLocalhostHost(hostname)) {
+      if (envUrl && !isLocalhostUrl(envUrl)) return envUrl;
+      const wsProto = protocol === "https:" ? "wss:" : "ws:";
+      return `${wsProto}//${host}/ws`;
+    }
+  }
+
+  return envUrl ?? "ws://localhost:8787/ws";
 }
 
 export function connectRealtime({ onEvent, onReady }: RealtimeConnectOptions) {

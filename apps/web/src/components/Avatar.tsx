@@ -1,5 +1,7 @@
 import React from "react";
 
+import { toPublicMediaUrl } from "@/lib/mediaUrl";
+
 type UserBadge = {
   username: string;
   name: string | null;
@@ -18,9 +20,11 @@ export function Avatar({ user, size = "md", alt = "", className }: Props) {
   const cls = size === "sm" ? "h-9 w-9" : "h-10 w-10";
   const merged = `${cls}${className ? ` ${className}` : ""}`;
 
-  if (user.avatarUrl) {
+  const avatarSrc = toPublicMediaUrl(user.avatarUrl);
+
+  if (avatarSrc) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={user.avatarUrl} alt={alt} className={`${merged} rounded-full object-cover`} />;
+    return <img src={avatarSrc} alt={alt} className={`${merged} rounded-full object-cover`} />;
   }
 
   return (

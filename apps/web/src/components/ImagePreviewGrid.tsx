@@ -1,5 +1,7 @@
 "use client";
 
+import { toPublicMediaUrl } from "@/lib/mediaUrl";
+
 type Props = {
   title?: string;
   keptUrls: string[];
@@ -26,7 +28,7 @@ export function ImagePreviewGrid({
         {keptUrls.map((url) => (
           <div key={url} className="relative rounded-md border border-border bg-card">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={url} alt="" className="h-28 w-full rounded-md object-cover" />
+            <img src={toPublicMediaUrl(url) ?? url} alt="" className="h-28 w-full rounded-md object-cover" />
             {onRemoveKept ? (
               <button
                 type="button"

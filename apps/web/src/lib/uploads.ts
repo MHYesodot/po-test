@@ -57,6 +57,14 @@ function getS3() {
   });
 }
 
+export function getS3Client() {
+  return getS3();
+}
+
+export function getUploadsBucket() {
+  return getEnv("MINIO_BUCKET");
+}
+
 const globalForUploads = globalThis as unknown as {
   bucketReady?: boolean;
 };
@@ -107,10 +115,10 @@ async function ensureBucketReady() {
 }
 
 function publicUrlFor(key: string) {
-  const bucket = getEnv("MINIO_BUCKET");
-  const base = (process.env.MINIO_PUBLIC_URL || process.env.MINIO_ENDPOINT || "").replace(/\/$/, "");
-  if (!base) throw new Error("MINIO_PUBLIC_URL or MINIO_ENDPOINT must be set");
-  return `${base}/${bucket}/${encodeURIComponent(key).replace(/%2F/g, "/")}`;
+  // IMPORTANT:
+  // We intentionally return a same-origin URL so the app works when accessed
+  // through tunnels/reverse proxies (remote clients cannot reach localhost:9000).
+  return `/api/media/${encodeURIComponent(key).replace(/%2F/g, "/")}`;
 }
 
 export async function saveUploadedFiles(params: {

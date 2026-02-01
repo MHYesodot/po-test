@@ -1,3 +1,4 @@
+import { toPublicMediaUrl } from "@/lib/mediaUrl";
 import Link from "next/link";
 import { getServerSession } from "next-auth";
 
@@ -545,7 +546,7 @@ export default async function ProfilePage({
                   <div className="mt-3">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={p.coverImageUrl}
+                      src={toPublicMediaUrl(p.coverImageUrl) ?? p.coverImageUrl}
                       alt="Project cover"
                       className="w-full rounded-md border border-border object-cover"
                     />
@@ -558,7 +559,7 @@ export default async function ProfilePage({
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         key={url}
-                        src={url}
+                        src={toPublicMediaUrl(url) ?? url}
                         alt="Project image"
                         className="w-full rounded-md border border-border object-cover"
                       />

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { connectRealtime } from "@/lib/realtimeClient";
 import { Avatar } from "@/components/Avatar";
+import { toPublicMediaUrl } from "@/lib/mediaUrl";
 
 function formatDuration(totalSeconds: number) {
   const s = Math.max(0, Math.floor(totalSeconds));
@@ -117,6 +118,746 @@ function IconTrash({ className }: { className?: string }) {
       <path strokeLinecap="round" strokeLinejoin="round" d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
       <path strokeLinecap="round" strokeLinejoin="round" d="M10 11v6M14 11v6" />
     </svg>
+  );
+}
+
+function IconCamera({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M4 7a2 2 0 0 1 2-2h2l1-1h6l1 1h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z"
+      />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" />
+    </svg>
+  );
+}
+
+function IconSwitchCamera({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M20 7h-3l-1-1H8L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2Z"
+      />
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M9.5 12.5a3.5 3.5 0 0 1 6.1-2.3"
+      />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M16 8.5v2.6h-2.6" />
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M14.5 15.5a3.5 3.5 0 0 1-6.1 2.3"
+      />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M8 19.5v-2.6h2.6" />
+    </svg>
+  );
+}
+
+async function canvasToJpegFile(canvas: HTMLCanvasElement, nameBase: string) {
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (b) => {
+        if (b) resolve(b);
+        else reject(new Error("toBlob failed"));
+      },
+      "image/jpeg",
+      0.9,
+    );
+  });
+  return new File([blob], `${nameBase}.jpg`, { type: blob.type || "image/jpeg" });
+}
+
+function safeFilename(name: string) {
+  const trimmed = name.trim();
+  if (!trimmed) return "image";
+  // Keep it simple and filesystem-safe.
+  return trimmed.replace(/[\u0000-\u001F\u007F<>:"/\\|?*]+/g, "-");
+}
+
+function extFromMime(mime: string) {
+  const m = mime.toLowerCase();
+  if (m.includes("png")) return "png";
+  if (m.includes("webp")) return "webp";
+  if (m.includes("gif")) return "gif";
+  return "jpg";
+}
+
+async function fetchImageAsFile(params: { url: string; name: string | null; mime: string | null }) {
+  const res = await fetch(params.url, { cache: "no-store" });
+  if (!res.ok) throw new Error("fetch failed");
+  const blob = await res.blob();
+  const type = blob.type || params.mime || "image/jpeg";
+  const ext = extFromMime(type);
+  const base = params.name ? safeFilename(params.name.replace(/\.[a-z0-9]+$/i, "")) : `image-${Date.now()}`;
+  const filename = `${base}.${ext}`;
+  return new File([blob], filename, { type });
+}
+
+function ImageLightboxModal({
+  open,
+  image,
+  onClose,
+}: {
+  open: boolean;
+  image: { url: string; name: string | null; mime: string | null } | null;
+  onClose: () => void;
+}) {
+  type ShareUser = { username: string; name: string | null; avatarUrl: string | null };
+  type ShareSpace = { slug: string; name: string; type: "GROUP" | "PAGE"; avatarUrl: string | null };
+
+  const [mode, setMode] = useState<"view" | "share">("view");
+  const [tab, setTab] = useState<"users" | "groups">("users");
+  const [busy, setBusy] = useState<null | "download" | "system" | "forward" | "copy">(null);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [sentInfo, setSentInfo] = useState<string | null>(null);
+
+  const [query, setQuery] = useState("");
+  const [userSuggestions, setUserSuggestions] = useState<ShareUser[]>([]);
+  const [spaceSuggestions, setSpaceSuggestions] = useState<ShareSpace[]>([]);
+  const [selectedUsers, setSelectedUsers] = useState<ShareUser[]>([]);
+  const [selectedSpace, setSelectedSpace] = useState<ShareSpace | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const imageValue = image;
+
+  useEffect(() => {
+    if (!open) return;
+    setMode("view");
+    setTab("users");
+    setBusy(null);
+    setError(null);
+    setCopied(false);
+    setSentInfo(null);
+    setQuery("");
+    setUserSuggestions([]);
+    setSpaceSuggestions([]);
+    setSelectedUsers([]);
+    setSelectedSpace(null);
+  }, [open, image?.url]);
+
+  useEffect(() => {
+    if (!copied) return;
+    const id = window.setTimeout(() => setCopied(false), 2000);
+    return () => window.clearTimeout(id);
+  }, [copied]);
+
+  function displayName(u: { username: string; name: string | null }) {
+    return (u.name ?? u.username).trim();
+  }
+
+  useEffect(() => {
+    abortRef.current?.abort();
+
+    if (!open || !imageValue || mode !== "share") return;
+    const q = query.trim();
+    if (q.length === 0) {
+      setUserSuggestions([]);
+      setSpaceSuggestions([]);
+      return;
+    }
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    const handle = window.setTimeout(async () => {
+      try {
+        if (tab === "users") {
+          const res = await fetch(`/api/users/search?q=${encodeURIComponent(q)}`, {
+            signal: controller.signal,
+            headers: { accept: "application/json" },
+            cache: "no-store",
+          });
+          if (!res.ok) {
+            setUserSuggestions([]);
+            return;
+          }
+          const data = (await res.json()) as { users?: ShareUser[] };
+          const selected = new Set(selectedUsers.map((u) => u.username));
+          setUserSuggestions((data.users ?? []).filter((u) => !selected.has(u.username)));
+        } else {
+          const res = await fetch(`/api/spaces/search?q=${encodeURIComponent(q)}`, {
+            signal: controller.signal,
+            headers: { accept: "application/json" },
+            cache: "no-store",
+          });
+          if (!res.ok) {
+            setSpaceSuggestions([]);
+            return;
+          }
+          const data = (await res.json()) as { spaces?: ShareSpace[] };
+          setSpaceSuggestions(data.spaces ?? []);
+        }
+      } catch (e) {
+        if ((e as { name?: string })?.name !== "AbortError") {
+          if (tab === "users") setUserSuggestions([]);
+          else setSpaceSuggestions([]);
+        }
+      }
+    }, 150);
+
+    return () => {
+      window.clearTimeout(handle);
+      controller.abort();
+    };
+  }, [open, mode, tab, query, selectedUsers, imageValue]);
+
+  if (!open || !imageValue) return null;
+
+  const img = imageValue;
+
+  async function download() {
+    setError(null);
+    setBusy("download");
+    try {
+      const file = await fetchImageAsFile(img);
+      const objUrl = URL.createObjectURL(file);
+      const a = document.createElement("a");
+      a.href = objUrl;
+      a.download = file.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(objUrl);
+    } catch {
+      setError("לא הצלחתי להוריד את התמונה");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function copyLink() {
+    setError(null);
+    setBusy("copy");
+    try {
+      const nav = navigator as unknown as {
+        clipboard?: { writeText?: (t: string) => Promise<void> };
+      };
+      if (nav.clipboard?.writeText) {
+        await nav.clipboard.writeText(img.url);
+        setCopied(true);
+        return;
+      }
+
+      setError("הדפדפן לא תומך בהעתקת קישור");
+    } catch {
+      // User cancel etc.
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function sendViaDevice() {
+    setError(null);
+    setBusy("system");
+    try {
+      const nav = navigator as unknown as {
+        share?: (data: { title?: string; text?: string; url?: string; files?: File[] }) => Promise<void>;
+        canShare?: (data: { files?: File[] }) => boolean;
+        clipboard?: { writeText?: (t: string) => Promise<void> };
+      };
+
+      if (nav.share) {
+        // Prefer sharing the actual file when supported.
+        try {
+          const file = await fetchImageAsFile(img);
+          if (nav.canShare?.({ files: [file] })) {
+            await nav.share({ title: img.name ?? "Image", files: [file] });
+            return;
+          }
+        } catch {
+          // ignore and fall back
+        }
+
+        await nav.share({ title: img.name ?? "Image", url: img.url });
+        return;
+      }
+
+      // Fallback: copy link.
+      if (nav.clipboard?.writeText) {
+        await nav.clipboard.writeText(img.url);
+        setCopied(true);
+        setError("שיתוף מערכת לא זמין במכשיר הזה; העתקתי קישור");
+        return;
+      }
+
+      setError("שיתוף מערכת לא זמין במכשיר הזה");
+    } catch {
+      // User cancel etc.
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function forwardInApp() {
+    setError(null);
+    setSentInfo(null);
+
+    const mime = img.mime || "image/jpeg";
+    if (!img.url || !mime.startsWith("image/")) {
+      setError("לא ניתן לשתף את הקובץ הזה");
+      return;
+    }
+
+    if (tab === "users" && selectedUsers.length === 0) {
+      setError("בחר לפחות משתמש אחד");
+      return;
+    }
+
+    if (tab === "groups" && !selectedSpace) {
+      setError("בחר קבוצה");
+      return;
+    }
+
+    setBusy("forward");
+    try {
+      const form = new FormData();
+      if (tab === "users") {
+        form.set("recipients", selectedUsers.map((u) => u.username).join(","));
+      } else if (selectedSpace) {
+        form.set("spaceSlug", selectedSpace.slug);
+      }
+      form.set("attachmentUrl", img.url);
+      form.set("attachmentName", img.name ?? "");
+      form.set("attachmentMime", mime);
+
+      const res = await fetch("/api/messages/forward", {
+        method: "POST",
+        headers: { accept: "application/json" },
+        body: form,
+      });
+      if (!res.ok) throw new Error("forward failed");
+      const data = (await res.json()) as { ok?: boolean; sent?: number };
+      if (!data?.ok) throw new Error("forward failed");
+      const n = Number(data.sent ?? 0);
+      setSentInfo(n > 0 ? `נשלח ל-${n} נמענים` : "נשלח");
+      setMode("view");
+      setQuery("");
+      setUserSuggestions([]);
+      setSpaceSuggestions([]);
+      setSelectedUsers([]);
+      setSelectedSpace(null);
+    } catch {
+      setError("לא הצלחתי לשתף בתוך האפליקציה");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Image"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="w-full max-w-3xl overflow-hidden rounded-lg border border-border/60 bg-card shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-3 py-2">
+          <div className="min-w-0 truncate text-sm text-muted-foreground">{img.name ?? "תמונה"}</div>
+          <button type="button" className="ui-btn ui-btn-secondary" onClick={onClose}>
+            <span aria-hidden="true" className="mr-2">
+              ✖
+            </span>
+            <span>Close</span>
+          </button>
+        </div>
+
+        {error ? (
+          <div className="border-b border-border/60 bg-card px-3 py-2 text-sm text-muted-foreground">{error}</div>
+        ) : null}
+
+        {copied ? (
+          <div className="border-b border-border/60 bg-card px-3 py-2 text-sm text-muted-foreground">הקישור הועתק</div>
+        ) : null}
+
+        {sentInfo ? (
+          <div className="border-b border-border/60 bg-card px-3 py-2 text-sm text-muted-foreground">{sentInfo}</div>
+        ) : null}
+
+        <div className="bg-black">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={img.url}
+            alt={img.name ?? "Image"}
+            className={mode === "share" ? "max-h-[35vh] w-full object-contain" : "max-h-[75vh] w-full object-contain"}
+          />
+        </div>
+
+        {mode === "share" ? (
+          <div className="border-t border-border/60 bg-card px-3 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex overflow-hidden rounded-full border border-border/60 bg-background">
+                <button
+                  type="button"
+                  className={tab === "users" ? "px-3 py-1.5 text-sm bg-muted" : "px-3 py-1.5 text-sm"}
+                  onClick={() => {
+                    setTab("users");
+                    setQuery("");
+                    setUserSuggestions([]);
+                  }}
+                >
+                  משתמשים
+                </button>
+                <button
+                  type="button"
+                  className={tab === "groups" ? "px-3 py-1.5 text-sm bg-muted" : "px-3 py-1.5 text-sm"}
+                  onClick={() => {
+                    setTab("groups");
+                    setQuery("");
+                    setSpaceSuggestions([]);
+                  }}
+                >
+                  קבוצות
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  className="ui-btn ui-btn-secondary"
+                  disabled={busy !== null}
+                  onClick={() => void copyLink()}
+                >
+                  {busy === "copy" ? "מעתיק…" : "העתק קישור"}
+                </button>
+                <button type="button" className="ui-btn ui-btn-secondary" onClick={() => setMode("view")}>Back</button>
+              </div>
+            </div>
+
+            <div className="mt-3">
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={tab === "users" ? "חפש משתמשים…" : "חפש קבוצות…"}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              />
+            </div>
+
+            {tab === "users" ? (
+              <>
+                {selectedUsers.length ? (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {selectedUsers.map((u) => (
+                      <button
+                        key={u.username}
+                        type="button"
+                        className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-background px-3 py-1 text-sm"
+                        onClick={() => setSelectedUsers((xs) => xs.filter((x) => x.username !== u.username))}
+                        title="Remove"
+                      >
+                        {u.avatarUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={u.avatarUrl} alt={displayName(u)} className="h-5 w-5 rounded-full object-cover" />
+                        ) : (
+                          <span className="flex h-5 w-5 items-center justify-center rounded-full border border-border/60 bg-muted text-[10px] font-medium">
+                            {displayName(u).slice(0, 1).toUpperCase()}
+                          </span>
+                        )}
+                        <span>{displayName(u)}</span>
+                        <span className="text-muted-foreground">×</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+
+                {userSuggestions.length ? (
+                  <div className="mt-3 max-h-64 overflow-auto rounded-md border border-border/60 bg-background">
+                    {userSuggestions.map((u) => (
+                      <button
+                        key={u.username}
+                        type="button"
+                        className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-muted"
+                        onClick={() => {
+                          setSelectedUsers((xs) => [...xs, u].slice(0, 25));
+                          setQuery("");
+                          setUserSuggestions([]);
+                        }}
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          {u.avatarUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={u.avatarUrl} alt={displayName(u)} className="h-7 w-7 rounded-full object-cover" />
+                          ) : (
+                            <span className="flex h-7 w-7 items-center justify-center rounded-full border border-border/60 bg-muted text-[11px] font-medium">
+                              {displayName(u).slice(0, 1).toUpperCase()}
+                            </span>
+                          )}
+                          <span className="min-w-0">
+                            <span className="block truncate text-sm font-medium">{displayName(u)}</span>
+                            <span className="block truncate text-xs text-muted-foreground">@{u.username}</span>
+                          </span>
+                        </span>
+                        <span className="text-sm text-muted-foreground">הוסף</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </>
+            ) : (
+              <>
+                {selectedSpace ? (
+                  <div className="mt-3 rounded-md border border-border/60 bg-background px-3 py-2 text-sm">
+                    <div className="font-medium">{selectedSpace.name}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {selectedSpace.type === "GROUP" ? "קבוצה" : "דף"} · /spaces/{selectedSpace.slug}
+                    </div>
+                    <button
+                      type="button"
+                      className="ui-link mt-2"
+                      onClick={() => setSelectedSpace(null)}
+                    >
+                      שנה בחירה
+                    </button>
+                  </div>
+                ) : null}
+
+                {spaceSuggestions.length ? (
+                  <div className="mt-3 max-h-64 overflow-auto rounded-md border border-border/60 bg-background">
+                    {spaceSuggestions.map((s) => (
+                      <button
+                        key={s.slug}
+                        type="button"
+                        className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-muted"
+                        onClick={() => {
+                          setSelectedSpace(s);
+                          setQuery("");
+                          setSpaceSuggestions([]);
+                        }}
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          {s.avatarUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={s.avatarUrl} alt={s.name} className="h-7 w-7 rounded-full object-cover" />
+                          ) : (
+                            <span className="flex h-7 w-7 items-center justify-center rounded-full border border-border/60 bg-muted text-[11px] font-medium">
+                              {s.name.slice(0, 1).toUpperCase()}
+                            </span>
+                          )}
+                          <span className="min-w-0">
+                            <span className="block truncate text-sm font-medium">{s.name}</span>
+                            <span className="block truncate text-xs text-muted-foreground">
+                              {s.type === "GROUP" ? "Group" : "Page"} · {s.slug}
+                            </span>
+                          </span>
+                        </span>
+                        <span className="text-sm text-muted-foreground">בחר</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </>
+            )}
+
+            <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                className="ui-btn ui-btn-primary"
+                disabled={busy !== null || (tab === "users" ? selectedUsers.length === 0 : !selectedSpace)}
+                onClick={() => void forwardInApp()}
+              >
+                {busy === "forward" ? "שולח…" : "שתף"}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-end gap-2 px-3 py-3">
+            <button
+              type="button"
+              className="ui-btn ui-btn-secondary"
+              disabled={busy !== null}
+              onClick={() => void download()}
+            >
+              {busy === "download" ? "מוריד…" : "הורד"}
+            </button>
+            <button
+              type="button"
+              className="ui-btn ui-btn-secondary"
+              disabled={busy !== null}
+              onClick={() => setMode("share")}
+            >
+              שיתוף
+            </button>
+            <button
+              type="button"
+              className="ui-btn ui-btn-primary"
+              disabled={busy !== null}
+              onClick={() => void sendViaDevice()}
+              title="Send via device"
+            >
+              {busy === "system" ? "פותח…" : "שלח"}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function CameraCaptureModal({
+  open,
+  onClose,
+  onPick,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onPick: (file: File) => void;
+}) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const [facing, setFacing] = useState<"user" | "environment">("environment");
+  const [error, setError] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
+
+  function stopStream() {
+    const s = streamRef.current;
+    streamRef.current = null;
+    try {
+      s?.getTracks().forEach((t) => t.stop());
+    } catch {
+      // ignore
+    }
+    const v = videoRef.current;
+    if (v) (v as unknown as { srcObject: MediaStream | null }).srcObject = null;
+  }
+
+  async function startStream(nextFacing: "user" | "environment") {
+    setError(null);
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      setError("הדפדפן לא תומך במצלמה");
+      return;
+    }
+
+    setStarting(true);
+    try {
+      stopStream();
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: {
+          facingMode: { ideal: nextFacing },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
+      });
+      streamRef.current = stream;
+      const v = videoRef.current;
+      if (v) {
+        (v as unknown as { srcObject: MediaStream | null }).srcObject = stream;
+        try {
+          await v.play();
+        } catch {
+          // ignore (some mobile browsers require explicit user gesture)
+        }
+      }
+    } catch {
+      setError("לא הצלחתי לגשת למצלמה (אישור/הרשאות)");
+      stopStream();
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    void startStream(facing);
+    return () => {
+      stopStream();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, facing]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Camera"
+    >
+      <div className="w-full max-w-lg overflow-hidden rounded-lg border border-border/60 bg-card shadow-sm">
+        <div className="flex items-center justify-between gap-2 border-b border-border/60 px-3 py-2">
+          <button type="button" className="ui-btn ui-btn-secondary" onClick={onClose}>
+            <span aria-hidden="true" className="mr-2">
+              ✖
+            </span>
+            <span>Close</span>
+          </button>
+
+          <button
+            type="button"
+            className="ui-btn ui-btn-secondary"
+            disabled={starting}
+            onClick={() => setFacing((p) => (p === "environment" ? "user" : "environment"))}
+            aria-label="Switch camera"
+            title="Switch camera"
+          >
+            <IconSwitchCamera className="mr-2 h-5 w-5" />
+            <span>Switch</span>
+          </button>
+        </div>
+
+        {error ? (
+          <div className="border-b border-border/60 bg-card px-3 py-2 text-sm text-muted-foreground">{error}</div>
+        ) : null}
+
+        <div className="relative aspect-[3/4] w-full bg-black sm:aspect-video">
+          <video
+            ref={videoRef}
+            className="h-full w-full object-contain"
+            muted
+            playsInline
+            autoPlay
+          />
+
+          {starting ? (
+            <div className="absolute inset-0 grid place-items-center text-sm text-white/80">Starting camera…</div>
+          ) : null}
+        </div>
+
+        <div className="flex items-center justify-center gap-3 px-3 py-3">
+          <button
+            type="button"
+            className="ui-btn ui-btn-primary"
+            disabled={starting || Boolean(error)}
+            onClick={async () => {
+              const v = videoRef.current;
+              if (!v) return;
+              const w = v.videoWidth || 1280;
+              const h = v.videoHeight || 720;
+              if (!w || !h) {
+                setError("המצלמה לא מוכנה עדיין");
+                return;
+              }
+              const canvas = document.createElement("canvas");
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext("2d");
+              if (!ctx) {
+                setError("לא הצלחתי לצלם");
+                return;
+              }
+              ctx.drawImage(v, 0, 0, w, h);
+              try {
+                const file = await canvasToJpegFile(canvas, `photo-${Date.now()}`);
+                onPick(file);
+              } catch {
+                setError("לא הצלחתי לצלם");
+              }
+            }}
+          >
+            <IconCamera className="mr-2 h-5 w-5" />
+            <span>Capture</span>
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -500,6 +1241,10 @@ export function MessageThreadClient({ meId, meUser, other, messages, lastReadMes
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [recordError, setRecordError] = useState<string | null>(null);
   const [recordWaveform, setRecordWaveform] = useState<number[]>([]);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [imageViewer, setImageViewer] = useState<{ url: string; name: string | null; mime: string | null } | null>(
+    null,
+  );
 
   function autosizeInput() {
     const el = inputRef.current;
@@ -979,6 +1724,21 @@ export function MessageThreadClient({ meId, meUser, other, messages, lastReadMes
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      <CameraCaptureModal
+        open={cameraOpen}
+        onClose={() => setCameraOpen(false)}
+        onPick={(file) => {
+          setAttachment(file);
+          setCameraOpen(false);
+        }}
+      />
+
+      <ImageLightboxModal
+        open={Boolean(imageViewer)}
+        image={imageViewer}
+        onClose={() => setImageViewer(null)}
+      />
+
       <div className="relative min-h-0 flex-1">
         <div
           ref={scrollRef}
@@ -991,6 +1751,7 @@ export function MessageThreadClient({ meId, meUser, other, messages, lastReadMes
               const mine = m.senderId === meId;
               const effectiveReadAt = m.readAt ?? (locallyRead.has(m.id) ? new Date().toISOString() : null);
               const attachmentUrl = m.attachmentUrl ?? null;
+              const attachmentSrc = toPublicMediaUrl(attachmentUrl) ?? attachmentUrl;
               const attachmentName = m.attachmentName ?? null;
               const attachmentMime = m.attachmentMime ?? null;
               const showDayChip = idx === 0 || ymdKey(localMessages[idx - 1]?.createdAt ?? "") !== ymdKey(m.createdAt);
@@ -1021,23 +1782,39 @@ export function MessageThreadClient({ meId, meUser, other, messages, lastReadMes
                     >
                       {m.content ? <div className="whitespace-pre-wrap">{m.content}</div> : null}
 
-                      {attachmentUrl ? (
+                      {attachmentSrc ? (
                         attachmentMime?.startsWith("image/") ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={attachmentUrl}
-                            alt={attachmentName ?? "Attachment"}
-                            className="mt-2 max-h-64 w-auto rounded-md border border-border/60 object-contain"
-                          />
+                          <button
+                            type="button"
+                            className="mt-2 w-[min(320px,64vw)] overflow-hidden rounded-md border border-border/60 bg-background text-left"
+                            onClick={() =>
+                              setImageViewer({
+                                url: attachmentSrc,
+                                name: attachmentName ?? null,
+                                mime: attachmentMime ?? null,
+                              })
+                            }
+                            aria-label={attachmentName ? `Open image ${attachmentName}` : "Open image"}
+                            title="Open"
+                          >
+                            <div className="aspect-[4/5] w-full">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={attachmentSrc}
+                                alt={attachmentName ?? "Attachment"}
+                                className="h-full w-full object-cover"
+                              />
+                            </div>
+                          </button>
                         ) : attachmentMime?.startsWith("video/") ? (
                           <video
-                            src={attachmentUrl}
+                            src={attachmentSrc}
                             controls
                             className="mt-2 max-h-64 w-full rounded-md border border-border/60"
                           />
                         ) : attachmentMime?.startsWith("audio/") ? (
                           <AudioBubble
-                            url={attachmentUrl}
+                            url={attachmentSrc}
                             name={attachmentName}
                             mine={mine}
                             seed={m.id}
@@ -1048,7 +1825,7 @@ export function MessageThreadClient({ meId, meUser, other, messages, lastReadMes
                         ) : (
                           <a
                             className="ui-link mt-2 block break-all"
-                            href={attachmentUrl}
+                            href={attachmentSrc}
                             target="_blank"
                             rel="noreferrer"
                           >
@@ -1114,25 +1891,38 @@ export function MessageThreadClient({ meId, meUser, other, messages, lastReadMes
                 <IconTrash className="h-5 w-5" />
               </button>
             ) : (
-              <label
-                className="ui-btn ui-btn-ghost h-9 w-9 shrink-0 rounded-full p-0 text-muted-foreground"
-                role="button"
-                aria-label="Attach"
-                title="Attach"
-              >
-                <IconPlus className="h-5 w-5" />
-                <input
-                  type="file"
-                  className="sr-only"
-                  disabled={sending || isRecording}
-                  onChange={(e) => {
-                    const f = e.currentTarget.files?.[0] ?? null;
-                    setAttachment(f);
-                    // allow selecting the same file again
-                    e.currentTarget.value = "";
-                  }}
-                />
-              </label>
+              <div className="flex items-center gap-1">
+                <label
+                  className="ui-btn ui-btn-ghost h-9 w-9 shrink-0 rounded-full p-0 text-muted-foreground"
+                  role="button"
+                  aria-label="Attach"
+                  title="Attach"
+                >
+                  <IconPlus className="h-5 w-5" />
+                  <input
+                    type="file"
+                    className="sr-only"
+                    disabled={sending || isRecording}
+                    onChange={(e) => {
+                      const f = e.currentTarget.files?.[0] ?? null;
+                      setAttachment(f);
+                      // allow selecting the same file again
+                      e.currentTarget.value = "";
+                    }}
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  className="ui-btn ui-btn-ghost h-9 w-9 shrink-0 rounded-full p-0 text-muted-foreground"
+                  aria-label="Camera"
+                  title="Camera"
+                  disabled={sending || isRecording || Boolean(attachment)}
+                  onClick={() => setCameraOpen(true)}
+                >
+                  <IconCamera className="h-5 w-5" />
+                </button>
+              </div>
             )}
 
             {isRecording ? (

@@ -19,6 +19,7 @@ import { Avatar } from "@/components/Avatar";
 import { AuthForm } from "@/components/AuthForm";
 import { CreatePostWidget } from "@/components/CreatePostWidget";
 import { PostFooter } from "@/components/PostFooter";
+import { toPublicMediaUrl } from "@/lib/mediaUrl";
 import { RealtimeRefreshOnEvents } from "@/components/RealtimeRefreshOnEvents";
 
 import type { ReactionType } from "@prisma/client";
@@ -418,7 +419,7 @@ export default async function Home() {
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
                             key={url}
-                            src={url}
+                            src={toPublicMediaUrl(url) ?? url}
                             alt="Post image"
                             className="w-full rounded-md border border-border object-cover"
                           />
@@ -428,35 +429,50 @@ export default async function Home() {
 
                     {p.repostOf.videoUrl ? (
                       <div className="mt-3">
+                        {(() => {
+                          const src = toPublicMediaUrl(p.repostOf.videoUrl) ?? p.repostOf.videoUrl;
+                          return (
                         <video
                           className="w-full rounded-md border border-border"
                           controls
                           playsInline
                           preload="metadata"
-                          src={p.repostOf.videoUrl}
+                          src={src}
                         >
-                          <a href={p.repostOf.videoUrl} target="_blank" rel="noreferrer" className="ui-link">
-                            {p.repostOf.videoUrl}
+                          <a href={src} target="_blank" rel="noreferrer" className="ui-link">
+                            {src}
                           </a>
                         </video>
+                          );
+                        })()}
                       </div>
                     ) : null}
 
                     {p.repostOf.audioUrl ? (
                       <p className="mt-2 text-sm">
                         Audio: {" "}
-                        <a href={p.repostOf.audioUrl} target="_blank" rel="noreferrer" className="ui-link">
-                          {p.repostOf.audioUrl}
-                        </a>
+                        {(() => {
+                          const href = toPublicMediaUrl(p.repostOf.audioUrl) ?? p.repostOf.audioUrl;
+                          return (
+                            <a href={href} target="_blank" rel="noreferrer" className="ui-link">
+                              {href}
+                            </a>
+                          );
+                        })()}
                       </p>
                     ) : null}
 
                     {p.repostOf.attachmentUrl ? (
                       <p className="mt-2 text-sm">
                         Attachment: {" "}
-                        <a href={p.repostOf.attachmentUrl} target="_blank" rel="noreferrer" className="ui-link">
-                          {p.repostOf.attachmentName || p.repostOf.attachmentUrl}
-                        </a>
+                        {(() => {
+                          const href = toPublicMediaUrl(p.repostOf.attachmentUrl) ?? p.repostOf.attachmentUrl;
+                          return (
+                            <a href={href} target="_blank" rel="noreferrer" className="ui-link">
+                              {p.repostOf.attachmentName || href}
+                            </a>
+                          );
+                        })()}
                       </p>
                     ) : null}
                   </div>
@@ -475,7 +491,7 @@ export default async function Home() {
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       key={url}
-                      src={url}
+                      src={toPublicMediaUrl(url) ?? url}
                       alt="Post image"
                         className="w-full rounded-md border border-border object-cover"
                     />
@@ -485,45 +501,50 @@ export default async function Home() {
 
               {p.videoUrl ? (
                 <div className="mt-3">
+                  {(() => {
+                    const src = toPublicMediaUrl(p.videoUrl) ?? p.videoUrl;
+                    return (
                   <video
                     className="w-full rounded-md border border-border"
                     controls
                     playsInline
                     preload="metadata"
-                    src={p.videoUrl}
+                    src={src}
                   >
-                    <a href={p.videoUrl} target="_blank" rel="noreferrer" className="ui-link">
-                      {p.videoUrl}
+                    <a href={src} target="_blank" rel="noreferrer" className="ui-link">
+                      {src}
                     </a>
                   </video>
+                    );
+                  })()}
                 </div>
               ) : null}
 
               {p.audioUrl ? (
                 <p className="mt-2 text-sm">
                   Audio: {" "}
-                  <a
-                    href={p.audioUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="ui-link"
-                  >
-                    {p.audioUrl}
-                  </a>
+                  {(() => {
+                    const href = toPublicMediaUrl(p.audioUrl) ?? p.audioUrl;
+                    return (
+                      <a href={href} target="_blank" rel="noreferrer" className="ui-link">
+                        {href}
+                      </a>
+                    );
+                  })()}
                 </p>
               ) : null}
 
               {p.attachmentUrl ? (
                 <p className="mt-2 text-sm">
                   Attachment: {" "}
-                  <a
-                    href={p.attachmentUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="ui-link"
-                  >
-                    {p.attachmentName || p.attachmentUrl}
-                  </a>
+                  {(() => {
+                    const href = toPublicMediaUrl(p.attachmentUrl) ?? p.attachmentUrl;
+                    return (
+                      <a href={href} target="_blank" rel="noreferrer" className="ui-link">
+                        {p.attachmentName || href}
+                      </a>
+                    );
+                  })()}
                 </p>
               ) : null}
 
