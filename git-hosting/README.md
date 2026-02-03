@@ -24,6 +24,8 @@ This folder contains the backend platform work for a GitHub/GitLab-class system,
 
 E2E Git HTTPS (public domain): `bash git-hosting/scripts/run-git-e2e-public.sh`
 
+RBAC smoke test (grant ADMIN => push OK; revoke => push denied): `bash git-hosting/scripts/run-smoke-rbac-public.sh`
+
 ## Docs
 
 - Spec map: `docs/00_spec_map.md`
@@ -36,4 +38,5 @@ E2E Git HTTPS (public domain): `bash git-hosting/scripts/run-git-e2e-public.sh`
 - Execution-level tickets: `docs/07_execution_level_tickets.md`
 - Progress tracker: `docs/08_progress_tracker.md`
 - Runbook: VS Code Git credentials: `docs/runbooks/vscode_git_credentials.md`
+- Runbook: RBAC smoke test: `docs/runbooks/rbac_smoke_test.md`
 - Execution tickets (full pack): `docs/tickets/00_index.md`

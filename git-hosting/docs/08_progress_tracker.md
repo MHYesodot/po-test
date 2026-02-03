@@ -78,10 +78,11 @@ Source of truth: `git-hosting/docs/tickets/120_auth_tokens_rbac.md`
 
 ### Repo collaborators / grants
 - [x] Owner grant is ensured best-effort for repo owner (web + auth fallback)
-- [ ] Grants API supports list grants by repo
-- [ ] Grants API supports delete/revoke grant
-- [ ] Repo members screen exists (`/git-hosting/repos/[id]/members`)
-- [ ] Permission checks: only OWNER/ADMIN can change members
+- [x] Grants API supports list grants by repo
+- [x] Grants API supports delete/revoke grant
+- [x] Repo members screen exists (`/git-hosting/repos/[id]/members`)
+- [x] Permission checks: only OWNER/ADMIN can change members
+- [x] RBAC smoke test: grant ADMIN => push OK; revoke => push denied
 
 ### Audit log
 - [ ] DB model + migration for `AuditEvent`
@@ -194,11 +195,9 @@ Source: `git-hosting/docs/tickets/1000_billing_quotas.md`, `git-hosting/docs/tic
 
 ## Next task (הבא בתור, הכי קריטי)
 
-1) **Grants API + Repo Members screen**
-  - Add list/delete endpoints + UI members management
-  - Deliverable: `/git-hosting/repos/[id]/members` עם CRUD מלא של חברים והרשאות
+1) **PAT UX parity (scopes + expiry)**
 
-2) **PAT UX parity (scopes + expiry)**
-
-3) **Runbook review (VS Code Git creds)**
+2) **Runbook review (VS Code Git creds)**
   - Review/approve: `git-hosting/docs/runbooks/vscode_git_credentials.md`
+
+3) **Conformance regression tests (Smart HTTP)**

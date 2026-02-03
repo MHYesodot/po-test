@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getGitHostingMetadataBaseUrl, type GhRepo } from "@/lib/gitHosting";
 
 export const runtime = "nodejs";
 
@@ -15,71 +16,312 @@ function getInternalApiKey() {
   return process.env.GH_AUTH_INTERNAL_API_KEY ?? process.env.GH_AUTH_JWT_SECRET ?? null;
 }
 
-const bodySchema = z.object({
+const roleSchema = z.enum(["OWNER", "ADMIN", "MAINTAINER", "WRITE", "READ"]);
+
+const ensureOwnerBodySchema = z.object({
   repoId: z.string().min(1),
-  role: z.enum(["OWNER", "ADMIN", "MAINTAINER", "WRITE", "READ"]).default("OWNER"),
+  role: roleSchema.default("OWNER"),
 });
 
-type Body = z.infer<typeof bodySchema>;
+const upsertBodySchema = z.object({
+  repoId: z.string().min(1),
+  userHandle: z.string().min(1).max(50),
+  role: roleSchema.default("READ"),
+});
 
-export async function POST(req: Request) {
+const upsertByUserIdBodySchema = z.object({
+  repoId: z.string().min(1),
+  userId: z.string().min(1),
+  role: roleSchema.default("READ"),
+});
+
+const listQuerySchema = z.object({
+  repoId: z.string().min(1),
+});
+
+const deleteQuerySchema = z.object({
+  repoId: z.string().min(1),
+  userId: z.string().min(1),
+});
+
+async function requireMe() {
   const session = await getServerSession(authOptions);
   const email = session?.user?.email;
-  if (!email) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!email) return null;
+  return prisma.user.findUnique({ where: { email }, select: { id: true, username: true } });
+}
+
+async function requireOwner(me: { id: string }, repoId: string): Promise<boolean> {
+  const baseUrl = getGitHostingMetadataBaseUrl();
+  let repo: GhRepo;
+  try {
+    const res = await fetch(new URL(`/repos/${encodeURIComponent(repoId)}`, baseUrl), {
+      headers: { accept: "application/json" },
+      cache: "no-store",
+    });
+    if (!res.ok) return false;
+    const data = (await res.json()) as { repo: GhRepo };
+    repo = data.repo;
+  } catch {
+    return false;
   }
 
-  const me = await prisma.user.findUnique({ where: { email }, select: { id: true, username: true } });
-  if (!me) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  }
+  return repo.ownerId === me.id;
+}
 
+async function getRepoOwnerId(repoId: string): Promise<string | null> {
+  const baseUrl = getGitHostingMetadataBaseUrl();
+  try {
+    const res = await fetch(new URL(`/repos/${encodeURIComponent(repoId)}`, baseUrl), {
+      headers: { accept: "application/json" },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { repo: GhRepo };
+    return data.repo?.ownerId ?? null;
+  } catch {
+    return null;
+  }
+}
+
+type UpstreamGrant = {
+  userId: string;
+  userHandle: string | null;
+  role: z.infer<typeof roleSchema>;
+  repoId: string;
+};
+
+async function fetchUpstreamGrants(apiKey: string, repoId: string): Promise<UpstreamGrant[]> {
+  const upstream = new URL("/grants", getGhAuthBaseUrl());
+  upstream.searchParams.set("repoId", repoId);
+
+  const res = await fetch(upstream.toString(), {
+    method: "GET",
+    headers: {
+      accept: "application/json",
+      "x-internal-api-key": apiKey,
+    },
+    cache: "no-store",
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(text || `upstream error (${res.status})`);
+
+  const data = JSON.parse(text) as { grants?: Array<any> };
+  const grants = Array.isArray(data.grants) ? data.grants : [];
+  return grants
+    .map((g) => ({
+      userId: String(g.userId ?? ""),
+      userHandle: g.userHandle === null || typeof g.userHandle === "string" ? (g.userHandle as string | null) : null,
+      role: roleSchema.parse(g.role),
+      repoId: String(g.repoId ?? ""),
+    }))
+    .filter((g) => g.userId && g.repoId);
+}
+
+async function canManageMembers(me: { id: string }, repoId: string, apiKey: string): Promise<boolean> {
+  const ownerId = await getRepoOwnerId(repoId);
+  if (ownerId && ownerId === me.id) return true;
+
+  try {
+    const grants = await fetchUpstreamGrants(apiKey, repoId);
+    const mine = grants.find((g) => g.userId === me.id);
+    return Boolean(mine && (mine.role === "OWNER" || mine.role === "ADMIN"));
+  } catch {
+    return false;
+  }
+}
+
+function getGhAuthHeaders(apiKey: string) {
+  return {
+    accept: "application/json",
+    "content-type": "application/json",
+    "x-internal-api-key": apiKey,
+  };
+}
+
+function getGhAuthInternalApiKeyOrThrow() {
   const apiKey = getInternalApiKey();
-  if (!apiKey) {
+  if (!apiKey) throw new Error("missing_config");
+  return apiKey;
+}
+
+type EnsureOwnerBody = z.infer<typeof ensureOwnerBodySchema>;
+type UpsertBody = z.infer<typeof upsertBodySchema>;
+
+export async function GET(req: Request) {
+  const me = await requireMe();
+  if (!me) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+
+  const urlObj = new URL(req.url);
+  const parsed = listQuerySchema.safeParse({ repoId: urlObj.searchParams.get("repoId") ?? "" });
+  if (!parsed.success) return NextResponse.json({ error: "invalid_request" }, { status: 400 });
+
+  let apiKey: string;
+  try {
+    apiKey = getGhAuthInternalApiKeyOrThrow();
+  } catch {
     return NextResponse.json({ error: "missing_config" }, { status: 500 });
   }
 
-  let body: Body;
-  try {
-    body = bodySchema.parse(await req.json());
-  } catch {
-    return NextResponse.json({ error: "invalid_request" }, { status: 400 });
+  if (!(await canManageMembers(me, parsed.data.repoId, apiKey))) {
+    return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
 
-  const url = new URL("/grants", getGhAuthBaseUrl());
-
-  let res: Response;
   try {
-    res = await fetch(url.toString(), {
-      method: "POST",
-      headers: {
-        accept: "application/json",
-        "content-type": "application/json",
-        "x-internal-api-key": apiKey,
-      },
-      body: JSON.stringify({
-        userId: me.id,
-        userHandle: me.username,
-        repoId: body.repoId,
-        role: body.role,
-      }),
-    });
+    const grants = await fetchUpstreamGrants(apiKey, parsed.data.repoId);
+    return NextResponse.json({ grants });
   } catch (err) {
     return NextResponse.json(
       {
-        error: "upstream_unreachable",
+        error: "upstream_error",
         baseUrl: getGhAuthBaseUrl(),
         details: err instanceof Error ? err.message : String(err),
       },
       { status: 502 },
     );
   }
+}
 
-  const text = await res.text();
-  if (!res.ok) {
-    return NextResponse.json({ error: "upstream_error", details: text }, { status: 502 });
+export async function POST(req: Request) {
+  const me = await requireMe();
+  if (!me) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+
+  let raw: unknown;
+  try {
+    raw = await req.json();
+  } catch {
+    return NextResponse.json({ error: "invalid_request" }, { status: 400 });
   }
 
+  // Backwards-compatible: if no userHandle provided, treat as "ensure owner grant".
+  const asUpsert = upsertBodySchema.safeParse(raw);
+  const asUpsertByUserId = upsertByUserIdBodySchema.safeParse(raw);
+  const asEnsure = ensureOwnerBodySchema.safeParse(raw);
+
+  let apiKey: string;
+  try {
+    apiKey = getGhAuthInternalApiKeyOrThrow();
+  } catch {
+    return NextResponse.json({ error: "missing_config" }, { status: 500 });
+  }
+
+  const repoId = asUpsert.success
+    ? asUpsert.data.repoId
+    : asUpsertByUserId.success
+      ? asUpsertByUserId.data.repoId
+      : asEnsure.success
+        ? asEnsure.data.repoId
+        : null;
+  if (!repoId) return NextResponse.json({ error: "invalid_request" }, { status: 400 });
+
+  // ensure-owner should only be callable by the owner (best-effort safety)
+  if (asEnsure.success) {
+    if (!(await requireOwner(me, repoId))) {
+      return NextResponse.json({ error: "forbidden" }, { status: 403 });
+    }
+  } else {
+    if (!(await canManageMembers(me, repoId, apiKey))) {
+      return NextResponse.json({ error: "forbidden" }, { status: 403 });
+    }
+  }
+
+  const url = new URL("/grants", getGhAuthBaseUrl());
+
+  let bodyToSend: { userId: string; userHandle?: string; repoId: string; role: string };
+  if (asUpsertByUserId.success) {
+    bodyToSend = {
+      userId: asUpsertByUserId.data.userId,
+      repoId: asUpsertByUserId.data.repoId,
+      role: asUpsertByUserId.data.role,
+    };
+  } else if (asUpsert.success) {
+    const user = await prisma.user.findUnique({ where: { username: asUpsert.data.userHandle }, select: { id: true, username: true } });
+    if (!user) return NextResponse.json({ error: "user_not_found" }, { status: 404 });
+
+    bodyToSend = {
+      userId: user.id,
+      userHandle: user.username,
+      repoId: asUpsert.data.repoId,
+      role: asUpsert.data.role,
+    };
+  } else if (asEnsure.success) {
+    bodyToSend = {
+      userId: me.id,
+      userHandle: me.username,
+      repoId: asEnsure.data.repoId,
+      role: asEnsure.data.role,
+    };
+  } else {
+    return NextResponse.json({ error: "invalid_request" }, { status: 400 });
+  }
+
+  let res: Response;
+  try {
+    res = await fetch(url.toString(), {
+      method: "POST",
+      headers: getGhAuthHeaders(apiKey),
+      body: JSON.stringify(bodyToSend),
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { error: "upstream_unreachable", baseUrl: getGhAuthBaseUrl(), details: err instanceof Error ? err.message : String(err) },
+      { status: 502 },
+    );
+  }
+
+  const text = await res.text();
+  if (!res.ok) return NextResponse.json({ error: "upstream_error", details: text }, { status: 502 });
+  try {
+    return NextResponse.json(JSON.parse(text));
+  } catch {
+    return NextResponse.json({ error: "upstream_invalid_json" }, { status: 502 });
+  }
+}
+
+export async function DELETE(req: Request) {
+  const me = await requireMe();
+  if (!me) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+
+  const urlObj = new URL(req.url);
+  const parsed = deleteQuerySchema.safeParse({
+    repoId: urlObj.searchParams.get("repoId") ?? "",
+    userId: urlObj.searchParams.get("userId") ?? "",
+  });
+  if (!parsed.success) return NextResponse.json({ error: "invalid_request" }, { status: 400 });
+
+  let apiKey: string;
+  try {
+    apiKey = getGhAuthInternalApiKeyOrThrow();
+  } catch {
+    return NextResponse.json({ error: "missing_config" }, { status: 500 });
+  }
+
+  if (!(await canManageMembers(me, parsed.data.repoId, apiKey))) {
+    return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  }
+
+  const upstream = new URL("/grants", getGhAuthBaseUrl());
+  upstream.searchParams.set("repoId", parsed.data.repoId);
+  upstream.searchParams.set("userId", parsed.data.userId);
+
+  let res: Response;
+  try {
+    res = await fetch(upstream.toString(), {
+      method: "DELETE",
+      headers: {
+        accept: "application/json",
+        "x-internal-api-key": apiKey,
+      },
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { error: "upstream_unreachable", baseUrl: getGhAuthBaseUrl(), details: err instanceof Error ? err.message : String(err) },
+      { status: 502 },
+    );
+  }
+
+  const text = await res.text();
+  if (!res.ok) return NextResponse.json({ error: "upstream_error", details: text }, { status: 502 });
   try {
     return NextResponse.json(JSON.parse(text));
   } catch {

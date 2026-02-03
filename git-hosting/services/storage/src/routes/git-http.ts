@@ -5,6 +5,26 @@ import { spawn } from 'node:child_process';
 import { repoBarePath, pathExists, repoByNamePath, resolveRepoIdFromByName } from '../git.js';
 import { request } from 'undici';
 
+async function ensureGitHttpServicesEnabled(repoPath: string): Promise<void> {
+  // Git disables push over HTTP by default unless http.receivepack is enabled.
+  // Some repos may have been created before we started enforcing these settings,
+  // so we "self-heal" on every request.
+  const configs: Array<[string, string]> = [
+    ['http.receivepack', 'true'],
+    ['http.uploadpack', 'true']
+  ];
+
+  for (const [key, value] of configs) {
+    await new Promise<void>((resolve) => {
+      const child = spawn('git', ['--git-dir', repoPath, 'config', key, value], {
+        stdio: ['ignore', 'ignore', 'ignore']
+      });
+      child.on('error', () => resolve());
+      child.on('close', () => resolve());
+    });
+  }
+}
+
 const repoIdSchema = z
   .string()
   .min(1)
@@ -186,6 +206,9 @@ export async function registerGitHttpRoutes(
       }
     }
 
+    // Ensure Smart HTTP supports clones + pushes for older repos.
+    await ensureGitHttpServicesEnabled(repoPath);
+
     // Hijack the reply; we will write to raw socket.
     reply.hijack();
 
@@ -302,6 +325,9 @@ export async function registerGitHttpRoutes(
     if (!repoId) {
       return reply.code(500).send({ error: 'repo_mapping_missing' });
     }
+
+    // Ensure Smart HTTP supports clones + pushes for older repos.
+    await ensureGitHttpServicesEnabled(repoBarePath(opts.gitProjectRoot, repoId));
 
     const url = new URL(req.raw.url ?? '', 'http://localhost');
     const star = (req.params as any)['*'];
