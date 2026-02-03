@@ -25,7 +25,7 @@ fi
 
 echo "Running RBAC smoke (public /git URL)..."
 cd "$SCRIPT_DIR"
-./smoke-rbac-public.sh
+./smoke-rbac-public.sh 2>&1 | tee /tmp/smoke-rbac-public.out
 
 echo "---"
 echo "Last run output: /tmp/smoke-rbac-public.out"
