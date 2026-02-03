@@ -27,7 +27,7 @@ These are optional; defaults work in most dev setups.
 
 - `AUTH_BASE_URL` (default `http://localhost:7102`)
 - `INTERNAL_KEY`
-  - Only required if `gh-auth` is configured with `INTERNAL_API_KEY`.
+  - Required.
   - Must match the server’s `INTERNAL_API_KEY` value.
 - `OWNER_HANDLE` (default `michael`)
 - `REPO_ID`, `REPO_NAME`, `GIT_URL`

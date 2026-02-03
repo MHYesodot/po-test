@@ -10,7 +10,11 @@ const envSchema = z.object({
 
   // If set, endpoints that manage PATs require this header:
   //   x-internal-api-key: <INTERNAL_API_KEY>
-  INTERNAL_API_KEY: z.string().min(16).optional(),
+  INTERNAL_API_KEY: z.string().min(16),
+
+  // Audit retention (pruning runs in-process, best-effort)
+  AUDIT_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
+  AUDIT_PRUNE_INTERVAL_MINUTES: z.coerce.number().int().min(5).max(24 * 60).default(60),
 
   // Optional: if provided, PAT verification uses HMAC(secret, token) instead of raw SHA256(token).
   // If omitted, AUTH_JWT_SECRET is used.
@@ -28,11 +32,5 @@ export function loadEnv(processEnv: NodeJS.ProcessEnv): Env {
     const message = parsed.error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join('\n');
     throw new Error(`Invalid env:\n${message}`);
   }
-
-  // Production safety: require INTERNAL_API_KEY for privileged endpoints.
-  if (parsed.data.NODE_ENV === 'production' && !parsed.data.INTERNAL_API_KEY) {
-    throw new Error('Invalid env:\nINTERNAL_API_KEY: Required in production');
-  }
-
   return parsed.data;
 }

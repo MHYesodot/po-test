@@ -10,7 +10,7 @@ set -euo pipefail
 # - Verifies probe + push fail
 
 AUTH_BASE_URL="${AUTH_BASE_URL:-http://localhost:7102}"
-INTERNAL_KEY="${INTERNAL_KEY:-dev-secret-change-me}"
+INTERNAL_KEY="${INTERNAL_KEY:-dev-internal-api-key-change-me}"
 OWNER_HANDLE="${OWNER_HANDLE:-michael}"
 REPO_ID_OVERRIDE="${REPO_ID:-}"
 REPO_NAME_OVERRIDE="${REPO_NAME:-}"

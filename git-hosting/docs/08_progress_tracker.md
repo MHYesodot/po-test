@@ -92,7 +92,7 @@ Source of truth: `git-hosting/docs/tickets/120_auth_tokens_rbac.md`
 - [x] Admin UI `/admin/audit`
 
 **Notes**
-- In production, `gh-auth` requires `INTERNAL_API_KEY` (enforced in env validation) for `/pats`, `/grants`, and `/audit*` endpoints.
+- `gh-auth` requires `INTERNAL_API_KEY` (enforced in env validation) for `/pats`, `/grants`, and `/audit*` endpoints.
 
 ### Security hardening
 - [ ] Brute-force protection on `/authorize` (Redis buckets)

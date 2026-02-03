@@ -7,8 +7,8 @@ export type InternalKeyCheckResult =
 export function checkInternalApiKey(headers: Record<string, any>): InternalKeyCheckResult {
   const expected = process.env.INTERNAL_API_KEY;
 
-  // Dev-friendly: if INTERNAL_API_KEY is not set, allow (production should enforce via env validation).
-  if (!expected) return { ok: true };
+  // Fail closed: privileged endpoints must always be protected.
+  if (!expected) return { ok: false, error: 'unauthorized' };
 
   const provided = typeof headers['x-internal-api-key'] === 'string' ? headers['x-internal-api-key'].trim() : '';
   if (!provided) return { ok: false, error: 'unauthorized' };
