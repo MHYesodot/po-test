@@ -81,6 +81,11 @@ function summarizeMeta(action: AuditAction, meta: unknown): string {
   return "";
 }
 
+function formatDateTimeLocal(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 export function AdminAuditPanel() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -100,6 +105,9 @@ export function AdminAuditPanel() {
   const [subjectUserHandle, setSubjectUserHandle] = useState<string>("");
   const [fromLocal, setFromLocal] = useState<string>("");
   const [toLocal, setToLocal] = useState<string>("");
+
+  // Export options
+  const [exportMaxRows, setExportMaxRows] = useState<number>(50000);
 
   // Controlled apply (prevents refetch on each keystroke)
   const [appliedKey, setAppliedKey] = useState(0);
@@ -187,8 +195,15 @@ export function AdminAuditPanel() {
     const qs = new URLSearchParams(appliedQueryString);
     qs.delete("limit");
     qs.delete("cursor");
-    if (!qs.get("maxRows")) qs.set("maxRows", "50000");
+    qs.set("maxRows", String(exportMaxRows));
     window.location.href = `/api/git-hosting/audit/admin/export?${qs.toString()}`;
+  }
+
+  function applyPreset(hoursBack: number) {
+    const now = new Date();
+    const from = new Date(now.getTime() - hoursBack * 60 * 60 * 1000);
+    setFromLocal(formatDateTimeLocal(from));
+    setToLocal(formatDateTimeLocal(now));
   }
 
   return (
@@ -292,6 +307,27 @@ export function AdminAuditPanel() {
           <label className="block">
             <div className="text-xs text-muted-foreground">To</div>
             <input className="ui-input" type="datetime-local" value={toLocal} onChange={(e) => setToLocal(e.target.value)} />
+          </label>
+
+          <div className="flex items-end gap-2">
+            <button type="button" className="ui-btn ui-btn-secondary px-3" onClick={() => applyPreset(24)}>
+              Last 24h
+            </button>
+            <button type="button" className="ui-btn ui-btn-secondary px-3" onClick={() => applyPreset(24 * 7)}>
+              Last 7d
+            </button>
+            <button type="button" className="ui-btn ui-btn-secondary px-3" onClick={() => applyPreset(24 * 30)}>
+              Last 30d
+            </button>
+          </div>
+
+          <label className="block">
+            <div className="text-xs text-muted-foreground">Export max rows</div>
+            <select className="ui-select" value={String(exportMaxRows)} onChange={(e) => setExportMaxRows(Number(e.target.value))}>
+              <option value="10000">10,000</option>
+              <option value="50000">50,000</option>
+              <option value="100000">100,000</option>
+            </select>
           </label>
         </div>
 
