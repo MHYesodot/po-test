@@ -1,0 +1,58 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: gh_platform_postgres
+    environment:
+      POSTGRES_USER: ${GH_POSTGRES_USER:-gh}
+      POSTGRES_PASSWORD: ${GH_POSTGRES_PASSWORD:-gh}
+      POSTGRES_DB: ${GH_POSTGRES_DB:-gh_metadata}
+    ports:
+      - "${GH_POSTGRES_PORT:-5440}:5432"
+    volumes:
+      - gh_platform_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${GH_POSTGRES_USER:-gh} -d ${GH_POSTGRES_DB:-gh_metadata}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: gh_platform_redis
+    ports:
+      - "${GH_REDIS_PORT:-6385}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  nats:
+    image: nats:2-alpine
+    container_name: gh_platform_nats
+    command: ["-js", "-m", "8222"]
+    ports:
+      - "${GH_NATS_PORT:-4225}:4222"
+      - "${GH_NATS_MONITOR_PORT:-8225}:8222"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8222/varz >/dev/null 2>&1 || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    container_name: gh_platform_minio
+    environment:
+      MINIO_ROOT_USER: ${GH_MINIO_ROOT_USER:-minio}
+      MINIO_ROOT_PASSWORD: ${GH_MINIO_ROOT_PASSWORD:-minio12345}
+    command: server /data --console-address ":9001"
+    ports:
+      - "${GH_MINIO_PORT:-9010}:9000"
+      - "${GH_MINIO_CONSOLE_PORT:-9011}:9001"
+    volumes:
+      - gh_platform_minio_data:/data
+
+volumes:
+  gh_platform_pgdata:
+  gh_platform_minio_data:

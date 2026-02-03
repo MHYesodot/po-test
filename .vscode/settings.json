@@ -1,9 +1,32 @@
 {
-  "typescript.tsdk": "apps/web/node_modules/typescript/lib",
   "typescript.enablePromptUseWorkspaceTsdk": true,
   "eslint.workingDirectories": [
     {
       "directory": "apps/web",
+      "changeProcessCWD": true
+    },
+    {
+      "directory": "apps/realtime",
+      "changeProcessCWD": true
+    },
+    {
+      "directory": "git-hosting/services/metadata",
+      "changeProcessCWD": true
+    },
+    {
+      "directory": "git-hosting/services/auth",
+      "changeProcessCWD": true
+    },
+    {
+      "directory": "git-hosting/services/router",
+      "changeProcessCWD": true
+    },
+    {
+      "directory": "git-hosting/services/storage",
+      "changeProcessCWD": true
+    },
+    {
+      "directory": "git-hosting/services/provisioner",
       "changeProcessCWD": true
     }
   ]

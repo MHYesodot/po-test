@@ -8,6 +8,10 @@ function isPublicPath(pathname: string) {
   if (pathname === AUTH_ROUTE) return true;
   if (pathname.startsWith("/api/auth")) return true;
 
+  // Git Smart HTTP is served via /git/* and must never redirect to an interactive login.
+  // The storage backend enforces auth via Authorization headers.
+  if (pathname === "/git" || pathname.startsWith("/git/")) return true;
+
   // PWA / installability assets
   if (pathname === "/manifest.webmanifest") return true;
   if (pathname === "/sw.js") return true;
@@ -31,9 +35,15 @@ export async function middleware(req: NextRequest) {
   const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
   if (token) return NextResponse.next();
 
+  const forwardedHost = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
+  const forwardedProto = req.headers.get("x-forwarded-proto");
+  const publicUrl = forwardedHost
+    ? `${forwardedProto ?? req.nextUrl.protocol.replace(":", "")}://${forwardedHost}${req.nextUrl.pathname}${req.nextUrl.search}`
+    : req.nextUrl.href;
+
   const url = req.nextUrl.clone();
   url.pathname = AUTH_ROUTE;
-  url.searchParams.set("callbackUrl", req.nextUrl.href);
+  url.searchParams.set("callbackUrl", publicUrl);
   return NextResponse.redirect(url);
 }
 

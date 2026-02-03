@@ -3,6 +3,72 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WEB_DIR="$ROOT_DIR/apps/web"
+GH_DIR="$ROOT_DIR/git-hosting"
+GH_INFRA_COMPOSE="$GH_DIR/infra/docker-compose.yml"
+GH_METADATA_DIR="$GH_DIR/services/metadata"
+GH_AUTH_DIR="$GH_DIR/services/auth"
+GH_ROUTER_DIR="$GH_DIR/services/router"
+GH_STORAGE_DIR="$GH_DIR/services/storage"
+GH_PROVISIONER_DIR="$GH_DIR/services/provisioner"
+
+BG_PIDS=()
+
+MODE="all"
+
+usage() {
+  cat <<'EOF'
+Usage: bash scripts/dev.sh [--git-hosting-only] [--help]
+
+Starts local dev stack.
+
+Modes:
+  --git-hosting-only   Start git-hosting infra + services only (no Next.js)
+  --help               Show this help
+EOF
+}
+
+if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
+  usage
+  exit 0
+fi
+
+if [[ "${1:-}" == "--git-hosting-only" ]]; then
+  MODE="git-hosting-only"
+  shift
+fi
+
+if [[ ${#@} -gt 0 ]]; then
+  echo "ERROR: unknown args: $*" >&2
+  usage >&2
+  exit 2
+fi
+
+PIDFILES=(
+  "/tmp/gh-metadata.pid"
+  "/tmp/gh-outbox.pid"
+  "/tmp/gh-auth.pid"
+  "/tmp/gh-router.pid"
+  "/tmp/gh-storage.pid"
+  "/tmp/gh-provisioner.pid"
+)
+
+cleanup() {
+  if [[ ${#BG_PIDS[@]} -gt 0 ]]; then
+    echo "Stopping background services..." >&2
+  fi
+
+  for pid in "${BG_PIDS[@]}"; do
+    if kill -0 "$pid" >/dev/null 2>&1; then
+      kill "$pid" >/dev/null 2>&1 || true
+    fi
+  done
+
+  for f in "${PIDFILES[@]}"; do
+    rm -f "$f" >/dev/null 2>&1 || true
+  done
+}
+
+trap cleanup INT TERM
 
 if [[ ! -d "$WEB_DIR" ]]; then
   echo "ERROR: apps/web not found at $WEB_DIR" >&2
@@ -24,7 +90,221 @@ if ! docker compose version >/dev/null 2>&1; then
   exit 1
 fi
 
+if [[ -d "$GH_DIR" ]]; then
+  echo "Starting git-hosting infra (Docker)..." >&2
+  docker compose -f "$GH_INFRA_COMPOSE" up -d
+
+  echo "Waiting for git-hosting Postgres health..." >&2
+  GH_POSTGRES_USER="${GH_POSTGRES_USER:-gh}"
+  GH_POSTGRES_DB="${GH_POSTGRES_DB:-gh_metadata}"
+  for i in {1..30}; do
+    if docker exec gh_platform_postgres pg_isready -U "$GH_POSTGRES_USER" -d "$GH_POSTGRES_DB" >/dev/null 2>&1; then
+      break
+    fi
+    sleep 1
+  done
+  if ! docker exec gh_platform_postgres pg_isready -U "$GH_POSTGRES_USER" -d "$GH_POSTGRES_DB" >/dev/null 2>&1; then
+    echo "ERROR: git-hosting Postgres did not become ready in time." >&2
+    exit 1
+  fi
+
+  echo "Waiting for git-hosting MinIO health..." >&2
+  GH_MINIO_PORT="${GH_MINIO_PORT:-9010}"
+  for i in {1..30}; do
+    if curl -fsS "http://localhost:${GH_MINIO_PORT}/minio/health/live" >/dev/null 2>&1; then
+      break
+    fi
+    sleep 1
+  done
+  if ! curl -fsS "http://localhost:${GH_MINIO_PORT}/minio/health/live" >/dev/null 2>&1; then
+    echo "ERROR: git-hosting MinIO did not become ready in time." >&2
+    exit 1
+  fi
+
+  echo "Waiting for git-hosting NATS health..." >&2
+  GH_NATS_MONITOR_PORT="${GH_NATS_MONITOR_PORT:-8225}"
+  for i in {1..30}; do
+    if curl -fsS "http://localhost:${GH_NATS_MONITOR_PORT}/varz" >/dev/null 2>&1; then
+      break
+    fi
+    sleep 1
+  done
+  if ! curl -fsS "http://localhost:${GH_NATS_MONITOR_PORT}/varz" >/dev/null 2>&1; then
+    echo "ERROR: git-hosting NATS did not become ready in time." >&2
+    exit 1
+  fi
+
+  if [[ -d "$GH_METADATA_DIR" ]]; then
+    echo "Bootstrapping git-hosting metadata service..." >&2
+    cd "$GH_METADATA_DIR"
+
+    if [[ ! -f .env ]]; then
+      echo "git-hosting metadata .env not found; copying from .env.example" >&2
+      cp .env.example .env
+    fi
+
+    npm install
+    npx prisma generate
+    npx prisma migrate dev --name dev
+
+    echo "Starting git-hosting metadata service..." >&2
+    (npm run dev >/tmp/gh-metadata.log 2>&1) &
+    BG_PIDS+=("$!")
+    echo "$!" >/tmp/gh-metadata.pid
+
+    echo "Starting git-hosting outbox worker..." >&2
+    (npm run worker:outbox >/tmp/gh-outbox.log 2>&1) &
+    BG_PIDS+=("$!")
+    echo "$!" >/tmp/gh-outbox.pid
+
+    echo "Waiting for git-hosting metadata health..." >&2
+    for i in {1..30}; do
+      if curl -fsS http://localhost:7101/healthz >/dev/null 2>&1; then
+        break
+      fi
+      sleep 1
+    done
+    if ! curl -fsS http://localhost:7101/healthz >/dev/null 2>&1; then
+      echo "ERROR: git-hosting metadata did not become ready in time." >&2
+      echo "Logs: tail -n 200 /tmp/gh-metadata.log" >&2
+      echo "Logs: tail -n 200 /tmp/gh-outbox.log" >&2
+      exit 1
+    fi
+
+    cd "$WEB_DIR"
+  fi
+
+  if [[ -d "$GH_AUTH_DIR" ]]; then
+    echo "Bootstrapping git-hosting auth service..." >&2
+    cd "$GH_AUTH_DIR"
+
+    if [[ ! -f .env ]]; then
+      echo "git-hosting auth .env not found; copying from .env.example" >&2
+      cp .env.example .env
+    fi
+
+    npm install
+    npx prisma generate
+    npx prisma migrate dev --name dev
+
+    echo "Starting git-hosting auth service..." >&2
+    (npm run dev >/tmp/gh-auth.log 2>&1) &
+    BG_PIDS+=("$!")
+    echo "$!" >/tmp/gh-auth.pid
+
+    echo "Waiting for git-hosting auth health..." >&2
+    for i in {1..30}; do
+      if curl -fsS http://localhost:7102/healthz >/dev/null 2>&1; then
+        break
+      fi
+      sleep 1
+    done
+    if ! curl -fsS http://localhost:7102/healthz >/dev/null 2>&1; then
+      echo "ERROR: git-hosting auth did not become ready in time." >&2
+      echo "Logs: tail -n 200 /tmp/gh-auth.log" >&2
+      exit 1
+    fi
+  fi
+
+  if [[ -d "$GH_ROUTER_DIR" ]]; then
+    echo "Bootstrapping git-hosting router service..." >&2
+    cd "$GH_ROUTER_DIR"
+
+    if [[ ! -f .env ]]; then
+      echo "git-hosting router .env not found; copying from .env.example" >&2
+      cp .env.example .env
+    fi
+
+    npm install
+
+    echo "Starting git-hosting router service..." >&2
+    (npm run dev >/tmp/gh-router.log 2>&1) &
+    BG_PIDS+=("$!")
+    echo "$!" >/tmp/gh-router.pid
+
+    echo "Waiting for git-hosting router health..." >&2
+    for i in {1..30}; do
+      if curl -fsS http://localhost:7103/healthz >/dev/null 2>&1; then
+        break
+      fi
+      sleep 1
+    done
+    if ! curl -fsS http://localhost:7103/healthz >/dev/null 2>&1; then
+      echo "ERROR: git-hosting router did not become ready in time." >&2
+      echo "Logs: tail -n 200 /tmp/gh-router.log" >&2
+      exit 1
+    fi
+  fi
+
+  if [[ -d "$GH_STORAGE_DIR" ]]; then
+    echo "Bootstrapping git-hosting storage service..." >&2
+    cd "$GH_STORAGE_DIR"
+
+    if [[ ! -f .env ]]; then
+      echo "git-hosting storage .env not found; copying from .env.example" >&2
+      cp .env.example .env
+    fi
+
+    npm install
+
+    echo "Starting git-hosting storage service..." >&2
+    (npm run dev >/tmp/gh-storage.log 2>&1) &
+    BG_PIDS+=("$!")
+    echo "$!" >/tmp/gh-storage.pid
+
+    echo "Waiting for git-hosting storage health..." >&2
+    for i in {1..30}; do
+      if curl -fsS http://localhost:7104/healthz >/dev/null 2>&1; then
+        break
+      fi
+      sleep 1
+    done
+    if ! curl -fsS http://localhost:7104/healthz >/dev/null 2>&1; then
+      echo "ERROR: git-hosting storage did not become ready in time." >&2
+      echo "Logs: tail -n 200 /tmp/gh-storage.log" >&2
+      exit 1
+    fi
+  fi
+
+  if [[ -d "$GH_PROVISIONER_DIR" ]]; then
+    echo "Bootstrapping git-hosting provisioner..." >&2
+    cd "$GH_PROVISIONER_DIR"
+
+    if [[ ! -f .env ]]; then
+      echo "git-hosting provisioner .env not found; copying from .env.example" >&2
+      cp .env.example .env
+    fi
+
+    npm install
+
+    echo "Starting git-hosting provisioner..." >&2
+    (npm run dev >/tmp/gh-provisioner.log 2>&1) &
+    BG_PIDS+=("$!")
+    echo "$!" >/tmp/gh-provisioner.pid
+  fi
+
+  cd "$WEB_DIR"
+fi
+
+if [[ "$MODE" == "git-hosting-only" ]]; then
+  echo "git-hosting stack is up." >&2
+  echo "- metadata: http://localhost:7101/healthz" >&2
+  echo "- auth:     http://localhost:7102/healthz" >&2
+  echo "- router:   http://localhost:7103/healthz" >&2
+  echo "- storage:  http://localhost:7104/healthz" >&2
+  echo "Press Ctrl+C to stop background services." >&2
+  wait
+fi
+
 cd "$WEB_DIR"
+
+# If Next dev already runs, avoid failing and avoid tearing down git-hosting services.
+if [[ -f "$WEB_DIR/.next/dev/lock" ]]; then
+  echo "NOTE: Next dev lock exists at $WEB_DIR/.next/dev/lock" >&2
+  echo "It looks like another 'next dev' is already running. Not starting Next.js again." >&2
+  echo "You can stop it, remove the lock if appropriate, then rerun scripts/dev.sh." >&2
+  wait
+fi
 
 if [[ ! -f .env ]]; then
   echo ".env not found; copying from .env.example" >&2

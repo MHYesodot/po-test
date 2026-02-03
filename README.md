@@ -14,6 +14,8 @@ One command (installs deps, starts Postgres via Docker, runs migrations, starts 
 bash scripts/dev.sh
 ```
 
+This also starts the local `git-hosting/` infra + metadata service (used by the Git hosting blueprint).
+
 Manual:
 
 ```bash

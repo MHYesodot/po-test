@@ -1,0 +1,83 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum RepoVisibility {
+  PUBLIC
+  INTERNAL
+  PRIVATE
+}
+
+enum OwnerType {
+  USER
+  ORG
+}
+
+enum OutboxStatus {
+  PENDING
+  PUBLISHED
+  FAILED
+}
+
+model User {
+  id        String   @id @default(cuid())
+  handle    String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Org {
+  id        String   @id @default(cuid())
+  handle    String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Repo {
+  id            String         @id @default(cuid())
+  ownerType     OwnerType
+  ownerId       String
+  ownerHandle   String?
+  name          String
+  visibility    RepoVisibility @default(PRIVATE)
+
+  defaultBranch String         @default("main")
+
+  // routing/placement (v0)
+  primaryRegion String         @default("local")
+  shardKey      String         @default("shard-0")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([ownerType, ownerId, name])
+  @@index([ownerType, ownerHandle, name])
+}
+
+model OutboxEvent {
+  id            String       @id @default(cuid())
+  topic         String
+  version       Int          @default(1)
+  occurredAt    DateTime     @default(now())
+
+  aggregateType String?
+  aggregateId   String?
+
+  idempotencyKey String?
+  traceId        String?
+
+  payloadJson   String
+  status        OutboxStatus @default(PENDING)
+  createdAt     DateTime     @default(now())
+  publishedAt   DateTime?
+  lastError     String?
+  attemptCount  Int          @default(0)
+
+  @@index([status, createdAt])
+  @@index([aggregateId, createdAt])
+  @@unique([idempotencyKey])
+}

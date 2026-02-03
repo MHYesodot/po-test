@@ -1,0 +1,204 @@
+# Progress Tracker + Checklist — Git Hosting (Codeza)
+
+מטרה: מסמך יחיד שמראה *בדיוק איפה אנחנו עומדים* ומה המשימה הבאה, ברזולוציה של ביצוע (paths/מסכים/API/שכבות).
+
+## איך משתמשים במסמך
+- כל סעיף הוא checklist. מסמנים `[x]` כשזה *רץ מקומית* + יש DoD (בדיקה/תיעוד קצר).
+- אם משהו “קיים בקוד” אבל לא ואלידציה E2E — משאירים `[ ]` ומוסיפים הערה תחת “Blockers/Notes”.
+- “Next task” מוגדר בסוף, ומעודכן לפי מה שלא מסומן.
+
+---
+
+## Snapshot — מה קיים כבר בקוד (נכון להיום)
+
+### Web (Next.js)
+- [x] Git reverse proxy תחת `/git/*`: `apps/web/src/app/git/[...path]/route.ts`
+- [x] `/git/*` מוגדר כ-public ללא redirect ל-login: `apps/web/src/middleware.ts`
+- [x] UI בסיסי ל־repos:
+  - list/create: `apps/web/src/app/git-hosting/repos/page.tsx`
+  - details + clone URL + token box: `apps/web/src/app/git-hosting/repos/[id]/page.tsx`
+- [x] UI בסיסי ל־PATs (settings): `apps/web/src/app/settings/access-tokens/page.tsx` + `apps/web/src/components/PersonalAccessTokensPanel.tsx`
+- [x] Internal API proxies:
+  - PATs: `apps/web/src/app/api/git-hosting/pats/route.ts`
+  - revoke: `apps/web/src/app/api/git-hosting/pats/[id]/revoke/route.ts`
+  - grants ensure: `apps/web/src/app/api/git-hosting/grants/route.ts`
+
+### Control plane services
+- [x] `metadata` repo CRUD + outbox event create: `git-hosting/services/metadata/src/routes/repos.ts`
+- [x] `router` route resolution + cache + best-effort init: `git-hosting/services/router/src/routes/route.ts`
+
+### Data plane services
+- [x] `storage` Smart HTTP (git http-backend) + authz enforcement: `git-hosting/services/storage/src/routes/git-http.ts`
+- [x] `provisioner` consumes `repo.created` from NATS and initializes storage: `git-hosting/services/provisioner/src/index.ts`
+
+### Auth
+- [x] `/authorize` supports PAT validation + scopes + grant check + owner fallback: `git-hosting/services/auth/src/routes/authorize.ts`
+- [x] PAT CRUD endpoints (internal key): `git-hosting/services/auth/src/routes/pats.ts`
+- [x] Grants upsert endpoint (internal key): `git-hosting/services/auth/src/routes/grants.ts`
+
+---
+
+## Phase 0/1 — Git HTTPS GA (must be rock-solid)
+
+Source of truth: `git-hosting/docs/tickets/100_git_https_ga.md`
+
+### Transport correctness
+- [x] Missing creds returns 401 + `WWW-Authenticate: Basic realm="Codeza Git"` (storage)
+- [x] Auth token extracted from Basic (password = PAT) (storage)
+- [x] Proxy streams POST bodies (`duplex: "half"`) (web)
+- [ ] Proxy forwards `range` header (if needed for some clients)
+
+### E2E validation (must-have)
+- [x] Add git E2E harness script (`git-hosting/scripts/git-e2e.sh`) — validated (public domain run passed)
+- [ ] Add VS Code credential caching runbook (`git-hosting/docs/runbooks/vscode_git_credentials.md`) — file exists; needs review/approval
+  - Helper runner (prompts token safely): `git-hosting/scripts/run-git-e2e-public.sh`
+- [ ] Add conformance regression tests (Smart HTTP)
+- [x] Validate `git push` succeeds for OWNER with PAT WRITE in prod-like env
+
+### Rate limiting / abuse
+- [ ] Storage-level rate limit plugin
+- [ ] Cloudflare edge rules for `/git/*`
+
+**Blockers/Notes**
+- E2E (real domain) passed end-to-end: clone + commit + push.
+- Fixes applied during validation: enable `http.receivepack` on repos, accept Git Smart HTTP content-types (avoid 415), forward parsed POST bodies to `git http-backend` to avoid hangs.
+
+---
+
+## Phase 1 — Auth/Tokens/RBAC/Audit (GitHub/GitLab parity)
+
+Source of truth: `git-hosting/docs/tickets/120_auth_tokens_rbac.md`
+
+### PAT UX parity
+- [x] Create/list/revoke PATs works via internal proxy (web)
+- [ ] PAT UI supports choosing scopes (READ/WRITE/ADMIN)
+- [ ] PAT UI supports expiry presets + custom date
+- [ ] PAT list shows status pills (Active/Expired/Revoked)
+- [ ] PAT revoke emits audit event
+
+### Repo collaborators / grants
+- [x] Owner grant is ensured best-effort for repo owner (web + auth fallback)
+- [ ] Grants API supports list grants by repo
+- [ ] Grants API supports delete/revoke grant
+- [ ] Repo members screen exists (`/git-hosting/repos/[id]/members`)
+- [ ] Permission checks: only OWNER/ADMIN can change members
+
+### Audit log
+- [ ] DB model + migration for `AuditEvent`
+- [ ] Emit audit events on PAT/grant/repo changes
+- [ ] Admin UI `/admin/audit`
+
+### Security hardening
+- [ ] Brute-force protection on `/authorize` (Redis buckets)
+- [ ] Log redaction tests (Authorization/PAT never logged)
+
+---
+
+## Phase 2 — Repo lifecycle (rename/transfer/archive/delete)
+
+Source: `git-hosting/docs/tickets/140_repo_lifecycle.md`
+- [ ] Repo settings shell/tabs
+- [ ] Rename + aliases (metadata + storage mapping)
+- [ ] Transfer ownership
+- [ ] Archive read-only enforcement
+- [ ] Soft delete + purge worker + UI danger zone
+- [ ] Default branch management
+
+---
+
+## Phase 3 — Storage hardening + quarantine + policy hooks
+
+Source: `git-hosting/docs/tickets/160_storage_quarantine.md`
+- [ ] Failure-mode tests + `git fsck` checks
+- [ ] Quarantine wiring (`GIT_QUARANTINE_PATH` per request)
+- [ ] Policy service interface + initial policies
+- [ ] Git-friendly rejection messages
+
+---
+
+## Phase 4 — SSH Transport
+
+Source: `git-hosting/docs/tickets/200_ssh.md`
+- [ ] SSH keys settings screen + API
+- [ ] `ssh-gateway` service scaffold
+- [ ] AuthorizedKeysCommand + forced command dispatcher
+- [ ] SSH hardening + audit
+
+---
+
+## Phase 5 — Branch protection
+
+Source: `git-hosting/docs/tickets/300_branch_protection.md`
+- [ ] Branch rules DB model + UI
+- [ ] Enforcement in policy engine
+- [ ] Required approvals/checks gating
+
+---
+
+## Phase 6 — Pull Requests
+
+Source: `git-hosting/docs/tickets/400_prs.md`
+- [ ] PR data model + service endpoints
+- [ ] PR list/create/detail UI
+- [ ] Diff worker + caching
+- [ ] Merge simulation + execution + UX
+
+---
+
+## Phase 7 — CI/CD
+
+Source: `git-hosting/docs/tickets/500_ci.md`
+- [ ] Workflow spec decision + parser
+- [ ] Orchestrator + pipeline/job model
+- [ ] Runner MVP + logs
+- [ ] Artifacts store + UI
+- [ ] Secrets store
+
+---
+
+## Phase 8 — Issues/Boards
+
+Source: `git-hosting/docs/tickets/600_issues_boards.md`
+- [ ] Issues CRUD + labels + comments
+- [ ] Boards v1
+
+---
+
+## Phase 9 — Webhooks/Integrations
+
+Source: `git-hosting/docs/tickets/700_webhooks_integrations.md`
+- [ ] Webhooks data model + delivery worker
+- [ ] Webhooks UI + delivery logs
+- [ ] SSRF protections
+
+---
+
+## Phase 10 — Search/Indexing
+
+Source: `git-hosting/docs/tickets/800_search_indexing.md`
+- [ ] Choose search stack + POC
+- [ ] Index on push
+- [ ] Search UI
+
+---
+
+## Phase 11 — Billing/Quotas + Data platform
+
+Source: `git-hosting/docs/tickets/1000_billing_quotas.md`, `git-hosting/docs/tickets/1200_data_platform.md`
+- [ ] Define meters (storage/bandwidth/CI minutes)
+- [ ] Quota enforcement hooks
+- [ ] Billing UI
+- [ ] Event registry + ingestion pipeline + DQ + dashboards
+
+---
+
+## Next task (הבא בתור, הכי קריטי)
+
+1) **Grants API + Repo Members screen**
+  - Add list/delete endpoints + UI members management
+  - Deliverable: `/git-hosting/repos/[id]/members` עם CRUD מלא של חברים והרשאות
+
+2) **PAT UX parity (scopes + expiry)**
+
+3) **Runbook review (VS Code Git creds)**
+  - Review/approve: `git-hosting/docs/runbooks/vscode_git_credentials.md`

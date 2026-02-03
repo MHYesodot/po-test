@@ -72,6 +72,8 @@ services:
       - minio-init
       - neo4j
       - realtime
+      - gh-router
+      - gh-storage
     environment:
       DATABASE_URL: "postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/portfolio_network?schema=public"
 
@@ -111,11 +113,151 @@ services:
       NEO4J_USER: "neo4j"
       NEO4J_PASSWORD: ${NEO4J_PASSWORD:-neo4j12345}
 
+      # Git hosting (internal service URLs)
+      GH_METADATA_BASE_URL: "http://gh-metadata:7101"
+      GH_ROUTER_BASE_URL: "http://gh-router:7103"
+      GH_STORAGE_INTERNAL_BASE_URL: "http://gh-storage:7104"
+
+      # gh-auth (internal)
+      GH_AUTH_BASE_URL: "http://gh-auth:7102"
+      GH_AUTH_INTERNAL_API_KEY: ${GH_AUTH_INTERNAL_API_KEY:-replace-me}
+
+      # Transitional/internal secret shared with gh-auth
+      GH_AUTH_JWT_SECRET: ${GH_AUTH_JWT_SECRET:-replace-me}
+      GH_AUTH_ACCESS_TOKEN_TTL_SECONDS: 3600
+
     command: sh -lc "npx prisma migrate deploy && npm run start"
     ports:
       - "3000:3000"
+
+  # =========================
+  # Git hosting platform (deploy)
+  # =========================
+
+  gh-postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: gh
+      POSTGRES_PASSWORD: gh
+      POSTGRES_DB: gh_metadata
+    volumes:
+      - gh_platform_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gh -d gh_metadata"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  gh-redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  gh-nats:
+    image: nats:2-alpine
+    command: ["-js"]
+
+  gh-metadata:
+    build:
+      context: ./git-hosting/services/metadata
+      dockerfile: Dockerfile
+    depends_on:
+      - gh-postgres
+      - gh-nats
+    environment:
+      PORT: 7101
+      LOG_LEVEL: info
+      DATABASE_URL: "postgresql://gh:gh@gh-postgres:5432/gh_metadata?schema=public"
+      NATS_URL: "nats://gh-nats:4222"
+    command: sh -lc "npx prisma migrate deploy && npm run start"
+
+  gh-outbox:
+    build:
+      context: ./git-hosting/services/metadata
+      dockerfile: Dockerfile
+    depends_on:
+      - gh-postgres
+      - gh-nats
+    environment:
+      LOG_LEVEL: info
+      DATABASE_URL: "postgresql://gh:gh@gh-postgres:5432/gh_metadata?schema=public"
+      NATS_URL: "nats://gh-nats:4222"
+    command: sh -lc "npm run worker:outbox"
+
+  gh-auth:
+    build:
+      context: ./git-hosting/services/auth
+      dockerfile: Dockerfile
+    depends_on:
+      - gh-postgres
+    environment:
+      PORT: 7102
+      LOG_LEVEL: info
+      DATABASE_URL: "postgresql://gh:gh@gh-postgres:5432/gh_metadata?schema=auth"
+      AUTH_JWT_SECRET: ${GH_AUTH_JWT_SECRET:-replace-me}
+      AUTH_ACCESS_TOKEN_TTL_SECONDS: 3600
+      INTERNAL_API_KEY: ${GH_AUTH_INTERNAL_API_KEY:-replace-me}
+      PAT_HMAC_SECRET: ${GH_AUTH_JWT_SECRET:-replace-me}
+      METADATA_BASE_URL: "http://gh-metadata:7101"
+    command: sh -lc "npx prisma migrate deploy && npm run start"
+
+  gh-router:
+    build:
+      context: ./git-hosting/services/router
+      dockerfile: Dockerfile
+    depends_on:
+      - gh-redis
+      - gh-metadata
+    environment:
+      PORT: 7103
+      LOG_LEVEL: info
+      METADATA_BASE_URL: "http://gh-metadata:7101"
+      STORAGE_BASE_URL: "http://gh-storage:7104"
+      # Make clone URLs use the main domain
+      PUBLIC_GIT_HTTP_BASE_URL: ${NEXTAUTH_URL}
+      REDIS_URL: "redis://gh-redis:6379"
+      ROUTE_CACHE_TTL_SECONDS: 30
+    command: sh -lc "npm run start"
+
+  gh-storage:
+    build:
+      context: ./git-hosting/services/storage
+      dockerfile: Dockerfile
+    depends_on:
+      - gh-auth
+    environment:
+      PORT: 7104
+      LOG_LEVEL: info
+      GIT_PROJECT_ROOT: "/data/repos"
+      # Any public URL under your domain will work, since /git is proxied by the web app.
+      PUBLIC_BASE_URL: ${NEXTAUTH_URL}
+      AUTH_BASE_URL: "http://gh-auth:7102"
+      REQUIRE_AUTH: true
+      ALLOW_PUSH: true
+    volumes:
+      - gh_storage_repos:/data/repos
+    command: sh -lc "npm run start"
+
+  gh-provisioner:
+    build:
+      context: ./git-hosting/services/provisioner
+      dockerfile: Dockerfile
+    depends_on:
+      - gh-nats
+      - gh-storage
+    environment:
+      LOG_LEVEL: info
+      NATS_URL: "nats://gh-nats:4222"
+      STORAGE_BASE_URL: "http://gh-storage:7104"
+      ENABLE_REPO_INIT: true
+    command: sh -lc "npm run start"
 
 volumes:
   portfolio_network_pgdata:
   portfolio_network_minio_data:
   portfolio_network_neo4j_data:
+  gh_platform_pgdata:
+  gh_storage_repos:

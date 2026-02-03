@@ -205,6 +205,7 @@ export function AppNav({
       { key: "projects", href: "/projects", label: "Projects", icon: IconFolder },
       { key: "friends", href: "/friends", label: "Friends", icon: IconUsers },
       { key: "notifications", href: "/notifications", label: "Notifications", icon: IconBell },
+      { key: "git-hosting", href: "/git-hosting", label: "Git Hosting", icon: IconFolder },
     ];
   }, [me]);
 
@@ -214,6 +215,7 @@ export function AppNav({
     if (pathname.startsWith("/projects")) return "projects";
     if (pathname.startsWith("/friends")) return "friends";
     if (pathname.startsWith("/notifications")) return "notifications";
+    if (pathname.startsWith("/git-hosting")) return "git-hosting";
     return null;
   }, [me, pathname]);
 

@@ -1,0 +1,57 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["auth"]
+}
+
+enum RepoRole {
+  OWNER
+  ADMIN
+  MAINTAINER
+  WRITE
+  READ
+
+  @@schema("auth")
+}
+
+model RepoGrant {
+  id        String   @id @default(cuid())
+  // Codeza user id (apps/web User.id)
+  userId    String
+  userHandle String?
+  repoId    String
+  role      RepoRole
+  createdAt DateTime @default(now())
+
+  @@unique([userId, repoId])
+  @@index([repoId])
+  @@schema("auth")
+}
+
+enum TokenScope {
+  REPO_READ
+  REPO_WRITE
+  REPO_ADMIN
+
+  @@schema("auth")
+}
+
+model PersonalAccessToken {
+  id        String      @id @default(cuid())
+  userId    String
+  name      String
+  tokenHash String      @unique
+  scopes    TokenScope[]
+
+  createdAt  DateTime   @default(now())
+  lastUsedAt DateTime?
+  expiresAt  DateTime?
+  revokedAt  DateTime?
+
+  @@index([userId])
+  @@index([revokedAt])
+  @@schema("auth")
+}

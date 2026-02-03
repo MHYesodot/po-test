@@ -13,6 +13,8 @@ There are two deployment modes:
 2. Set environment variables in the platform UI:
    - `NEXTAUTH_URL` (public URL of the web app)
    - `NEXTAUTH_SECRET`
+    - Git hosting:
+       - `GH_AUTH_JWT_SECRET` (required; used by git-hosting auth service)
    - Optional OAuth:
      - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
      - `GITHUB_ID`, `GITHUB_SECRET`
@@ -27,6 +29,10 @@ There are two deployment modes:
    - `web:3000` (required)
    - `realtime:8787` (required for websockets unless you proxy it)
    - `minio:9000` (required if `MINIO_PUBLIC_URL` points to minio)
+
+Git hosting note:
+- `docker-compose.deploy.yml` runs the git-hosting services internally.
+- Git clone/push happens over the web app domain via `https://<your-domain>/git/...` (Next.js proxies `/git/*` to the internal storage service), so you typically do NOT expose any additional ports.
 
 ## Option B: Platform does NOT support builds
 
