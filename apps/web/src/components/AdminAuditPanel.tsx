@@ -100,6 +100,11 @@ export function AdminAuditPanel() {
 
   // Controlled apply (prevents refetch on each keystroke)
   const [appliedKey, setAppliedKey] = useState(0);
+  const [appliedQueryString, setAppliedQueryString] = useState(() => {
+    const qs = new URLSearchParams();
+    qs.set("limit", "50");
+    return qs.toString();
+  });
 
   const queryString = useMemo(() => {
     const qs = new URLSearchParams();
@@ -118,7 +123,7 @@ export function AdminAuditPanel() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/git-hosting/audit/admin?${queryString}`, { method: "GET" });
+      const res = await fetch(`/api/git-hosting/audit/admin?${appliedQueryString}`, { method: "GET" });
       const data = (await res.json()) as ListResponse;
       if (!res.ok || "error" in data) {
         setError("Failed to load audit events");
@@ -142,7 +147,7 @@ export function AdminAuditPanel() {
     setLoadingMore(true);
     setError(null);
     try {
-      const qs = new URLSearchParams(queryString);
+      const qs = new URLSearchParams(appliedQueryString);
       qs.set("cursor", nextCursor);
       const res = await fetch(`/api/git-hosting/audit/admin?${qs.toString()}`, { method: "GET" });
       const data = (await res.json()) as ListResponse;
@@ -164,6 +169,14 @@ export function AdminAuditPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [appliedKey]);
 
+  function downloadJsonl() {
+    const qs = new URLSearchParams(appliedQueryString);
+    qs.delete("limit");
+    qs.delete("cursor");
+    if (!qs.get("maxRows")) qs.set("maxRows", "50000");
+    window.location.href = `/api/git-hosting/audit/admin/export?${qs.toString()}`;
+  }
+
   return (
     <div className="space-y-4">
       <div className="rounded-lg border border-border/60 bg-card p-4">
@@ -173,11 +186,21 @@ export function AdminAuditPanel() {
             <div className="text-sm text-muted-foreground">Global view across users, repos, tokens, and grants.</div>
           </div>
           <div className="flex items-center gap-2">
-            <button className="ui-btn ui-btn-primary px-4" onClick={() => setAppliedKey((k) => k + 1)} disabled={loading}>
+            <button
+              className="ui-btn ui-btn-primary px-4"
+              onClick={() => {
+                setAppliedQueryString(queryString);
+                setAppliedKey((k) => k + 1);
+              }}
+              disabled={loading}
+            >
               Apply filters
             </button>
             <button className="ui-button" onClick={refresh} disabled={loading}>
               Refresh
+            </button>
+            <button className="ui-btn ui-btn-secondary px-4" onClick={downloadJsonl} disabled={loading}>
+              Download JSONL
             </button>
           </div>
         </div>

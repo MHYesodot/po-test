@@ -26,6 +26,7 @@ const querySchema = z.object({
   actorUserHandle: z.string().min(1).optional(),
   repoId: z.string().min(1).optional(),
   subjectUserId: z.string().min(1).optional(),
+  subjectUserHandle: z.string().min(1).optional(),
   from: z.string().datetime().optional(),
   to: z.string().datetime().optional(),
 });

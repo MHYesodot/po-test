@@ -59,6 +59,63 @@ const adminListQuery = z.object({
   to: z.string().datetime().optional()
 });
 
+const adminExportQuery = adminListQuery
+  .omit({ limit: true, cursor: true })
+  .extend({
+    // Safety guard: export is capped and streamed in batches.
+    maxRows: z.coerce.number().int().min(1).max(100000).optional()
+  });
+
+async function writeLine(raw: any, line: string) {
+  if (raw.destroyed) return;
+  const ok = raw.write(line);
+  if (ok) return;
+  await new Promise<void>((resolve) => raw.once('drain', resolve));
+}
+
+function buildAdminWhere(parsed: z.infer<typeof adminListQuery>, decodedCursor?: Cursor | null, direction: 'asc' | 'desc' = 'desc') {
+  const where: any = {};
+
+  if (parsed.action) where.action = parsed.action;
+  if (parsed.userId) where.userId = parsed.userId;
+  if (parsed.userHandle) where.userHandle = { contains: parsed.userHandle, mode: 'insensitive' };
+  if (parsed.actorUserId) where.actorUserId = parsed.actorUserId;
+  if (parsed.actorUserHandle) where.actorUserHandle = { contains: parsed.actorUserHandle, mode: 'insensitive' };
+  if (parsed.repoId) where.repoId = parsed.repoId;
+  if (parsed.subjectUserId) where.subjectUserId = parsed.subjectUserId;
+  if (parsed.subjectUserHandle) where.subjectUserHandle = { contains: parsed.subjectUserHandle, mode: 'insensitive' };
+
+  const and: any[] = [];
+
+  if (parsed.from || parsed.to) {
+    and.push({
+      createdAt: {
+        ...(parsed.from ? { gte: new Date(parsed.from) } : {}),
+        ...(parsed.to ? { lte: new Date(parsed.to) } : {})
+      }
+    });
+  }
+
+  if (decodedCursor) {
+    const cursorCreatedAt = new Date(decodedCursor.createdAt);
+    and.push({
+      OR:
+        direction === 'desc'
+          ? [
+              { createdAt: { lt: cursorCreatedAt } },
+              { createdAt: cursorCreatedAt, id: { lt: decodedCursor.id } }
+            ]
+          : [
+              { createdAt: { gt: cursorCreatedAt } },
+              { createdAt: cursorCreatedAt, id: { gt: decodedCursor.id } }
+            ]
+    });
+  }
+
+  if (and.length > 0) where.AND = and;
+  return where;
+}
+
 export async function registerAuditRoutes(app: FastifyInstance, opts: { rateLimit: { max: number; timeWindow: string } }) {
   // List audit events for a user (internal-key protected; exposed via web proxy).
   app.get('/audit', { config: { rateLimit: opts.rateLimit } }, async (req, reply) => {
@@ -138,39 +195,7 @@ export async function registerAuditRoutes(app: FastifyInstance, opts: { rateLimi
       return reply.code(400).send({ error: 'invalid_request', details: [{ path: ['cursor'], message: 'invalid cursor' }] });
     }
 
-    const where: any = {};
-
-    if (parsed.data.action) where.action = parsed.data.action;
-    if (parsed.data.userId) where.userId = parsed.data.userId;
-    if (parsed.data.userHandle) where.userHandle = { contains: parsed.data.userHandle, mode: 'insensitive' };
-    if (parsed.data.actorUserId) where.actorUserId = parsed.data.actorUserId;
-    if (parsed.data.actorUserHandle) where.actorUserHandle = { contains: parsed.data.actorUserHandle, mode: 'insensitive' };
-    if (parsed.data.repoId) where.repoId = parsed.data.repoId;
-    if (parsed.data.subjectUserId) where.subjectUserId = parsed.data.subjectUserId;
-    if (parsed.data.subjectUserHandle) where.subjectUserHandle = { contains: parsed.data.subjectUserHandle, mode: 'insensitive' };
-
-    const and: any[] = [];
-
-    if (parsed.data.from || parsed.data.to) {
-      and.push({
-        createdAt: {
-          ...(parsed.data.from ? { gte: new Date(parsed.data.from) } : {}),
-          ...(parsed.data.to ? { lte: new Date(parsed.data.to) } : {})
-        }
-      });
-    }
-
-    if (decodedCursor) {
-      const cursorCreatedAt = new Date(decodedCursor.createdAt);
-      and.push({
-        OR: [
-          { createdAt: { lt: cursorCreatedAt } },
-          { createdAt: cursorCreatedAt, id: { lt: decodedCursor.id } }
-        ]
-      });
-    }
-
-    if (and.length > 0) where.AND = and;
+    const where = buildAdminWhere(parsed.data, decodedCursor, 'desc');
 
     const events = await app.prisma.auditEvent.findMany({
       where,
@@ -200,5 +225,78 @@ export async function registerAuditRoutes(app: FastifyInstance, opts: { rateLimi
     const nextCursor = hasMore && last ? encodeCursor({ id: last.id, createdAt: last.createdAt.toISOString() }) : null;
 
     return reply.send({ events: items, nextCursor });
+  });
+
+  // Admin export (NDJSON) for offline analysis (internal-key protected; exposed via admin-only web proxy).
+  app.get('/audit/admin/export', { config: { rateLimit: opts.rateLimit } }, async (req, reply) => {
+    if (!requireInternalKey(req as any, reply)) return;
+
+    const parsed = adminExportQuery.safeParse((req as any).query ?? {});
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'invalid_request', details: parsed.error.issues });
+    }
+
+    const maxRows = parsed.data.maxRows ?? 50000;
+    const batchSize = 1000;
+
+    const filename = `audit-admin-${new Date().toISOString().replace(/[:.]/g, '-')}.ndjson`;
+    reply
+      .header('content-type', 'application/x-ndjson; charset=utf-8')
+      .header('content-disposition', `attachment; filename="${filename}"`)
+      .header('cache-control', 'no-store')
+      .code(200);
+
+    reply.hijack();
+    const raw = reply.raw;
+
+    let remaining = maxRows;
+    let cursor: Cursor | null = null;
+
+    while (remaining > 0 && !raw.destroyed) {
+      const take = Math.min(batchSize, remaining);
+      const where = buildAdminWhere(parsed.data as any, cursor, 'asc');
+
+      const rows = await app.prisma.auditEvent.findMany({
+        where,
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        take,
+        select: {
+          id: true,
+          userId: true,
+          userHandle: true,
+          actorUserId: true,
+          actorUserHandle: true,
+          action: true,
+          repoId: true,
+          patId: true,
+          subjectUserId: true,
+          subjectUserHandle: true,
+          ip: true,
+          userAgent: true,
+          meta: true,
+          createdAt: true
+        }
+      });
+
+      if (rows.length === 0) break;
+
+      for (const e of rows) {
+        if (raw.destroyed) break;
+        const line =
+          JSON.stringify({
+            ...e,
+            createdAt: e.createdAt.toISOString()
+          }) + '\n';
+        await writeLine(raw, line);
+      }
+
+      remaining -= rows.length;
+      const last = rows[rows.length - 1];
+      cursor = { createdAt: last.createdAt.toISOString(), id: last.id };
+
+      if (rows.length < take) break;
+    }
+
+    if (!raw.destroyed) raw.end();
   });
 }
