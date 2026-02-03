@@ -52,6 +52,7 @@ export async function GET() {
       headers: {
         accept: "application/json",
         "x-internal-api-key": apiKey,
+        "x-internal-actor-user-id": me.id,
       },
       cache: "no-store",
     });
@@ -122,6 +123,7 @@ export async function POST(req: Request) {
         accept: "application/json",
         "content-type": "application/json",
         "x-internal-api-key": apiKey,
+        "x-internal-actor-user-id": me.id,
       },
       body: JSON.stringify(upstreamBody),
     });

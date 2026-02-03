@@ -33,9 +33,9 @@ function requireInternalKey(req: { headers: Record<string, any> }, reply: any): 
   return false;
 }
 
-export async function registerGrantRoutes(app: FastifyInstance) {
+export async function registerGrantRoutes(app: FastifyInstance, opts: { rateLimit: { max: number; timeWindow: string } }) {
   // List grants for a repo (used by Repo Members UI).
-  app.get('/grants', async (req, reply) => {
+  app.get('/grants', { config: { rateLimit: opts.rateLimit } }, async (req, reply) => {
     if (!requireInternalKey(req as any, reply)) return;
 
     const parsed = listQuery.safeParse((req as any).query ?? {});
@@ -60,7 +60,7 @@ export async function registerGrantRoutes(app: FastifyInstance) {
   });
 
   // Delete a grant for a given user+repo.
-  app.delete('/grants', async (req, reply) => {
+  app.delete('/grants', { config: { rateLimit: opts.rateLimit } }, async (req, reply) => {
     if (!requireInternalKey(req as any, reply)) return;
 
     const parsed = deleteQuery.safeParse((req as any).query ?? {});
@@ -116,7 +116,7 @@ export async function registerGrantRoutes(app: FastifyInstance) {
   });
 
   // Dev/admin helper: create or update a repo grant.
-  app.post<{ Body: CreateGrantBody }>('/grants', async (req, reply) => {
+  app.post<{ Body: CreateGrantBody }>('/grants', { config: { rateLimit: opts.rateLimit } }, async (req, reply) => {
     if (!requireInternalKey(req as any, reply)) return;
 
     const parsed = createGrantBody.safeParse(req.body);

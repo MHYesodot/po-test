@@ -61,6 +61,7 @@ export async function GET(req: Request) {
       headers: {
         accept: "application/json",
         "x-internal-api-key": apiKey,
+        "x-internal-actor-user-id": me.id,
       },
       cache: "no-store",
     });

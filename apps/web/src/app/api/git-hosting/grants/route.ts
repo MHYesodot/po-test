@@ -51,6 +51,10 @@ async function requireMe() {
   return prisma.user.findUnique({ where: { email }, select: { id: true, username: true } });
 }
 
+function withInternalActor(headers: Record<string, string>, me: { id: string }) {
+  return { ...headers, "x-internal-actor-user-id": me.id };
+}
+
 async function requireOwner(me: { id: string }, repoId: string): Promise<boolean> {
   const baseUrl = getGitHostingMetadataBaseUrl();
   let repo: GhRepo;
@@ -91,7 +95,7 @@ type UpstreamGrant = {
   repoId: string;
 };
 
-async function fetchUpstreamGrants(apiKey: string, repoId: string): Promise<UpstreamGrant[]> {
+async function fetchUpstreamGrants(apiKey: string, me: { id: string }, repoId: string): Promise<UpstreamGrant[]> {
   const upstream = new URL("/grants", getGhAuthBaseUrl());
   upstream.searchParams.set("repoId", repoId);
 
@@ -100,6 +104,7 @@ async function fetchUpstreamGrants(apiKey: string, repoId: string): Promise<Upst
     headers: {
       accept: "application/json",
       "x-internal-api-key": apiKey,
+      "x-internal-actor-user-id": me.id,
     },
     cache: "no-store",
   });
@@ -123,7 +128,7 @@ async function canManageMembers(me: { id: string }, repoId: string, apiKey: stri
   if (ownerId && ownerId === me.id) return true;
 
   try {
-    const grants = await fetchUpstreamGrants(apiKey, repoId);
+    const grants = await fetchUpstreamGrants(apiKey, me, repoId);
     const mine = grants.find((g) => g.userId === me.id);
     return Boolean(mine && (mine.role === "OWNER" || mine.role === "ADMIN"));
   } catch {
@@ -131,12 +136,15 @@ async function canManageMembers(me: { id: string }, repoId: string, apiKey: stri
   }
 }
 
-function getGhAuthHeaders(apiKey: string) {
-  return {
-    accept: "application/json",
-    "content-type": "application/json",
-    "x-internal-api-key": apiKey,
-  };
+function getGhAuthHeaders(apiKey: string, me: { id: string }) {
+  return withInternalActor(
+    {
+      accept: "application/json",
+      "content-type": "application/json",
+      "x-internal-api-key": apiKey,
+    },
+    me,
+  );
 }
 
 function getGhAuthInternalApiKeyOrThrow() {
@@ -168,7 +176,7 @@ export async function GET(req: Request) {
   }
 
   try {
-    const grants = await fetchUpstreamGrants(apiKey, parsed.data.repoId);
+    const grants = await fetchUpstreamGrants(apiKey, me, parsed.data.repoId);
     return NextResponse.json({ grants });
   } catch (err) {
     return NextResponse.json(
@@ -265,7 +273,7 @@ export async function POST(req: Request) {
   try {
     res = await fetch(url.toString(), {
       method: "POST",
-      headers: getGhAuthHeaders(apiKey),
+      headers: getGhAuthHeaders(apiKey, me),
       body: JSON.stringify(bodyWithActor),
     });
   } catch (err) {
@@ -319,6 +327,7 @@ export async function DELETE(req: Request) {
       headers: {
         accept: "application/json",
         "x-internal-api-key": apiKey,
+        "x-internal-actor-user-id": me.id,
       },
     });
   } catch (err) {

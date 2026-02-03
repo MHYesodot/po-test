@@ -19,6 +19,7 @@ import { registerGrantRoutes } from './routes/grants.js';
 import { registerPatRoutes } from './routes/pats.js';
 import { registerAuditRoutes } from './routes/audit.js';
 import { startAuditPruner } from './jobs/auditPruner.js';
+import { registerPrivilegedHardening } from './plugins/privilegedHardening.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -40,11 +41,20 @@ app.addHook('onClose', async (instance: FastifyInstance) => {
   await instance.prisma.$disconnect();
 });
 
+await registerPrivilegedHardening(app, env);
+
 await registerHealthRoutes(app);
-await registerGrantRoutes(app);
-await registerPatRoutes(app, { hmacSecret: env.PAT_HMAC_SECRET ?? env.AUTH_JWT_SECRET });
+await registerGrantRoutes(app, {
+  rateLimit: { max: env.PRIVILEGED_RATE_LIMIT_MAX_PER_MINUTE, timeWindow: '1 minute' }
+});
+await registerPatRoutes(app, {
+  hmacSecret: env.PAT_HMAC_SECRET ?? env.AUTH_JWT_SECRET,
+  rateLimit: { max: env.PRIVILEGED_RATE_LIMIT_MAX_PER_MINUTE, timeWindow: '1 minute' }
+});
 await registerAuthorizeRoutes(app, { jwtSecret: env.AUTH_JWT_SECRET, metadataBaseUrl: env.METADATA_BASE_URL });
-await registerAuditRoutes(app);
+await registerAuditRoutes(app, {
+  rateLimit: { max: env.PRIVILEGED_RATE_LIMIT_MAX_PER_MINUTE, timeWindow: '1 minute' }
+});
 
 startAuditPruner(app, env);
 

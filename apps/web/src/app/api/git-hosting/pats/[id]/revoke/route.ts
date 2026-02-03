@@ -42,6 +42,7 @@ export async function POST(_: Request, ctx: { params: Promise<{ id: string }> })
         accept: "application/json",
         "content-type": "application/json",
         "x-internal-api-key": apiKey,
+        "x-internal-actor-user-id": me.id,
       },
       body: JSON.stringify({ userId: me.id, userHandle: me.username }),
     });

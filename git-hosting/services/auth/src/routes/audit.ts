@@ -59,9 +59,9 @@ const adminListQuery = z.object({
   to: z.string().datetime().optional()
 });
 
-export async function registerAuditRoutes(app: FastifyInstance) {
+export async function registerAuditRoutes(app: FastifyInstance, opts: { rateLimit: { max: number; timeWindow: string } }) {
   // List audit events for a user (internal-key protected; exposed via web proxy).
-  app.get('/audit', async (req, reply) => {
+  app.get('/audit', { config: { rateLimit: opts.rateLimit } }, async (req, reply) => {
     if (!requireInternalKey(req as any, reply)) return;
 
     const parsed = listQuery.safeParse((req as any).query ?? {});
@@ -124,7 +124,7 @@ export async function registerAuditRoutes(app: FastifyInstance) {
   });
 
   // Admin/global list (internal-key protected; exposed via admin-only web proxy).
-  app.get('/audit/admin', async (req, reply) => {
+  app.get('/audit/admin', { config: { rateLimit: opts.rateLimit } }, async (req, reply) => {
     if (!requireInternalKey(req as any, reply)) return;
 
     const parsed = adminListQuery.safeParse((req as any).query ?? {});

@@ -126,7 +126,7 @@ services:
       GH_AUTH_JWT_SECRET: ${GH_AUTH_JWT_SECRET:-replace-me}
       GH_AUTH_ACCESS_TOKEN_TTL_SECONDS: 3600
 
-    command: sh -lc "npx prisma migrate deploy && npm run start"
+    command: sh -lc "node scripts/validate-runtime-env.mjs && npx prisma migrate deploy && npm run start"
     ports:
       - "3000:3000"
 
@@ -193,6 +193,7 @@ services:
       dockerfile: Dockerfile
     depends_on:
       - gh-postgres
+      - gh-redis
     environment:
       PORT: 7102
       LOG_LEVEL: info
@@ -201,6 +202,8 @@ services:
       AUTH_ACCESS_TOKEN_TTL_SECONDS: 3600
       INTERNAL_API_KEY: ${GH_AUTH_INTERNAL_API_KEY:-replace-me}
       PAT_HMAC_SECRET: ${GH_AUTH_JWT_SECRET:-replace-me}
+      REDIS_URL: "redis://gh-redis:6379"
+      PRIVILEGED_RATE_LIMIT_MAX_PER_MINUTE: ${GH_AUTH_PRIVILEGED_RATE_LIMIT_MAX_PER_MINUTE:-300}
       METADATA_BASE_URL: "http://gh-metadata:7101"
     command: sh -lc "npx prisma migrate deploy && npm run start"
 

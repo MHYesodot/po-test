@@ -41,8 +41,11 @@ const revokeBody = z.object({
 
 type RevokeBody = z.infer<typeof revokeBody>;
 
-export async function registerPatRoutes(app: FastifyInstance, opts: { hmacSecret: string }) {
-  app.post<{ Body: CreatePatBody }>('/pats', async (req, reply) => {
+export async function registerPatRoutes(
+  app: FastifyInstance,
+  opts: { hmacSecret: string; rateLimit: { max: number; timeWindow: string } }
+) {
+  app.post<{ Body: CreatePatBody }>('/pats', { config: { rateLimit: opts.rateLimit } }, async (req, reply) => {
     if (!requireInternalKey(req as any, reply)) return;
 
     const parsed = createPatBody.safeParse(req.body);
@@ -102,7 +105,7 @@ export async function registerPatRoutes(app: FastifyInstance, opts: { hmacSecret
     return reply.code(201).send({ token: rawToken, pat });
   });
 
-  app.get<{ Querystring: ListQuery }>('/pats', async (req, reply) => {
+  app.get<{ Querystring: ListQuery }>('/pats', { config: { rateLimit: opts.rateLimit } }, async (req, reply) => {
     if (!requireInternalKey(req as any, reply)) return;
 
     const parsed = listQuery.safeParse(req.query);
@@ -128,52 +131,56 @@ export async function registerPatRoutes(app: FastifyInstance, opts: { hmacSecret
     return reply.send({ pats });
   });
 
-  app.post<{ Params: RevokeParams; Body: RevokeBody }>('/pats/:id/revoke', async (req, reply) => {
-    if (!requireInternalKey(req as any, reply)) return;
+  app.post<{ Params: RevokeParams; Body: RevokeBody }>(
+    '/pats/:id/revoke',
+    { config: { rateLimit: opts.rateLimit } },
+    async (req, reply) => {
+      if (!requireInternalKey(req as any, reply)) return;
 
-    const parsedParams = revokeParams.safeParse(req.params);
-    const parsedBody = revokeBody.safeParse(req.body);
-    if (!parsedParams.success || !parsedBody.success) {
-      return reply.code(400).send({ error: 'invalid_request' });
-    }
+      const parsedParams = revokeParams.safeParse(req.params);
+      const parsedBody = revokeBody.safeParse(req.body);
+      if (!parsedParams.success || !parsedBody.success) {
+        return reply.code(400).send({ error: 'invalid_request' });
+      }
 
-    const existing = await app.prisma.personalAccessToken.findUnique({
-      where: { id: parsedParams.data.id },
-      select: { id: true, userId: true, name: true, scopes: true, revokedAt: true }
-    });
+      const existing = await app.prisma.personalAccessToken.findUnique({
+        where: { id: parsedParams.data.id },
+        select: { id: true, userId: true, name: true, scopes: true, revokedAt: true }
+      });
 
-    if (!existing || existing.userId !== parsedBody.data.userId) {
-      return reply.code(404).send({ error: 'not_found' });
-    }
+      if (!existing || existing.userId !== parsedBody.data.userId) {
+        return reply.code(404).send({ error: 'not_found' });
+      }
 
-    if (existing.revokedAt) {
+      if (existing.revokedAt) {
+        return reply.send({ ok: true });
+      }
+
+      await app.prisma.personalAccessToken.update({
+        where: { id: existing.id },
+        data: { revokedAt: new Date() }
+      });
+
+      // Best-effort audit.
+      try {
+        await app.prisma.auditEvent.create({
+          data: {
+            action: AuditAction.PAT_REVOKED,
+            userId: parsedBody.data.userId,
+            userHandle: parsedBody.data.userHandle,
+            actorUserId: parsedBody.data.userId,
+            actorUserHandle: parsedBody.data.userHandle,
+            patId: existing.id,
+            ip: typeof (req as any).ip === 'string' ? (req as any).ip : null,
+            userAgent: typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : null,
+            meta: { name: existing.name, scopes: existing.scopes }
+          }
+        });
+      } catch {
+        // ignore
+      }
+
       return reply.send({ ok: true });
     }
-
-    await app.prisma.personalAccessToken.update({
-      where: { id: existing.id },
-      data: { revokedAt: new Date() }
-    });
-
-    // Best-effort audit.
-    try {
-      await app.prisma.auditEvent.create({
-        data: {
-          action: AuditAction.PAT_REVOKED,
-          userId: parsedBody.data.userId,
-          userHandle: parsedBody.data.userHandle,
-          actorUserId: parsedBody.data.userId,
-          actorUserHandle: parsedBody.data.userHandle,
-          patId: existing.id,
-          ip: typeof (req as any).ip === 'string' ? (req as any).ip : null,
-          userAgent: typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : null,
-          meta: { name: existing.name, scopes: existing.scopes }
-        }
-      });
-    } catch {
-      // ignore
-    }
-
-    return reply.send({ ok: true });
-  });
+  );
 }
