@@ -97,6 +97,9 @@ export function AdminAuditPanel() {
   const [actorUserHandle, setActorUserHandle] = useState<string>("");
   const [repoId, setRepoId] = useState<string>("");
   const [subjectUserId, setSubjectUserId] = useState<string>("");
+  const [subjectUserHandle, setSubjectUserHandle] = useState<string>("");
+  const [fromLocal, setFromLocal] = useState<string>("");
+  const [toLocal, setToLocal] = useState<string>("");
 
   // Controlled apply (prevents refetch on each keystroke)
   const [appliedKey, setAppliedKey] = useState(0);
@@ -116,8 +119,19 @@ export function AdminAuditPanel() {
     if (actorUserHandle.trim()) qs.set("actorUserHandle", actorUserHandle.trim());
     if (repoId.trim()) qs.set("repoId", repoId.trim());
     if (subjectUserId.trim()) qs.set("subjectUserId", subjectUserId.trim());
+    if (subjectUserHandle.trim()) qs.set("subjectUserHandle", subjectUserHandle.trim());
+
+    // Next.js proxy expects RFC3339; datetime-local gives no timezone.
+    if (fromLocal.trim()) {
+      const d = new Date(fromLocal.trim());
+      if (!Number.isNaN(d.getTime())) qs.set("from", d.toISOString());
+    }
+    if (toLocal.trim()) {
+      const d = new Date(toLocal.trim());
+      if (!Number.isNaN(d.getTime())) qs.set("to", d.toISOString());
+    }
     return qs.toString();
-  }, [action, actorUserHandle, actorUserId, repoId, subjectUserId, userHandle, userId]);
+  }, [action, actorUserHandle, actorUserId, fromLocal, repoId, subjectUserHandle, subjectUserId, toLocal, userHandle, userId]);
 
   async function refresh() {
     setLoading(true);
@@ -258,6 +272,26 @@ export function AdminAuditPanel() {
           <label className="block">
             <div className="text-xs text-muted-foreground">Subject user ID</div>
             <input className="ui-input" value={subjectUserId} onChange={(e) => setSubjectUserId(e.target.value)} placeholder="subjectUserId" />
+          </label>
+
+          <label className="block">
+            <div className="text-xs text-muted-foreground">Subject handle (contains)</div>
+            <input
+              className="ui-input"
+              value={subjectUserHandle}
+              onChange={(e) => setSubjectUserHandle(e.target.value)}
+              placeholder="e.g. alice"
+            />
+          </label>
+
+          <label className="block">
+            <div className="text-xs text-muted-foreground">From</div>
+            <input className="ui-input" type="datetime-local" value={fromLocal} onChange={(e) => setFromLocal(e.target.value)} />
+          </label>
+
+          <label className="block">
+            <div className="text-xs text-muted-foreground">To</div>
+            <input className="ui-input" type="datetime-local" value={toLocal} onChange={(e) => setToLocal(e.target.value)} />
           </label>
         </div>
 
