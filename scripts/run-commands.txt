@@ -1,0 +1,2 @@
+bash scripts/dev.sh
+chmod +x ./scripts/cloudflare_named_tunnel.sh && ./scripts/cloudflare_named_tunnel.sh codeza app.getcodeza.com

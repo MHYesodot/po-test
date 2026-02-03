@@ -23,7 +23,7 @@ export async function POST(_: Request, ctx: { params: Promise<{ id: string }> })
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  const me = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+  const me = await prisma.user.findUnique({ where: { email }, select: { id: true, username: true } });
   if (!me) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
@@ -43,7 +43,7 @@ export async function POST(_: Request, ctx: { params: Promise<{ id: string }> })
         "content-type": "application/json",
         "x-internal-api-key": apiKey,
       },
-      body: JSON.stringify({ userId: me.id }),
+      body: JSON.stringify({ userId: me.id, userHandle: me.username }),
     });
   } catch (err) {
     return NextResponse.json(

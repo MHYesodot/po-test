@@ -39,6 +39,48 @@ enum TokenScope {
   @@schema("auth")
 }
 
+enum AuditAction {
+  PAT_CREATED
+  PAT_REVOKED
+  GRANT_UPSERTED
+  GRANT_REVOKED
+
+  @@schema("auth")
+}
+
+model AuditEvent {
+  id String @id @default(cuid())
+
+  // Subject (the user this event is about). For self-actions, subject==actor.
+  userId String
+  userHandle String?
+
+  // Actor (who performed the action). For internal scripts, may be null.
+  actorUserId String?
+  actorUserHandle String?
+
+  action AuditAction
+
+  // Targets (optional)
+  repoId String?
+  patId String?
+  subjectUserId String?
+  subjectUserHandle String?
+
+  // Request context (best-effort)
+  ip String?
+  userAgent String?
+
+  // Structured metadata (best-effort)
+  meta Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([action, createdAt])
+  @@schema("auth")
+}
+
 model PersonalAccessToken {
   id        String      @id @default(cuid())
   userId    String

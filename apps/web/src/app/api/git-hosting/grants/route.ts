@@ -255,12 +255,18 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "invalid_request" }, { status: 400 });
   }
 
+  const bodyWithActor = {
+    ...bodyToSend,
+    actorUserId: me.id,
+    actorUserHandle: me.username,
+  };
+
   let res: Response;
   try {
     res = await fetch(url.toString(), {
       method: "POST",
       headers: getGhAuthHeaders(apiKey),
-      body: JSON.stringify(bodyToSend),
+      body: JSON.stringify(bodyWithActor),
     });
   } catch (err) {
     return NextResponse.json(
@@ -303,6 +309,8 @@ export async function DELETE(req: Request) {
   const upstream = new URL("/grants", getGhAuthBaseUrl());
   upstream.searchParams.set("repoId", parsed.data.repoId);
   upstream.searchParams.set("userId", parsed.data.userId);
+  upstream.searchParams.set("actorUserId", me.id);
+  if (me.username) upstream.searchParams.set("actorUserHandle", me.username);
 
   let res: Response;
   try {

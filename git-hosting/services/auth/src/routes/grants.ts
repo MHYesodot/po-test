@@ -1,13 +1,16 @@
 import type { FastifyInstance } from 'fastify';
-import crypto from 'node:crypto';
 import { z } from 'zod';
-import { RepoRole } from '@prisma/client';
+import { AuditAction, RepoRole } from '@prisma/client';
+
+import { checkInternalApiKey } from '../internalKey.js';
 
 const createGrantBody = z.object({
   userId: z.string().min(1),
   userHandle: z.string().min(1).max(50).optional(),
   repoId: z.string().min(1),
-  role: z.nativeEnum(RepoRole)
+  role: z.nativeEnum(RepoRole),
+  actorUserId: z.string().min(1).optional(),
+  actorUserHandle: z.string().min(1).max(50).optional()
 });
 
 type CreateGrantBody = z.infer<typeof createGrantBody>;
@@ -18,23 +21,16 @@ const listQuery = z.object({
 
 const deleteQuery = z.object({
   repoId: z.string().min(1),
-  userId: z.string().min(1)
+  userId: z.string().min(1),
+  actorUserId: z.string().min(1).optional(),
+  actorUserHandle: z.string().min(1).max(50).optional()
 });
 
 function requireInternalKey(req: { headers: Record<string, any> }, reply: any): boolean {
-  const expected = process.env.INTERNAL_API_KEY;
-  if (!expected) return true; // dev-friendly default
-  const provided = typeof req.headers['x-internal-api-key'] === 'string' ? req.headers['x-internal-api-key'].trim() : '';
-  if (provided && cryptoSafeEqual(provided, expected)) return true;
-  reply.code(401).send({ error: 'unauthorized' });
+  const res = checkInternalApiKey(req.headers);
+  if (res.ok) return true;
+  reply.code(401).send({ error: res.error });
   return false;
-}
-
-function cryptoSafeEqual(a: string, b: string): boolean {
-  const aBuf = Buffer.from(a, 'utf8');
-  const bBuf = Buffer.from(b, 'utf8');
-  if (aBuf.length !== bBuf.length) return false;
-  return crypto.timingSafeEqual(aBuf, bBuf);
 }
 
 export async function registerGrantRoutes(app: FastifyInstance) {
@@ -73,14 +69,43 @@ export async function registerGrantRoutes(app: FastifyInstance) {
     }
 
     try {
-      await app.prisma.repoGrant.delete({
+      const deleted = await app.prisma.repoGrant.delete({
         where: {
           userId_repoId: {
             userId: parsed.data.userId,
             repoId: parsed.data.repoId
           }
+        },
+        select: {
+          id: true,
+          userId: true,
+          userHandle: true,
+          repoId: true,
+          role: true
         }
       });
+
+      // Best-effort audit.
+      try {
+        await app.prisma.auditEvent.create({
+          data: {
+            action: AuditAction.GRANT_REVOKED,
+            userId: parsed.data.userId,
+            userHandle: deleted.userHandle,
+            actorUserId: parsed.data.actorUserId,
+            actorUserHandle: parsed.data.actorUserHandle,
+            repoId: parsed.data.repoId,
+            subjectUserId: deleted.userId,
+            subjectUserHandle: deleted.userHandle,
+            ip: typeof (req as any).ip === 'string' ? (req as any).ip : null,
+            userAgent: typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : null,
+            meta: { role: deleted.role }
+          }
+        });
+      } catch {
+        // ignore
+      }
+
       return reply.send({ ok: true });
     } catch (err: any) {
       if (err?.code === 'P2025') {
@@ -98,6 +123,16 @@ export async function registerGrantRoutes(app: FastifyInstance) {
     if (!parsed.success) {
       return reply.code(400).send({ error: 'invalid_request', details: parsed.error.issues });
     }
+
+    const before = await app.prisma.repoGrant.findUnique({
+      where: {
+        userId_repoId: {
+          userId: parsed.data.userId,
+          repoId: parsed.data.repoId
+        }
+      },
+      select: { role: true }
+    });
 
     const grant = await app.prisma.repoGrant.upsert({
       where: {
@@ -125,6 +160,30 @@ export async function registerGrantRoutes(app: FastifyInstance) {
         createdAt: true
       }
     });
+
+    // Best-effort audit.
+    try {
+      await app.prisma.auditEvent.create({
+        data: {
+          action: AuditAction.GRANT_UPSERTED,
+          userId: parsed.data.userId,
+          userHandle: parsed.data.userHandle,
+          actorUserId: parsed.data.actorUserId,
+          actorUserHandle: parsed.data.actorUserHandle,
+          repoId: parsed.data.repoId,
+          subjectUserId: parsed.data.userId,
+          subjectUserHandle: parsed.data.userHandle,
+          ip: typeof (req as any).ip === 'string' ? (req as any).ip : null,
+          userAgent: typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : null,
+          meta: {
+            beforeRole: before?.role ?? null,
+            role: parsed.data.role
+          }
+        }
+      });
+    } catch {
+      // ignore
+    }
 
     return reply.code(201).send({ grant });
   });

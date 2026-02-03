@@ -43,6 +43,18 @@ export default async function ProfileSettingsPage() {
         </Link>
       </div>
 
+      <div className="rounded-lg border border-border/60 bg-card p-4">
+        <div className="text-sm font-medium">Security</div>
+        <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
+          <Link href="/settings/access-tokens" className="ui-link">
+            Access tokens
+          </Link>
+          <Link href="/settings/security" className="ui-link">
+            Security activity
+          </Link>
+        </div>
+      </div>
+
       <form action={updateMyProfile} className="space-y-4">
         <label className="block">
           <span className="text-sm">Display name</span>

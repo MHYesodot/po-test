@@ -2,10 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { toast } from "@/lib/toast";
+
+type Scope = "REPO_READ" | "REPO_WRITE" | "REPO_ADMIN";
+
 type Pat = {
   id: string;
   name: string;
-  scopes: Array<"REPO_READ" | "REPO_WRITE" | "REPO_ADMIN">;
+  scopes: Scope[];
   createdAt: string;
   lastUsedAt: string | null;
   expiresAt: string | null;
@@ -28,7 +32,56 @@ export function PersonalAccessTokensPanel() {
   const [newName, setNewName] = useState("Codeza Git");
   const [newToken, setNewToken] = useState<string | null>(null);
 
-  const activeCount = useMemo(() => pats.filter((p) => !p.revokedAt).length, [pats]);
+  const [newScopes, setNewScopes] = useState<Scope[]>(["REPO_WRITE"]);
+  const [expiryPreset, setExpiryPreset] = useState<"never" | "7d" | "30d" | "90d" | "custom">("never");
+  const [customExpiryDate, setCustomExpiryDate] = useState<string>("");
+
+  const activeCount = useMemo(() => {
+    const now = Date.now();
+    return pats.filter((p) => {
+      if (p.revokedAt) return false;
+      if (p.expiresAt && new Date(p.expiresAt).getTime() <= now) return false;
+      return true;
+    }).length;
+  }, [pats]);
+
+  const newExpiresAt = useMemo(() => {
+    if (expiryPreset === "never") return undefined;
+    const now = Date.now();
+    if (expiryPreset === "7d") return new Date(now + 7 * 24 * 60 * 60 * 1000).toISOString();
+    if (expiryPreset === "30d") return new Date(now + 30 * 24 * 60 * 60 * 1000).toISOString();
+    if (expiryPreset === "90d") return new Date(now + 90 * 24 * 60 * 60 * 1000).toISOString();
+
+    // custom
+    const d = customExpiryDate.trim();
+    if (!d) return undefined;
+    // date input returns YYYY-MM-DD; convert to an RFC3339 datetime.
+    const asIso = new Date(`${d}T23:59:59.999Z`).toISOString();
+    return asIso;
+  }, [customExpiryDate, expiryPreset]);
+
+  const canCreate = useMemo(() => {
+    if (!newName.trim()) return false;
+    if (creating) return false;
+    if (!newScopes || newScopes.length === 0) return false;
+    if (expiryPreset === "custom" && !customExpiryDate.trim()) return false;
+    return true;
+  }, [creating, customExpiryDate, expiryPreset, newName, newScopes]);
+
+  function toggleScope(scope: Scope) {
+    setNewScopes((prev) => {
+      const set = new Set(prev);
+      if (set.has(scope)) set.delete(scope);
+      else set.add(scope);
+      return Array.from(set);
+    });
+  }
+
+  function getPatStatus(p: Pat): { label: "Active" | "Expired" | "Revoked"; kind: "ok" | "warn" | "bad" } {
+    if (p.revokedAt) return { label: "Revoked", kind: "bad" };
+    if (p.expiresAt && new Date(p.expiresAt).getTime() <= Date.now()) return { label: "Expired", kind: "warn" };
+    return { label: "Active", kind: "ok" };
+  }
 
   async function refresh() {
     setLoading(true);
@@ -63,7 +116,7 @@ export function PersonalAccessTokensPanel() {
       const res = await fetch("/api/git-hosting/pats", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name: newName, scopes: ["REPO_WRITE"] }),
+        body: JSON.stringify({ name: newName, scopes: newScopes, expiresAt: newExpiresAt }),
       });
       const data = (await res.json()) as CreateResponse;
       if (!res.ok || "error" in data) {
@@ -72,6 +125,7 @@ export function PersonalAccessTokensPanel() {
       }
 
       setNewToken(data.token);
+      toast("Token created (copy it now)", "success");
       await refresh();
     } catch {
       setError("Failed to create token");
@@ -90,6 +144,7 @@ export function PersonalAccessTokensPanel() {
         setError("Failed to revoke token");
         return;
       }
+      toast("Token revoked", "success");
       await refresh();
     } catch {
       setError("Failed to revoke token");
@@ -102,6 +157,7 @@ export function PersonalAccessTokensPanel() {
     if (!newToken) return;
     try {
       await navigator.clipboard.writeText(newToken);
+      toast("Copied", "success");
     } catch {
       // ignore
     }
@@ -124,14 +180,96 @@ export function PersonalAccessTokensPanel() {
             <input className="ui-input" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="e.g. Laptop" />
           </label>
 
+          <div className="grid gap-2 rounded-md border border-border/60 bg-background p-3">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="text-sm font-medium">Scopes</div>
+                <div className="text-xs text-muted-foreground">Pick the minimum needed (like GitHub/GitLab).</div>
+              </div>
+              <div className="text-xs text-muted-foreground">selected: {newScopes.length}</div>
+            </div>
+
+            <div className="grid gap-1">
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={newScopes.includes("REPO_READ")}
+                  onChange={() => toggleScope("REPO_READ")}
+                />
+                <span>
+                  <span className="font-medium">REPO_READ</span>
+                  <span className="block text-xs text-muted-foreground">Clone/fetch/pull.</span>
+                </span>
+              </label>
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={newScopes.includes("REPO_WRITE")}
+                  onChange={() => toggleScope("REPO_WRITE")}
+                />
+                <span>
+                  <span className="font-medium">REPO_WRITE</span>
+                  <span className="block text-xs text-muted-foreground">Push (git-receive-pack) and read.</span>
+                </span>
+              </label>
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={newScopes.includes("REPO_ADMIN")}
+                  onChange={() => toggleScope("REPO_ADMIN")}
+                />
+                <span>
+                  <span className="font-medium">REPO_ADMIN</span>
+                  <span className="block text-xs text-muted-foreground">Admin actions (future: members/settings).</span>
+                </span>
+              </label>
+            </div>
+
+            {newScopes.length === 0 ? <div className="text-xs text-red-600">Select at least one scope.</div> : null}
+          </div>
+
+          <div className="grid gap-2 rounded-md border border-border/60 bg-background p-3">
+            <div className="text-sm font-medium">Expiration</div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className="block">
+                <div className="text-xs text-muted-foreground">Preset</div>
+                <select className="ui-select" value={expiryPreset} onChange={(e) => setExpiryPreset(e.target.value as any)}>
+                  <option value="never">Never</option>
+                  <option value="7d">7 days</option>
+                  <option value="30d">30 days</option>
+                  <option value="90d">90 days</option>
+                  <option value="custom">Custom date</option>
+                </select>
+              </label>
+
+              <label className="block">
+                <div className="text-xs text-muted-foreground">Custom</div>
+                <input
+                  type="date"
+                  className="ui-input"
+                  value={customExpiryDate}
+                  onChange={(e) => setCustomExpiryDate(e.target.value)}
+                  disabled={expiryPreset !== "custom"}
+                />
+              </label>
+            </div>
+
+            <div className="text-xs text-muted-foreground">
+              {newExpiresAt ? `expires: ${new Date(newExpiresAt).toLocaleString()}` : "expires: never"}
+            </div>
+          </div>
+
           <div className="flex flex-wrap items-center gap-2">
-            <button className="ui-btn ui-btn-primary px-4" onClick={create} disabled={creating || !newName.trim()}>
+            <button className="ui-btn ui-btn-primary px-4" onClick={create} disabled={!canCreate}>
               {creating ? "Creating…" : "Create token"}
             </button>
             <button className="ui-button" onClick={refresh} disabled={loading}>
               Refresh
             </button>
-            <div className="text-xs text-muted-foreground">scope: REPO_WRITE</div>
+            <div className="text-xs text-muted-foreground">scopes: {newScopes.join(", ")}</div>
           </div>
 
           {newToken ? (
@@ -162,7 +300,19 @@ export function PersonalAccessTokensPanel() {
               <li key={p.id} className="rounded-md border border-border/60 bg-background px-3 py-2">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <div className="font-medium">{p.name}</div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="font-medium">{p.name}</div>
+                      {(() => {
+                        const s = getPatStatus(p);
+                        const cls =
+                          s.kind === "ok"
+                            ? "border border-border/60 bg-muted px-2 py-0.5 text-xs text-muted-foreground rounded-full"
+                            : s.kind === "warn"
+                              ? "rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-xs text-amber-700 dark:text-amber-400"
+                              : "rounded-full border border-red-500/20 bg-red-500/10 px-2 py-0.5 text-xs text-red-700 dark:text-red-400";
+                        return <span className={cls}>{s.label}</span>;
+                      })()}
+                    </div>
                     <div className="text-xs text-muted-foreground">
                       scopes: {p.scopes.join(", ")} • created: {new Date(p.createdAt).toLocaleString()}
                       {p.expiresAt ? ` • expires: ${new Date(p.expiresAt).toLocaleString()}` : ""}

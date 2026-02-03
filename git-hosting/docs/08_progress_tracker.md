@@ -71,10 +71,10 @@ Source of truth: `git-hosting/docs/tickets/120_auth_tokens_rbac.md`
 
 ### PAT UX parity
 - [x] Create/list/revoke PATs works via internal proxy (web)
-- [ ] PAT UI supports choosing scopes (READ/WRITE/ADMIN)
-- [ ] PAT UI supports expiry presets + custom date
-- [ ] PAT list shows status pills (Active/Expired/Revoked)
-- [ ] PAT revoke emits audit event
+- [x] PAT UI supports choosing scopes (READ/WRITE/ADMIN)
+- [x] PAT UI supports expiry presets + custom date
+- [x] PAT list shows status pills (Active/Expired/Revoked)
+- [x] PAT revoke emits audit event
 
 ### Repo collaborators / grants
 - [x] Owner grant is ensured best-effort for repo owner (web + auth fallback)
@@ -85,9 +85,14 @@ Source of truth: `git-hosting/docs/tickets/120_auth_tokens_rbac.md`
 - [x] RBAC smoke test: grant ADMIN => push OK; revoke => push denied
 
 ### Audit log
-- [ ] DB model + migration for `AuditEvent`
-- [ ] Emit audit events on PAT/grant/repo changes
-- [ ] Admin UI `/admin/audit`
+- [x] DB model + migration for `AuditEvent`
+- [x] Emit audit events on PAT + grants
+- [x] User UI: Security activity (`/settings/security`)
+- [ ] Emit audit events on repo changes
+- [x] Admin UI `/admin/audit`
+
+**Notes**
+- In production, `gh-auth` requires `INTERNAL_API_KEY` (enforced in env validation) for `/pats`, `/grants`, and `/audit*` endpoints.
 
 ### Security hardening
 - [ ] Brute-force protection on `/authorize` (Redis buckets)

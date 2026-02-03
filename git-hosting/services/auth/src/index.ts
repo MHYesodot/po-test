@@ -17,6 +17,7 @@ import { registerHealthRoutes } from './routes/health.js';
 import { registerAuthorizeRoutes } from './routes/authorize.js';
 import { registerGrantRoutes } from './routes/grants.js';
 import { registerPatRoutes } from './routes/pats.js';
+import { registerAuditRoutes } from './routes/audit.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -42,6 +43,7 @@ await registerHealthRoutes(app);
 await registerGrantRoutes(app);
 await registerPatRoutes(app, { hmacSecret: env.PAT_HMAC_SECRET ?? env.AUTH_JWT_SECRET });
 await registerAuthorizeRoutes(app, { jwtSecret: env.AUTH_JWT_SECRET, metadataBaseUrl: env.METADATA_BASE_URL });
+await registerAuditRoutes(app);
 
 await app.listen({ port: env.PORT, host: '0.0.0.0' });
 
