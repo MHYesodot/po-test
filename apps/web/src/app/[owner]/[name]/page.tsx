@@ -5,6 +5,7 @@ import { browseBlob, browseBranches, browseTree, type TreeEntry } from "@/lib/gh
 import { BranchSelector } from "@/components/BranchSelector";
 import { getInternalUserIdFromSession } from "@/lib/internalUser";
 import { RepoReadme } from "@/components/RepoReadme";
+import { RepoFilesTable } from "@/components/RepoFilesTable";
 
 export const runtime = "nodejs";
 
@@ -120,26 +121,7 @@ export default async function RepoHomePage({ params }: { params: Promise<{ owner
         {entries.length === 0 ? (
           <div className="px-4 py-6 text-sm text-muted-foreground">No files found.</div>
         ) : (
-          <ul className="divide-y divide-border/60">
-            {entries.map((e) => {
-              const isDir = e.type === "tree";
-              const href = isDir
-                ? `/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/-/tree/${encodeURIComponent(ref)}/${encodeURIComponent(e.name)}`
-                : `/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/-/blob/${encodeURIComponent(ref)}/${encodeURIComponent(e.name)}`;
-
-              return (
-                <li key={`${e.type}:${e.oid}:${e.name}`} className="px-4 py-3">
-                  <Link href={href} className="flex items-center justify-between gap-4">
-                    <div className="min-w-0">
-                      <div className="truncate font-medium">{e.name}</div>
-                      <div className="mt-0.5 text-xs text-muted-foreground">{isDir ? "directory" : "file"}</div>
-                    </div>
-                    <div className="hidden shrink-0 font-mono text-xs text-muted-foreground md:block">{e.oid.slice(0, 10)}</div>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+          <RepoFilesTable owner={owner} name={name} gitRef={ref} entries={entries} />
         )}
       </section>
 

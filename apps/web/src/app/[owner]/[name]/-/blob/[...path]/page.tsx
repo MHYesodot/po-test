@@ -114,9 +114,33 @@ export default async function RepoBlobPage({
         ) : blob.content == null ? (
           <div className="px-4 py-6 text-sm text-muted-foreground">File too large to display. Use “Download raw”.</div>
         ) : (
-          <pre className="overflow-auto px-4 py-4 text-sm leading-6">
-            <code>{blob.content}</code>
-          </pre>
+          <div className="overflow-auto">
+            <table className="w-full border-collapse font-mono text-sm leading-6">
+              <tbody>
+                {blob.content
+                  .replace(/\r\n/g, "\n")
+                  .split("\n")
+                  .map((line, idx) => {
+                    const n = idx + 1;
+                    const anchor = `L${n}`;
+                    return (
+                      <tr key={anchor} className="border-b border-border/40 last:border-0">
+                        <td
+                          className="sticky left-0 w-14 select-none bg-muted/40 px-3 py-0.5 text-right align-top text-xs text-muted-foreground"
+                        >
+                          <a id={anchor} href={`#${anchor}`} className="block tabular-nums hover:underline">
+                            {n}
+                          </a>
+                        </td>
+                        <td className="px-4 py-0.5 align-top">
+                          <span className="whitespace-pre">{line.length ? line : "\u00A0"}</span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
 
