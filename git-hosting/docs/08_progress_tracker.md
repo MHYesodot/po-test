@@ -217,6 +217,6 @@ Source: `git-hosting/docs/tickets/1000_billing_quotas.md`, `git-hosting/docs/tic
 
 2) **Rate limiting / abuse hardening**
   - [x] Storage-level rate limit plugin
-  - [ ] Cloudflare edge rules for `/git/*` (runbook: `git-hosting/docs/runbooks/cloudflare_git_edge_rules.md`)
+  - [x] Cloudflare edge rules for `/git/*` (Free plan: push rule created in dashboard; runbook: `git-hosting/docs/runbooks/cloudflare_git_edge_rules.md`, API script: `scripts/cloudflare_apply_git_ratelimits.sh`)
 
 3) **Optional: bake preflight into local dev** (run `bash scripts/preflight.sh` before `scripts/dev.sh`)

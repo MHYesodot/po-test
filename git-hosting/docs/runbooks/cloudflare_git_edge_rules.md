@@ -10,6 +10,18 @@ This is intentionally **path-based** (works even when the app and Git share the 
 - Git traffic goes through `https://<host>/git/...` (this repo’s design).
 - You have storage-side rate limiting enabled too (defense in depth): `git-hosting/services/storage/.env.example`.
 
+Optional (automation):
+
+- You can apply the rate limiting rules via API (instead of clicking in the dashboard): `scripts/cloudflare_apply_git_ratelimits.sh`.
+- Requires `CF_API_TOKEN` + `CF_ZONE_ID`.
+
+Plan note:
+
+- Cloudflare plan limits how many **Rate limiting rules** you can have per zone.
+  - **Free**: typically 1 rule → recommend **writes (push)** at the edge (doesn’t impact clone/fetch), and rely on storage-origin rate limiting for read/write.
+  - **Pro**: typically 2 rules → recommend **writes** + **missing-auth**.
+  - **Business/Enterprise**: you can usually run all three (reads/writes/missing-auth).
+
 ## 1) Cache rule (recommended)
 
 Git Smart HTTP responses should not be cached by the edge.
@@ -20,7 +32,7 @@ Create a **Cache Rule**:
 
 - **If incoming requests match**:
   - Expression:
-    - `http.request.uri.path starts_with "/git/"`
+    - `http.request.uri.path contains "/git/"`
 - **Then**:
   - Cache eligibility: **Bypass cache**
 
@@ -33,7 +45,7 @@ Create a **Rate limiting rule**:
 - Cloudflare Dashboard → your zone → **Security** → **WAF** → **Rate limiting rules** → **Create rule**
 
 - **Expression** (reads):
-  - `http.request.uri.path starts_with "/git/" and (http.request.method eq "GET" or http.request.method eq "HEAD")`
+  - `http.request.uri.path contains "/git/" and (http.request.method eq "GET" or http.request.method eq "HEAD")`
 - **Characteristics**:
   - By: **IP**
 - **Threshold** (starting point; tune with real traffic):
@@ -49,7 +61,7 @@ Why so high? A single `git clone` can generate many GETs (refs + pack negotiatio
 Create a second **Rate limiting rule**:
 
 - **Expression** (writes):
-  - `http.request.uri.path starts_with "/git/" and http.request.method eq "POST" and (ends_with(http.request.uri.path, "/git-receive-pack") or http.request.uri.query contains "service=git-receive-pack")`
+  - `http.request.method eq "POST" and http.request.uri.path contains "/git/" and http.request.uri.path contains "/git-receive-pack"`
 - **Characteristics**:
   - By: **IP**
 - **Threshold** (starting point):
@@ -67,9 +79,7 @@ Because this Git Hosting stack expects a PAT via `Authorization` for private rep
 Create a third **Rate limiting rule**:
 
 - Expression (missing/empty auth header):
-  - `http.request.uri.path starts_with "/git/" and (http.request.headers["authorization"][0] eq "")`
-  - If your Cloudflare UI rejects that syntax, try:
-    - `http.request.uri.path starts_with "/git/" and (not http.request.headers["authorization"][0])`
+  - `http.request.uri.path contains "/git/" and len(http.request.headers["authorization"]) eq 0`
 - Characteristics:
   - By: **IP**
 - Threshold (starting point):
@@ -89,7 +99,7 @@ Create a **WAF custom rule** (or add an exception in the rate limiting rule UI):
 - Cloudflare Dashboard → your zone → **Security** → **WAF** → **Custom rules** → **Create rule**
 
 - Expression:
-  - `(ip.src in {203.0.113.10 203.0.113.11}) and http.request.uri.path starts_with "/git/"`
+  - `(ip.src in {203.0.113.10 203.0.113.11}) and http.request.uri.path contains "/git/"`
 - Action:
   - Skip / Bypass (depending on Cloudflare UI)
 
@@ -106,10 +116,10 @@ Keep the allowlist short.
 
 ## Copy/paste (expressions)
 
-- Cache bypass: `http.request.uri.path starts_with "/git/"`
-- Rate limit (reads): `http.request.uri.path starts_with "/git/" and (http.request.method eq "GET" or http.request.method eq "HEAD")`
-- Rate limit (writes): `http.request.uri.path starts_with "/git/" and http.request.method eq "POST" and (ends_with(http.request.uri.path, "/git-receive-pack") or http.request.uri.query contains "service=git-receive-pack")`
-- Rate limit (missing auth): `http.request.uri.path starts_with "/git/" and (http.request.headers["authorization"][0] eq "")`
+- Cache bypass: `http.request.uri.path contains "/git/"`
+- Rate limit (reads): `http.request.uri.path contains "/git/" and (http.request.method eq "GET" or http.request.method eq "HEAD")`
+- Rate limit (writes): `http.request.method eq "POST" and http.request.uri.path contains "/git/" and http.request.uri.path contains "/git-receive-pack"`
+- Rate limit (missing auth): `http.request.uri.path contains "/git/" and len(http.request.headers["authorization"]) eq 0`
 
 Suggested starting thresholds:
 
