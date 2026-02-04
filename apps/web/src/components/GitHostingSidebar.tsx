@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type NavItem = {
   href: string;
@@ -12,6 +12,12 @@ type NavItem = {
 type NavSection = {
   title: string;
   items: NavItem[];
+};
+
+type RepoInfo = {
+  id: string;
+  name: string;
+  visibility: "PUBLIC" | "INTERNAL" | "PRIVATE";
 };
 
 function isActive(pathname: string, href: string): boolean {
@@ -29,7 +35,7 @@ function getRepoContext(pathname: string): { repoId: string; base: string } | nu
   return { repoId, base: `/git-hosting/repos/${repoId}` };
 }
 
-function buildSections(pathname: string, isAdmin: boolean): NavSection[] {
+function buildSections(pathname: string): NavSection[] {
   const repo = getRepoContext(pathname);
 
   const sections: NavSection[] = [
@@ -66,18 +72,17 @@ function buildSections(pathname: string, isAdmin: boolean): NavSection[] {
       ],
     });
   }
-
-  // Admin section stays visible for discoverability; behavior is handled in rendering.
-  void isAdmin;
   return sections;
 }
 
 function MobileGitMenu({
   sections,
   isAdmin,
+  repoInfo,
 }: {
   sections: NavSection[];
   isAdmin: boolean;
+  repoInfo: RepoInfo | null;
 }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
@@ -120,6 +125,13 @@ function MobileGitMenu({
             </div>
 
             <div className="h-[calc(100vh-3.5rem)] overflow-auto px-3 py-4">
+              {repoInfo ? (
+                <div className="mb-4 rounded-md border border-border/60 bg-card px-3 py-2">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Repo</div>
+                  <div className="mt-1 truncate text-sm font-semibold">{repoInfo.name}</div>
+                  <div className="mt-0.5 text-xs text-muted-foreground">{repoInfo.visibility}</div>
+                </div>
+              ) : null}
               <nav className="space-y-6">
                 {sections.map((section) => (
                   <div key={section.title}>
@@ -178,14 +190,59 @@ function MobileGitMenu({
 
 export function GitHostingSidebar({ isAdmin = false }: { isAdmin?: boolean }) {
   const pathname = usePathname();
-  const sections = useMemo(() => buildSections(pathname, isAdmin), [pathname, isAdmin]);
+  const sections = useMemo(() => buildSections(pathname), [pathname]);
+
+  const repoCtx = useMemo(() => getRepoContext(pathname), [pathname]);
+  const [repoInfo, setRepoInfo] = useState<RepoInfo | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      if (!repoCtx?.repoId) {
+        setRepoInfo(null);
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/git-hosting/repos/${encodeURIComponent(repoCtx.repoId)}`, {
+          headers: { accept: "application/json" },
+          cache: "no-store",
+        });
+        if (!res.ok) {
+          if (!cancelled) setRepoInfo(null);
+          return;
+        }
+
+        const data = (await res.json()) as { repo?: RepoInfo };
+        const repo = data?.repo;
+        if (!cancelled && repo && typeof repo.name === "string") {
+          setRepoInfo(repo);
+        }
+      } catch {
+        if (!cancelled) setRepoInfo(null);
+      }
+    }
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [repoCtx?.repoId]);
 
   return (
     <>
-      <MobileGitMenu sections={sections} isAdmin={isAdmin} />
+      <MobileGitMenu sections={sections} isAdmin={isAdmin} repoInfo={repoInfo} />
 
       <aside className="fixed left-0 top-16 hidden h-[calc(100vh-4rem)] w-64 border-r border-border/60 bg-background/70 backdrop-blur sm:block">
         <div className="h-full overflow-auto px-3 py-5">
+          {repoInfo ? (
+            <div className="mb-4 rounded-md border border-border/60 bg-card px-3 py-2">
+              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Repo</div>
+              <div className="mt-1 truncate text-sm font-semibold">{repoInfo.name}</div>
+              <div className="mt-0.5 text-xs text-muted-foreground">{repoInfo.visibility}</div>
+            </div>
+          ) : null}
           <nav className="space-y-6">
             {sections.map((section) => (
               <div key={section.title}>

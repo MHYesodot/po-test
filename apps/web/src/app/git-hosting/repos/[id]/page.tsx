@@ -6,6 +6,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getGitHostingMetadataBaseUrl, getGitHostingRouterBaseUrl, type GhRepo, type GhRoute } from "@/lib/gitHosting";
 import { GitAccessTokenBox } from "@/components/GitAccessTokenBox";
+import { CopyToClipboardButton } from "@/components/CopyToClipboardButton";
 
 function getGhAuthBaseUrl() {
   return process.env.GH_AUTH_BASE_URL ?? "http://localhost:7102";
@@ -154,7 +155,15 @@ export default async function GitHostingRepoDetailsPage({ params }: { params: Pr
 
         <div className="mt-4 rounded-md border border-border/60 bg-background px-3 py-2">
           <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Clone</div>
-          <div className="mt-1 break-all font-mono text-xs">git clone {gitHttpPublic}</div>
+          <div className="mt-1 flex items-start justify-between gap-3">
+            <div className="break-all font-mono text-xs">git clone {gitHttpPublic}</div>
+            <CopyToClipboardButton
+              text={gitHttpPublic}
+              label="Copy URL"
+              copiedLabel="Copied"
+              className="ui-button shrink-0"
+            />
+          </div>
         </div>
 
         <GitAccessTokenBox repoId={repo.id} />
