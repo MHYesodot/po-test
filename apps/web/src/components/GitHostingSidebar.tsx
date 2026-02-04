@@ -132,6 +132,16 @@ function MobileGitMenu({
                   <div className="mt-0.5 text-xs text-muted-foreground">{repoInfo.visibility}</div>
                 </div>
               ) : null}
+
+              <div className="mb-4 px-1">
+                <Link
+                  href="/git-hosting/repos#create"
+                  className="ui-btn ui-btn-primary w-full"
+                  onClick={() => setOpen(false)}
+                >
+                  Create repo
+                </Link>
+              </div>
               <nav className="space-y-6">
                 {sections.map((section) => (
                   <div key={section.title}>
@@ -243,6 +253,12 @@ export function GitHostingSidebar({ isAdmin = false }: { isAdmin?: boolean }) {
               <div className="mt-0.5 text-xs text-muted-foreground">{repoInfo.visibility}</div>
             </div>
           ) : null}
+
+          <div className="mb-4 px-1">
+            <Link href="/git-hosting/repos#create" className="ui-btn ui-btn-primary w-full">
+              Create repo
+            </Link>
+          </div>
           <nav className="space-y-6">
             {sections.map((section) => (
               <div key={section.title}>

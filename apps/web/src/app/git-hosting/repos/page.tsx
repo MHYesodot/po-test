@@ -6,6 +6,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getGitHostingMetadataBaseUrl, type GhRepo } from "@/lib/gitHosting";
 import { SubmitButton } from "@/components/SubmitButton";
+import { GitCreateRepoAutofocus } from "@/components/GitCreateRepoAutofocus";
 import { createGitHostingRepo } from "@/app/git-hosting/actions";
 
 async function listMyRepos(userId: string): Promise<GhRepo[]> {
@@ -48,12 +49,13 @@ export default async function GitHostingReposPage() {
         </div>
       </div>
 
-      <div className="rounded-lg border border-border/60 bg-card p-4">
+      <div id="create-repo" className="rounded-lg border border-border/60 bg-card p-4">
+        <GitCreateRepoAutofocus />
         <div className="font-semibold">Create repo</div>
         <form action={createGitHostingRepo} className="mt-3 grid gap-3 sm:grid-cols-3">
           <label className="block sm:col-span-2">
             <span className="text-sm">Name</span>
-            <input name="name" className="ui-input" placeholder="e.g. my-repo" />
+            <input id="create-repo-name" name="name" className="ui-input" placeholder="e.g. my-repo" />
           </label>
 
           <label className="block">
