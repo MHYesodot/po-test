@@ -15,6 +15,7 @@ export type GhRepo = {
   id: string;
   ownerType: "USER" | "ORG";
   ownerId: string;
+  ownerHandle?: string | null;
   name: string;
   visibility: RepoVisibility;
   defaultBranch: string;

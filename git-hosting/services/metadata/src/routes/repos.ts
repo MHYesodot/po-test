@@ -28,11 +28,25 @@ const updateRepoBody = z
     name: z.string().min(1).max(200).optional(),
     visibility: repoVisibilitySchema.optional(),
     defaultBranch: z.string().min(1).max(200).optional(),
+    ownerType: ownerTypeSchema.optional(),
+    ownerId: z.string().min(1).optional(),
+    ownerHandle: z.union([z.string().min(1).max(100), z.null()]).optional(),
     actorUserId: z.string().min(1).optional(),
     actorUserHandle: z.string().min(1).max(100).optional()
   })
-  .refine((v) => !!(v.name || v.visibility || v.defaultBranch), {
-    message: 'at least one field is required'
+  .superRefine((v, ctx) => {
+    const hasAnyUpdate = Boolean(
+      v.name || v.visibility || v.defaultBranch || v.ownerType || v.ownerId || v.ownerHandle !== undefined
+    );
+    if (!hasAnyUpdate) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'at least one field is required' });
+    }
+
+    const touchesOwner = Boolean(v.ownerType || v.ownerId || v.ownerHandle !== undefined);
+    if (touchesOwner) {
+      if (!v.ownerType) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['ownerType'], message: 'required' });
+      if (!v.ownerId) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['ownerId'], message: 'required' });
+    }
   });
 
 type UpdateRepoBody = z.infer<typeof updateRepoBody>;
@@ -234,7 +248,10 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
         data: {
           ...(parsedBody.data.name ? { name: parsedBody.data.name } : {}),
           ...(parsedBody.data.visibility ? { visibility: parsedBody.data.visibility as any } : {}),
-          ...(parsedBody.data.defaultBranch ? { defaultBranch: parsedBody.data.defaultBranch } : {})
+          ...(parsedBody.data.defaultBranch ? { defaultBranch: parsedBody.data.defaultBranch } : {}),
+          ...(parsedBody.data.ownerType ? { ownerType: parsedBody.data.ownerType as any } : {}),
+          ...(parsedBody.data.ownerId ? { ownerId: parsedBody.data.ownerId } : {}),
+          ...(parsedBody.data.ownerHandle !== undefined ? { ownerHandle: parsedBody.data.ownerHandle } : {})
         }
       });
     } catch (err: any) {
@@ -259,12 +276,18 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
         payloadJson: JSON.stringify({
           before: {
             id: before.id,
+            ownerType: before.ownerType,
+            ownerId: before.ownerId,
+            ownerHandle: before.ownerHandle,
             name: before.name,
             visibility: before.visibility,
             defaultBranch: before.defaultBranch
           },
           after: {
             id: updated.id,
+            ownerType: updated.ownerType,
+            ownerId: updated.ownerId,
+            ownerHandle: updated.ownerHandle,
             name: updated.name,
             visibility: updated.visibility,
             defaultBranch: updated.defaultBranch
@@ -292,8 +315,22 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
       ip,
       userAgent,
       meta: {
-        before: { name: before.name, visibility: before.visibility, defaultBranch: before.defaultBranch },
-        after: { name: updated.name, visibility: updated.visibility, defaultBranch: updated.defaultBranch }
+        before: {
+          ownerType: before.ownerType,
+          ownerId: before.ownerId,
+          ownerHandle: before.ownerHandle,
+          name: before.name,
+          visibility: before.visibility,
+          defaultBranch: before.defaultBranch
+        },
+        after: {
+          ownerType: updated.ownerType,
+          ownerId: updated.ownerId,
+          ownerHandle: updated.ownerHandle,
+          name: updated.name,
+          visibility: updated.visibility,
+          defaultBranch: updated.defaultBranch
+        }
       }
     });
 

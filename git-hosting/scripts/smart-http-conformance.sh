@@ -368,6 +368,51 @@ NEW_GIT_URL="${STORAGE_HTTP_URL}/git/${OWNER_HANDLE}/${RENAMED}.git"
 expect_http_status_with_auth "${NEW_GIT_URL}/info/refs?service=git-upload-pack" "$PAT_READ_TOKEN" "200"
 expect_http_status_with_auth "${OLD_GIT_URL}/info/refs?service=git-upload-pack" "$PAT_READ_TOKEN" "200"
 
+echo "==> Conformance: transfer changes owner but keeps old URL working (alias)" >&2
+NEW_OWNER_HANDLE="${OWNER_HANDLE}-to"
+NEW_OWNER_ID="local-conf-${NEW_OWNER_HANDLE}"
+
+# Update owner in metadata
+curl -sS -X PATCH "${META_BASE_URL}/repos/${REPO_ID}" \
+  -H 'content-type: application/json' -H 'accept: application/json' \
+  --data "{\"ownerType\":\"USER\",\"ownerId\":\"${NEW_OWNER_ID}\",\"ownerHandle\":\"${NEW_OWNER_HANDLE}\"}" >/dev/null
+
+# Ensure storage has a pretty URL for the new owner (idempotent)
+set +e
+curl -sS -X POST "${STORAGE_HTTP_URL}/repos/${REPO_ID}/init" \
+  -H 'content-type: application/json' -H 'accept: application/json' \
+  --data "{\"ownerHandle\":\"${NEW_OWNER_HANDLE}\",\"name\":\"${RENAMED}\"}" >/dev/null
+set -e
+
+TRANSFER_NEW_URL="${STORAGE_HTTP_URL}/git/${NEW_OWNER_HANDLE}/${RENAMED}.git"
+
+echo "==> Creating PAT for new owner (REPO_WRITE)" >&2
+read -r PAT_NEW_OWNER_ID PAT_NEW_OWNER_TOKEN < <(create_pat_internal "$NEW_OWNER_ID" "$NEW_OWNER_HANDLE" '["REPO_WRITE"]' "conf-new-owner")
+[[ -n "$PAT_NEW_OWNER_TOKEN" ]] || fail "failed to create new owner PAT"
+
+echo "==> Ensuring OWNER grant for new owner" >&2
+auth_post_json_no_echo "/grants" "{\"userId\":\"${NEW_OWNER_ID}\",\"userHandle\":\"${NEW_OWNER_HANDLE}\",\"repoId\":\"${REPO_ID}\",\"role\":\"OWNER\"}"
+
+echo "==> Revoking old owner's explicit grant" >&2
+set +e
+curl -sS -X DELETE "${AUTH_BASE_URL}/grants?repoId=${REPO_ID}&userId=${OWNER_ID}" \
+  -H "accept: application/json" \
+  -H "x-internal-api-key: ${INTERNAL_KEY}" >/dev/null
+set -e
+
+echo "==> Conformance: new owner can access via new URL" >&2
+expect_http_status_with_auth "${TRANSFER_NEW_URL}/info/refs?service=git-upload-pack" "$PAT_NEW_OWNER_TOKEN" "200"
+
+echo "==> Conformance: new owner can still access via old URL (alias)" >&2
+expect_http_status_with_auth "${NEW_GIT_URL}/info/refs?service=git-upload-pack" "$PAT_NEW_OWNER_TOKEN" "200"
+expect_http_status_with_auth "${OLD_GIT_URL}/info/refs?service=git-upload-pack" "$PAT_NEW_OWNER_TOKEN" "200"
+
+echo "==> Conformance: old owner PAT is denied after transfer" >&2
+STATUS_OLD_OWNER=$(curl -sS -o /dev/null -w "%{http_code}" -H "authorization: $(basic_auth_header "codeza" "$PAT_READ_TOKEN")" "${TRANSFER_NEW_URL}/info/refs?service=git-upload-pack")
+if [[ "$STATUS_OLD_OWNER" != "401" && "$STATUS_OLD_OWNER" != "403" ]]; then
+  fail "expected 401/403 for old owner after transfer, got $STATUS_OLD_OWNER"
+fi
+
 echo "==> Conformance: revoke write PAT denies subsequent access" >&2
 auth_post_json_no_echo "/pats/${PAT_WRITE_ID}/revoke" "{\"userId\":\"${OWNER_ID}\"}"
 

@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getGitHostingMetadataBaseUrl, type GhRepo } from "@/lib/gitHosting";
 import { GitRepoRenameForm } from "@/components/GitRepoRenameForm";
+import { GitRepoTransferForm } from "@/components/GitRepoTransferForm";
 
 async function getRepo(repoId: string): Promise<GhRepo> {
   const baseUrl = getGitHostingMetadataBaseUrl();
@@ -24,7 +25,7 @@ export default async function GitHostingRepoSettingsPage({ params }: { params: P
   const email = session?.user?.email;
   if (!email) redirect("/auth");
 
-  const me = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+  const me = await prisma.user.findUnique({ where: { email }, select: { id: true, username: true } });
   if (!me) redirect("/auth");
 
   const repo = await getRepo(id);
@@ -49,8 +50,13 @@ export default async function GitHostingRepoSettingsPage({ params }: { params: P
       </div>
 
       <div className="rounded-lg border border-border/60 bg-card p-4">
+        <div className="font-semibold">Transfer ownership</div>
+        <GitRepoTransferForm repoId={repo.id} currentOwnerHandle={me.username} />
+      </div>
+
+      <div className="rounded-lg border border-border/60 bg-card p-4">
         <div className="font-semibold">Danger zone</div>
-        <div className="mt-2 text-sm text-muted-foreground">Delete/transfer/archive will land here later (Phase 2).</div>
+        <div className="mt-2 text-sm text-muted-foreground">Delete/archive will land here later (Phase 2).</div>
       </div>
     </main>
   );
