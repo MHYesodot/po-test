@@ -67,7 +67,7 @@ Source of truth: `git-hosting/docs/tickets/100_git_https_ga.md`
 
 ### Rate limiting / abuse
 - [x] Storage-level rate limit plugin
-- [ ] Cloudflare edge rules for `/git/*`
+- [x] Cloudflare edge rules for `/git/*` (Free plan: push rule in dashboard + cache bypass rule enabled)
 
 **Blockers/Notes**
 - E2E (real domain) passed end-to-end: clone + commit + push.
@@ -212,15 +212,12 @@ Source: `git-hosting/docs/tickets/1000_billing_quotas.md`, `git-hosting/docs/tic
 ---
 
 ## Next task (הבא בתור, הכי קריטי)
+1) **Run Smart HTTP conformance (internal/local)**
+  - `bash git-hosting/scripts/smart-http-conformance.sh` (internal mode)
+  - Note: internal mode can now derive a stable local owner id from handle if `GH_CONF_OWNER_ID` is omitted.
 
-1) **Proxy forwards `range` header** (Phase 0 transport correctness)
+2) **Optional: bake preflight into local dev**
+  - Run `bash scripts/preflight.sh` before `bash scripts/dev.sh` (or wire it into `scripts/dev.sh`).
 
-2) **Rate limiting / abuse hardening**
-  - [x] Storage-level rate limit plugin
-  - [x] Cloudflare edge rules for `/git/*` (Free plan: push rule created in dashboard; runbook: `git-hosting/docs/runbooks/cloudflare_git_edge_rules.md`, API script: `scripts/cloudflare_apply_git_ratelimits.sh`)
-
-Optional follow-up
-
-- [x] Cache bypass for `/git/*` applied (API script: `scripts/cloudflare_apply_git_cache_bypass.sh`).
-
-3) **Optional: bake preflight into local dev** (run `bash scripts/preflight.sh` before `scripts/dev.sh`)
+3) **Security hygiene (recommended)**
+  - Revoke/rotate any Cloudflare API tokens that were pasted into terminal/chat during debugging.
