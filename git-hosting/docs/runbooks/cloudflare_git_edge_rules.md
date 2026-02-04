@@ -14,6 +14,7 @@ Optional (automation):
 
 - You can apply the rate limiting rules via API (instead of clicking in the dashboard): `scripts/cloudflare_apply_git_ratelimits.sh`.
 - Requires `CF_API_TOKEN` + `CF_ZONE_ID`.
+- You can also apply the cache bypass rule via API: `scripts/cloudflare_apply_git_cache_bypass.sh`.
 
 Plan note:
 

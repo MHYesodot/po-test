@@ -55,7 +55,7 @@ Source of truth: `git-hosting/docs/tickets/100_git_https_ga.md`
 - [x] Missing creds returns 401 + `WWW-Authenticate: Basic realm="Codeza Git"` (storage)
 - [x] Auth token extracted from Basic (password = PAT) (storage)
 - [x] Proxy streams POST bodies (`duplex: "half"`) (web)
-- [ ] Proxy forwards `range` header (if needed for some clients)
+- [x] Proxy forwards `range` / `if-range` headers (partial content support): `apps/web/src/app/git/[...path]/route.ts`
 
 ### E2E validation (must-have)
 - [x] Add git E2E harness script (`git-hosting/scripts/git-e2e.sh`) — validated (public domain run passed)
@@ -218,5 +218,9 @@ Source: `git-hosting/docs/tickets/1000_billing_quotas.md`, `git-hosting/docs/tic
 2) **Rate limiting / abuse hardening**
   - [x] Storage-level rate limit plugin
   - [x] Cloudflare edge rules for `/git/*` (Free plan: push rule created in dashboard; runbook: `git-hosting/docs/runbooks/cloudflare_git_edge_rules.md`, API script: `scripts/cloudflare_apply_git_ratelimits.sh`)
+
+Optional follow-up
+
+- Cache bypass for `/git/*` can be applied via API script: `scripts/cloudflare_apply_git_cache_bypass.sh`.
 
 3) **Optional: bake preflight into local dev** (run `bash scripts/preflight.sh` before `scripts/dev.sh`)
