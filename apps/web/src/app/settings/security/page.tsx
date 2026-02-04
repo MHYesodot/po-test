@@ -15,6 +15,9 @@ export default async function SecuritySettingsPage() {
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Security</h1>
         <div className="flex items-center gap-3">
+          <Link href="/git-hosting" className="ui-link text-sm">
+            Git Hosting
+          </Link>
           <Link href="/settings/access-tokens" className="ui-link text-sm">
             Access tokens
           </Link>

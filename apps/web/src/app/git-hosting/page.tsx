@@ -38,9 +38,6 @@ export default async function GitHostingPage() {
     <main className="max-w-4xl space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Git Hosting</h1>
-        <Link href="/" className="ui-link text-sm">
-          Back
-        </Link>
       </div>
 
       <p className="text-muted-foreground">GitHub/GitLab-style building blocks inside Codeza (control plane first).</p>

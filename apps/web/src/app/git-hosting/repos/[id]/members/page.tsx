@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { getServerSession } from "next-auth";
@@ -70,11 +69,7 @@ export default async function RepoMembersPage({ params }: { params: Promise<{ id
     return (
       <div className="mx-auto max-w-3xl p-6">
         <div className="text-lg font-semibold">Repo not found</div>
-        <div className="mt-4">
-          <Link className="underline" href="/git-hosting">
-            Back to Git Hosting
-          </Link>
-        </div>
+        <div className="mt-2 text-sm text-white/60">Use the Git sidebar to navigate back.</div>
       </div>
     );
   }
@@ -84,11 +79,7 @@ export default async function RepoMembersPage({ params }: { params: Promise<{ id
       <div className="mx-auto max-w-3xl p-6">
         <div className="text-lg font-semibold">Forbidden</div>
         <div className="mt-2 text-sm text-white/60">Only OWNER or ADMIN can manage members.</div>
-        <div className="mt-4">
-          <Link className="underline" href={`/git-hosting/repos/${repoId}`}>
-            Back to repo
-          </Link>
-        </div>
+        <div className="mt-2 text-sm text-white/60">Use the Git sidebar to navigate.</div>
       </div>
     );
   }
@@ -99,14 +90,6 @@ export default async function RepoMembersPage({ params }: { params: Promise<{ id
         <div>
           <div className="text-sm text-white/60">Repo</div>
           <div className="text-2xl font-semibold">{repo.name}</div>
-        </div>
-        <div className="flex items-center gap-3">
-          <Link className="rounded-lg border border-white/10 px-3 py-2 text-sm" href={`/git-hosting/repos/${repoId}`}>
-            Repo
-          </Link>
-          <Link className="rounded-lg border border-white/10 px-3 py-2 text-sm" href="/git-hosting">
-            Git Hosting
-          </Link>
         </div>
       </div>
 

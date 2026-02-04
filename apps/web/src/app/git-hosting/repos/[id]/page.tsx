@@ -134,14 +134,6 @@ export default async function GitHostingRepoDetailsPage({ params }: { params: Pr
           <h1 className="text-2xl font-semibold">{repo.name}</h1>
           <div className="text-sm text-muted-foreground">{repo.visibility}</div>
         </div>
-        <div className="flex items-center gap-3">
-          <Link href={`/git-hosting/repos/${encodeURIComponent(repo.id)}/members`} className="ui-link text-sm">
-            Members
-          </Link>
-          <Link href="/git-hosting/repos" className="ui-link text-sm">
-            Back
-          </Link>
-        </div>
       </div>
 
       <div className="rounded-lg border border-border/60 bg-card p-4">

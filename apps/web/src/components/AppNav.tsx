@@ -286,7 +286,13 @@ export function AppNav({
                   );
                   if (it.href) {
                     return (
-                      <Link key={it.key} href={it.href} className={cn(base, cls)} aria-label={ariaLabel} title={ariaLabel}>
+                      <Link
+                        key={it.key}
+                        href={it.href}
+                        className={cn(base, cls)}
+                        aria-label={ariaLabel}
+                        title={ariaLabel}
+                      >
                         {iconEl}
                         {it.label}
                       </Link>
@@ -493,6 +499,26 @@ export function AppNav({
               >
                 Logout
               </button>
+            </div>
+
+            <div className="mt-5 border-t border-border/60 pt-4">
+              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Git Hosting
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-2 text-sm">
+                <Link href="/git-hosting" className="ui-link" onClick={() => setProfileOpen(false)}>
+                  Dashboard
+                </Link>
+                <Link href="/git-hosting/repos" className="ui-link" onClick={() => setProfileOpen(false)}>
+                  Repos
+                </Link>
+                <Link href="/settings/access-tokens" className="ui-link" onClick={() => setProfileOpen(false)}>
+                  Access tokens
+                </Link>
+                <Link href="/settings/security" className="ui-link" onClick={() => setProfileOpen(false)}>
+                  Security activity
+                </Link>
+              </div>
             </div>
 
             <div className="mt-5 border-t border-border/60 pt-4">

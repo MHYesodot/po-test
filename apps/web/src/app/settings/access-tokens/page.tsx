@@ -15,6 +15,9 @@ export default async function AccessTokensSettingsPage() {
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Access tokens</h1>
         <div className="flex items-center gap-3">
+          <Link href="/git-hosting" className="ui-link text-sm">
+            Git Hosting
+          </Link>
           <Link href="/settings/security" className="ui-link text-sm">
             Security
           </Link>

@@ -46,11 +46,6 @@ export default async function GitHostingReposPage() {
           <h1 className="text-2xl font-semibold">Git repos</h1>
           <div className="text-sm text-muted-foreground">Owner: @{me.username}</div>
         </div>
-        <div className="flex items-center gap-3">
-          <Link href="/git-hosting" className="ui-link text-sm">
-            Back
-          </Link>
-        </div>
       </div>
 
       <div className="rounded-lg border border-border/60 bg-card p-4">
