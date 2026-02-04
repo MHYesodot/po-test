@@ -74,7 +74,9 @@ await registerGitHttpRoutes(app, {
   rateLimit:
     env.RATE_LIMIT_ENABLED
       ? {
-          max: env.RATE_LIMIT_MAX,
+          readMax: env.RATE_LIMIT_READ_MAX,
+          writeMax: env.RATE_LIMIT_WRITE_MAX,
+          missingAuthMax: env.RATE_LIMIT_MISSING_AUTH_MAX,
           timeWindow: env.RATE_LIMIT_TIME_WINDOW_MS
         }
       : null

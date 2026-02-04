@@ -16,6 +16,8 @@ Git Smart HTTP responses should not be cached by the edge.
 
 Create a **Cache Rule**:
 
+- Cloudflare Dashboard → your zone → **Caching** → **Cache Rules** → **Create rule**
+
 - **If incoming requests match**:
   - Expression:
     - `http.request.uri.path starts_with "/git/"`
@@ -27,6 +29,8 @@ Note: the app/storage already emit `Cache-Control: no-store`, but this makes the
 ## 2) Rate limit rule — reads (clone/fetch)
 
 Create a **Rate limiting rule**:
+
+- Cloudflare Dashboard → your zone → **Security** → **WAF** → **Rate limiting rules** → **Create rule**
 
 - **Expression** (reads):
   - `http.request.uri.path starts_with "/git/" and (http.request.method eq "GET" or http.request.method eq "HEAD")`
@@ -62,6 +66,8 @@ If you have trusted egress IPs (CI runners, office IPs), add an allowlist rule s
 
 Create a **WAF custom rule** (or add an exception in the rate limiting rule UI):
 
+- Cloudflare Dashboard → your zone → **Security** → **WAF** → **Custom rules** → **Create rule**
+
 - Expression:
   - `(ip.src in {203.0.113.10 203.0.113.11}) and http.request.uri.path starts_with "/git/"`
 - Action:
@@ -77,6 +83,17 @@ Keep the allowlist short.
   - `https://<host>/git-hosting/status`
 - Generate a PAT and run a push via the E2E harness:
   - `bash git-hosting/scripts/git-e2e.sh`
+
+## Copy/paste (expressions)
+
+- Cache bypass: `http.request.uri.path starts_with "/git/"`
+- Rate limit (reads): `http.request.uri.path starts_with "/git/" and (http.request.method eq "GET" or http.request.method eq "HEAD")`
+- Rate limit (writes): `http.request.uri.path starts_with "/git/" and http.request.method eq "POST" and (ends_with(http.request.uri.path, "/git-receive-pack") or http.request.uri.query contains "service=git-receive-pack")`
+
+Suggested starting thresholds:
+
+- Reads: `1200 / 60s` (mitigation 60s)
+- Writes: `120 / 60s` (mitigation 120s)
 
 ## Notes / gotchas
 

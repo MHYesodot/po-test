@@ -165,9 +165,17 @@ export async function registerGitHttpRoutes(
     authBaseUrl: string;
     requireAuth: boolean;
     allowPush: boolean;
-    rateLimit: { max: number; timeWindow: number } | null;
+    rateLimit: { readMax: number; writeMax: number; missingAuthMax: number; timeWindow: number } | null;
   }
 ) {
+  function isReceivePackRequest(req: FastifyRequest): boolean {
+    const rawUrl = req.raw.url ?? '';
+    const url = new URL(rawUrl, 'http://localhost');
+    if (url.searchParams.get('service') === 'git-receive-pack') return true;
+    // Match common endpoints used by git for pushes
+    return rawUrl.endsWith('/git-receive-pack') || rawUrl.includes('/git-receive-pack?');
+  }
+
   async function handlerByRepoId(
     req: FastifyRequest<{ Params: { repoId: string; '*': string } }>,
     reply: FastifyReply
@@ -482,7 +490,21 @@ export async function registerGitHttpRoutes(
   }
 
   // Git Smart HTTP endpoints
-  const gitRouteOpts = opts.rateLimit ? { config: { rateLimit: opts.rateLimit } } : undefined;
+  const gitRouteOpts =
+    opts.rateLimit
+      ? {
+          config: {
+            rateLimit: {
+              timeWindow: opts.rateLimit.timeWindow,
+              max: (req: FastifyRequest) => {
+                const hasAuth = typeof req.headers['authorization'] === 'string' && req.headers['authorization'].trim().length > 0;
+                if (!hasAuth) return opts.rateLimit!.missingAuthMax;
+                return isReceivePackRequest(req) ? opts.rateLimit!.writeMax : opts.rateLimit!.readMax;
+              }
+            }
+          }
+        }
+      : undefined;
 
   app.all('/git/:owner/:name.git', gitRouteOpts as any, handlerByOwnerName);
   app.all('/git/:owner/:name.git/*', gitRouteOpts as any, handlerByOwnerName);

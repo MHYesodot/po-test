@@ -10,7 +10,9 @@ const envSchema = z.object({
     .preprocess((v: unknown) => (typeof v === 'string' ? v.toLowerCase() : v), z.union([z.boolean(), z.enum(['true', 'false'])]))
     .default(true)
     .transform((v: boolean | 'true' | 'false') => (typeof v === 'boolean' ? v : v === 'true')),
-  RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(1200),
+  RATE_LIMIT_READ_MAX: z.coerce.number().int().min(1).default(1200),
+  RATE_LIMIT_WRITE_MAX: z.coerce.number().int().min(1).default(120),
+  RATE_LIMIT_MISSING_AUTH_MAX: z.coerce.number().int().min(1).default(60),
   RATE_LIMIT_TIME_WINDOW_MS: z.coerce.number().int().min(1000).default(60_000),
   RATE_LIMIT_ALLOWLIST: z.string().optional().default(''),
   REQUIRE_AUTH: z
