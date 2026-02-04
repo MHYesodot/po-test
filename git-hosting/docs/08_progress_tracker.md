@@ -90,6 +90,7 @@ Source of truth: `git-hosting/docs/tickets/120_auth_tokens_rbac.md`
 - [x] User UI: Security activity (`/settings/security`)
 - [ ] Emit audit events on repo changes
 - [x] Admin UI `/admin/audit`
+- [x] Admin export: streaming NDJSON/JSONL download + filters/presets
 
 **Notes**
 - `gh-auth` requires `INTERNAL_API_KEY` (enforced in env validation) for `/pats`, `/grants`, and `/audit*` endpoints.
@@ -200,9 +201,7 @@ Source: `git-hosting/docs/tickets/1000_billing_quotas.md`, `git-hosting/docs/tic
 
 ## Next task (הבא בתור, הכי קריטי)
 
-1) **PAT UX parity (scopes + expiry)**
-
-2) **Runbook review (VS Code Git creds)**
+1) **Runbook review (VS Code Git creds)**
   - Review/approve: `git-hosting/docs/runbooks/vscode_git_credentials.md`
 
-3) **Conformance regression tests (Smart HTTP)**
+2) **Conformance regression tests (Smart HTTP)**

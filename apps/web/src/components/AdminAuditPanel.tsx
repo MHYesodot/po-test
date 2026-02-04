@@ -205,12 +205,23 @@ export function AdminAuditPanel() {
 
     const url = `/api/git-hosting/audit/admin/export?${qs.toString()}`;
     try {
-      const a = document.createElement("a");
-      a.href = url;
-      a.rel = "noreferrer";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
+      const iframeId = "audit_export_download_iframe";
+      let iframe = document.getElementById(iframeId) as HTMLIFrameElement | null;
+      if (!iframe) {
+        iframe = document.createElement("iframe");
+        iframe.id = iframeId;
+        iframe.style.display = "none";
+        iframe.style.width = "0";
+        iframe.style.height = "0";
+        iframe.setAttribute("aria-hidden", "true");
+        document.body.appendChild(iframe);
+      }
+      iframe.src = url;
+
+      // No reliable browser signal for download completion; best-effort UX.
+      window.setTimeout(() => toast("Download started", "success"), 900);
+    } catch {
+      toast("Failed to start download", "error");
     } finally {
       window.setTimeout(() => setExporting(false), 1500);
     }
