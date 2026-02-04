@@ -66,7 +66,7 @@ Source of truth: `git-hosting/docs/tickets/100_git_https_ga.md`
 - [x] Validate `git push` succeeds for OWNER with PAT WRITE in prod-like env
 
 ### Rate limiting / abuse
-- [ ] Storage-level rate limit plugin
+- [x] Storage-level rate limit plugin
 - [ ] Cloudflare edge rules for `/git/*`
 
 **Blockers/Notes**
@@ -216,7 +216,7 @@ Source: `git-hosting/docs/tickets/1000_billing_quotas.md`, `git-hosting/docs/tic
 1) **Proxy forwards `range` header** (Phase 0 transport correctness)
 
 2) **Rate limiting / abuse hardening**
-  - Storage-level rate limit plugin
-  - Cloudflare edge rules for `/git/*`
+  - [x] Storage-level rate limit plugin
+  - [ ] Cloudflare edge rules for `/git/*` (runbook: `git-hosting/docs/runbooks/cloudflare_git_edge_rules.md`)
 
 3) **Optional: bake preflight into local dev** (run `bash scripts/preflight.sh` before `scripts/dev.sh`)

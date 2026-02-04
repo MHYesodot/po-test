@@ -64,6 +64,7 @@
 
 ### CZGIT-104-S2 (OPS) — Edge rate limits (Cloudflare)
 - **Deliverable**: config doc + ruleset for `/git/*`.
+- **Runbook**: `git-hosting/docs/runbooks/cloudflare_git_edge_rules.md`
 
 ## CZGIT-103 — Visibility & anonymous reads
 

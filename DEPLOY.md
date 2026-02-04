@@ -75,6 +75,10 @@ Notes:
 Proxy/tunnel note:
 - If you run behind Cloudflare Tunnel / reverse-proxy, set `AUTH_TRUST_HOST=true` so NextAuth can safely derive the origin from `X-Forwarded-Host` / `X-Forwarded-Proto`.
 
+Cloudflare security note (Git Hosting):
+- If you expose Git clone/push via `https://<host>/git/...`, apply edge cache-bypass + rate limiting rules for `/git/*`.
+- Runbook: `git-hosting/docs/runbooks/cloudflare_git_edge_rules.md`
+
 Update (2026-01-29):
 - `docker-compose.runmydocker.yml` now includes Neo4j (5 containers total) and removes the `minio-init` service.
 - The web app performs best-effort bucket creation + public-read policy via S3 API before uploading, so MinIO does not require a separate init container.
