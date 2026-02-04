@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { toast } from "@/lib/toast";
 
 type AuditAction = "PAT_CREATED" | "PAT_REVOKED" | "GRANT_UPSERTED" | "GRANT_REVOKED";
 
@@ -108,6 +109,7 @@ export function AdminAuditPanel() {
 
   // Export options
   const [exportMaxRows, setExportMaxRows] = useState<number>(50000);
+  const [exporting, setExporting] = useState(false);
 
   // Controlled apply (prevents refetch on each keystroke)
   const [appliedKey, setAppliedKey] = useState(0);
@@ -192,11 +194,26 @@ export function AdminAuditPanel() {
   }, [appliedKey]);
 
   function downloadJsonl() {
+    if (exporting) return;
+    setExporting(true);
+    toast("Starting JSONL download…", "info");
+
     const qs = new URLSearchParams(appliedQueryString);
     qs.delete("limit");
     qs.delete("cursor");
     qs.set("maxRows", String(exportMaxRows));
-    window.location.href = `/api/git-hosting/audit/admin/export?${qs.toString()}`;
+
+    const url = `/api/git-hosting/audit/admin/export?${qs.toString()}`;
+    try {
+      const a = document.createElement("a");
+      a.href = url;
+      a.rel = "noreferrer";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } finally {
+      window.setTimeout(() => setExporting(false), 1500);
+    }
   }
 
   function applyPreset(hoursBack: number) {
@@ -228,8 +245,8 @@ export function AdminAuditPanel() {
             <button className="ui-button" onClick={refresh} disabled={loading}>
               Refresh
             </button>
-            <button className="ui-btn ui-btn-secondary px-4" onClick={downloadJsonl} disabled={loading}>
-              Download JSONL
+            <button className="ui-btn ui-btn-secondary px-4" onClick={downloadJsonl} disabled={loading || exporting}>
+              {exporting ? "Preparing…" : "Download JSONL"}
             </button>
           </div>
         </div>
