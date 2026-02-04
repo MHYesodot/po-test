@@ -24,7 +24,17 @@ Cloudflare Git edge rules (copy/paste)
 - Mitigation timeout:
   120 seconds
 
-4) Optional allowlist rule (example)
+4) Rate limit rule — missing auth (recommended)
+- Expression (missing/empty auth header):
+  http.request.uri.path starts_with "/git/" and (http.request.headers["authorization"][0] eq "")
+- If the UI rejects that syntax, try:
+  http.request.uri.path starts_with "/git/" and (not http.request.headers["authorization"][0])
+- Suggested starting threshold:
+  60 requests per 60 seconds
+- Mitigation timeout:
+  300 seconds
+
+5) Optional allowlist rule (example)
 - Expression:
   (ip.src in {203.0.113.10 203.0.113.11}) and http.request.uri.path starts_with "/git/"
 

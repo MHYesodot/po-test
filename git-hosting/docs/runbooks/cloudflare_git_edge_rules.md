@@ -60,7 +60,27 @@ Create a second **Rate limiting rule**:
 
 Rationale: pushes are heavier and easier to abuse.
 
-## 4) Allowlist (optional)
+## 4) Rate limit rule — missing auth (recommended)
+
+Because this Git Hosting stack expects a PAT via `Authorization` for private repos, repeated unauthenticated hits to `/git/*` are usually either misconfiguration or abuse.
+
+Create a third **Rate limiting rule**:
+
+- Expression (missing/empty auth header):
+  - `http.request.uri.path starts_with "/git/" and (http.request.headers["authorization"][0] eq "")`
+  - If your Cloudflare UI rejects that syntax, try:
+    - `http.request.uri.path starts_with "/git/" and (not http.request.headers["authorization"][0])`
+- Characteristics:
+  - By: **IP**
+- Threshold (starting point):
+  - 60 requests per 60 seconds
+- Action:
+  - Block (HTTP 429)
+  - Mitigation timeout: 300 seconds
+
+Tip: keep this strict; legit Git clients should send `Authorization` once credentials are configured.
+
+## 5) Allowlist (optional)
 
 If you have trusted egress IPs (CI runners, office IPs), add an allowlist rule so they never hit edge rate limits.
 
@@ -75,7 +95,7 @@ Create a **WAF custom rule** (or add an exception in the rate limiting rule UI):
 
 Keep the allowlist short.
 
-## 5) Verification
+## 6) Verification
 
 - Confirm `/git/*` still works without logging into the web UI:
   - `curl -i https://<host>/git/<owner>/<repo>.git/info/refs?service=git-upload-pack`
@@ -89,11 +109,13 @@ Keep the allowlist short.
 - Cache bypass: `http.request.uri.path starts_with "/git/"`
 - Rate limit (reads): `http.request.uri.path starts_with "/git/" and (http.request.method eq "GET" or http.request.method eq "HEAD")`
 - Rate limit (writes): `http.request.uri.path starts_with "/git/" and http.request.method eq "POST" and (ends_with(http.request.uri.path, "/git-receive-pack") or http.request.uri.query contains "service=git-receive-pack")`
+- Rate limit (missing auth): `http.request.uri.path starts_with "/git/" and (http.request.headers["authorization"][0] eq "")`
 
 Suggested starting thresholds:
 
 - Reads: `1200 / 60s` (mitigation 60s)
 - Writes: `120 / 60s` (mitigation 120s)
+- Missing auth: `60 / 60s` (mitigation 300s)
 
 ## Notes / gotchas
 
