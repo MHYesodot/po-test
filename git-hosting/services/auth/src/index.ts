@@ -20,6 +20,7 @@ import { registerPatRoutes } from './routes/pats.js';
 import { registerAuditRoutes } from './routes/audit.js';
 import { startAuditPruner } from './jobs/auditPruner.js';
 import { registerPrivilegedHardening } from './plugins/privilegedHardening.js';
+import { getLoggerOptions } from './logger.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -30,9 +31,7 @@ declare module 'fastify' {
 const env = loadEnv(process.env);
 
 const app = Fastify({
-  logger: {
-    level: env.LOG_LEVEL
-  }
+  logger: getLoggerOptions(env.LOG_LEVEL)
 });
 
 app.decorate('prisma', createPrisma());

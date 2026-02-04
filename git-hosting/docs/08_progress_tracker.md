@@ -97,8 +97,10 @@ Source of truth: `git-hosting/docs/tickets/120_auth_tokens_rbac.md`
 - `gh-auth` requires `INTERNAL_API_KEY` (enforced in env validation) for `/pats`, `/grants`, and `/audit*` endpoints.
 
 ### Security hardening
-- [ ] Brute-force protection on `/authorize` (Redis buckets)
-- [ ] Log redaction tests (Authorization/PAT never logged)
+- [x] Brute-force protection on `/authorize` (rate limiting; Redis-backed when `REDIS_URL` is set)
+- [x] Log redaction tests (Authorization/PAT never logged):
+  - `git-hosting/services/auth`: `npm run -s log:redaction:check`
+  - `git-hosting/services/storage`: `npm run -s log:redaction:check`
 
 ---
 

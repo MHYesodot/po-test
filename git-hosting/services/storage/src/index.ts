@@ -5,13 +5,12 @@ import { loadEnv } from './env.js';
 import { registerHealthRoutes } from './routes/health.js';
 import { registerGitHttpRoutes } from './routes/git-http.js';
 import { registerRepoAdminRoutes } from './routes/repo-admin.js';
+import { getLoggerOptions } from './logger.js';
 
 const env = loadEnv(process.env);
 
 const app = Fastify({
-  logger: {
-    level: env.LOG_LEVEL
-  },
+  logger: getLoggerOptions(env.LOG_LEVEL),
   // Git pushes can exceed Fastify's small default body limit.
   // NOTE: requests for Git content-types are buffered by the parser in this Fastify version.
   bodyLimit: 256 * 1024 * 1024

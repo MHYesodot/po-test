@@ -79,6 +79,9 @@ jobs:
       - name: Typecheck
         run: npm exec -- tsc -p tsconfig.json --noEmit
 
+      - name: Log redaction check
+        run: npm run -s log:redaction:check
+
   gh-metadata-check:
     runs-on: ubuntu-latest
     defaults:
@@ -141,6 +144,9 @@ jobs:
 
       - name: Typecheck
         run: npm run -s typecheck
+
+      - name: Log redaction check
+        run: npm run -s log:redaction:check
 
   gh-provisioner-check:
     runs-on: ubuntu-latest

@@ -6,6 +6,7 @@
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
     "audit:prune": "tsx src/scripts/pruneAudit.ts",
+    "log:redaction:check": "tsx src/scripts/checkLogRedaction.ts",
     "postinstall": "prisma generate",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
