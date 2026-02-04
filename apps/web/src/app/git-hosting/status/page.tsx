@@ -107,9 +107,11 @@ export default async function GitHostingStatusPage() {
   return (
     <main className="max-w-3xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Git Hosting status</h1>
-        <div className="mt-1 text-sm text-muted-foreground">
-          Quick runtime checks for the Git Hosting control plane.
+        <div>
+          <h1 className="text-2xl font-semibold">Git Hosting status</h1>
+          <div className="mt-1 text-sm text-muted-foreground">
+            Quick runtime checks for the Git Hosting control plane.
+          </div>
         </div>
       </div>
 

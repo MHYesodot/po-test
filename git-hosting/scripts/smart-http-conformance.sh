@@ -346,6 +346,28 @@ echo "==> Conformance: push succeeds with REPO_WRITE" >&2
 (cd "$REPO_DIR" && echo "write-scope" > WRITE_SCOPE.md && git add WRITE_SCOPE.md && git commit -m "write scope" >/dev/null)
 run_git_push_expect_ok "$PAT_WRITE_TOKEN" "$REPO_DIR" "HEAD:refs/heads/conf-write-$(date +%s)" "$WORK/push_write.log"
 
+echo "==> Conformance: rename keeps old URL working (alias)" >&2
+OLD_GIT_URL="$GIT_URL"
+RENAMED="${REPO_NAME}-renamed"
+
+# Update canonical name in metadata
+curl -sS -X PATCH "${META_BASE_URL}/repos/${REPO_ID}" \
+  -H 'content-type: application/json' -H 'accept: application/json' \
+  --data "{\"name\":\"${RENAMED}\"}" >/dev/null
+
+# Ensure storage has a pretty URL for the new name (idempotent)
+set +e
+curl -sS -X POST "${STORAGE_HTTP_URL}/repos/${REPO_ID}/init" \
+  -H 'content-type: application/json' -H 'accept: application/json' \
+  --data "{\"ownerHandle\":\"${OWNER_HANDLE}\",\"name\":\"${RENAMED}\"}" >/dev/null
+set -e
+
+NEW_GIT_URL="${STORAGE_HTTP_URL}/git/${OWNER_HANDLE}/${RENAMED}.git"
+
+# Both old and new pretty URLs should resolve to the same repoId.
+expect_http_status_with_auth "${NEW_GIT_URL}/info/refs?service=git-upload-pack" "$PAT_READ_TOKEN" "200"
+expect_http_status_with_auth "${OLD_GIT_URL}/info/refs?service=git-upload-pack" "$PAT_READ_TOKEN" "200"
+
 echo "==> Conformance: revoke write PAT denies subsequent access" >&2
 auth_post_json_no_echo "/pats/${PAT_WRITE_ID}/revoke" "{\"userId\":\"${OWNER_ID}\"}"
 

@@ -16,7 +16,9 @@ export default async function GitHostingLayout({ children }: { children: React.R
     <>
       <GitHostingSidebar isAdmin={isAdmin} />
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="py-6 pb-24 sm:pl-64 sm:pb-6">{children}</div>
+        <div className="py-6 pb-24 sm:pl-64 sm:pb-6">
+          {children}
+        </div>
       </div>
     </>
   );

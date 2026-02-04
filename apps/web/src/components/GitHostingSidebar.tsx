@@ -7,6 +7,8 @@ import { useEffect, useMemo, useState } from "react";
 type NavItem = {
   href: string;
   label: string;
+  iconOnly?: boolean;
+  ariaLabel?: string;
 };
 
 type NavSection = {
@@ -58,10 +60,6 @@ function buildSections(pathname: string): NavSection[] {
       title: "Admin",
       items: [{ href: "/admin/audit", label: "Audit log" }],
     },
-    {
-      title: "Back",
-      items: [{ href: "/", label: "Back to Codeza" }],
-    },
   ];
 
   if (repo) {
@@ -70,6 +68,7 @@ function buildSections(pathname: string): NavSection[] {
       items: [
         { href: repo.base, label: "Overview" },
         { href: `${repo.base}/members`, label: "Members" },
+        { href: `${repo.base}/settings`, label: "Settings" },
       ],
     });
   }
@@ -165,6 +164,7 @@ function MobileGitMenu({
                                 : active
                                   ? "bg-muted text-foreground"
                                   : "text-muted-foreground hover:bg-muted/60 hover:text-foreground")
+                              + (item.iconOnly ? " w-10 justify-center" : "")
                             }
                             aria-current={active ? "page" : undefined}
                             aria-disabled={disabled ? true : undefined}
@@ -177,7 +177,16 @@ function MobileGitMenu({
                               setOpen(false);
                             }}
                           >
-                            <span className="truncate">{item.label}</span>
+                            {item.iconOnly ? (
+                              <>
+                                <span aria-hidden="true" className="text-base">
+                                  {item.label}
+                                </span>
+                                <span className="sr-only">{item.ariaLabel ?? item.label}</span>
+                              </>
+                            ) : (
+                              <span className="truncate">{item.label}</span>
+                            )}
                           </Link>
                         );
                       })}
@@ -281,9 +290,11 @@ export function GitHostingSidebar({ isAdmin = false }: { isAdmin?: boolean }) {
                             : active
                               ? "bg-muted text-foreground"
                               : "text-muted-foreground hover:bg-muted/60 hover:text-foreground")
+                          + (item.iconOnly ? " w-10 justify-center" : "")
                         }
                         aria-current={active ? "page" : undefined}
                         aria-disabled={disabled ? true : undefined}
+                        aria-label={item.iconOnly ? item.ariaLabel ?? item.label : undefined}
                         tabIndex={disabled ? -1 : undefined}
                         onClick={
                           disabled
@@ -293,7 +304,16 @@ export function GitHostingSidebar({ isAdmin = false }: { isAdmin?: boolean }) {
                             : undefined
                         }
                       >
-                        <span className="truncate">{item.label}</span>
+                        {item.iconOnly ? (
+                          <>
+                            <span aria-hidden="true" className="text-base">
+                              {item.label}
+                            </span>
+                            <span className="sr-only">{item.ariaLabel ?? item.label}</span>
+                          </>
+                        ) : (
+                          <span className="truncate">{item.label}</span>
+                        )}
                       </Link>
                     );
                   })}

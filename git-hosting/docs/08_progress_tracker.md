@@ -116,8 +116,8 @@ Source of truth: `git-hosting/docs/tickets/120_auth_tokens_rbac.md`
 ## Phase 2 — Repo lifecycle (rename/transfer/archive/delete)
 
 Source: `git-hosting/docs/tickets/140_repo_lifecycle.md`
-- [ ] Repo settings shell/tabs
-- [ ] Rename + aliases (metadata + storage mapping)
+- [x] Repo settings shell/tabs (`/git-hosting/repos/[id]/settings`)
+- [x] Rename + aliases (metadata rename + storage pretty-url init keeps old symlink)
 - [ ] Transfer ownership
 - [ ] Archive read-only enforcement
 - [ ] Soft delete + purge worker + UI danger zone
@@ -177,7 +177,7 @@ Source: `git-hosting/docs/tickets/500_ci.md`
 
 ## Phase 8 — Issues/Boards
 
-Source: `git-hosting/docs/tickets/600_issues_boards.md`
+Source: `git-hosting/docs/tickets/600_issues_boards.md`ye
 - [ ] Issues CRUD + labels + comments
 - [ ] Boards v1
 
@@ -212,12 +212,11 @@ Source: `git-hosting/docs/tickets/1000_billing_quotas.md`, `git-hosting/docs/tic
 ---
 
 ## Next task (הבא בתור, הכי קריטי)
-1) **Run Smart HTTP conformance (internal/local)**
-  - `bash git-hosting/scripts/smart-http-conformance.sh` (internal mode)
-  - Note: internal mode can now derive a stable local owner id from handle if `GH_CONF_OWNER_ID` is omitted.
+1) **Run Smart HTTP conformance (public/domain)**
+  - `bash git-hosting/scripts/run-smart-http-conformance-public.sh`
 
-2) **Optional: bake preflight into local dev**
-  - Run `bash scripts/preflight.sh` before `bash scripts/dev.sh` (or wire it into `scripts/dev.sh`).
+2) **Phase 2: Transfer ownership**
+  - Add metadata API + UI workflow for transferring a repo to another user/org.
 
 3) **Security hygiene (recommended)**
   - Revoke/rotate any Cloudflare API tokens that were pasted into terminal/chat during debugging.
