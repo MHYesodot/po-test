@@ -22,7 +22,7 @@
 
 ## Troubleshooting מהיר
 
-## איפה מוצאים את הערכים (ללא גישה לשרתים פנימיים)
+### איפה מוצאים את הערכים (ללא גישה לשרתים פנימיים)
 
 כדי לעבוד **רק מול הדומיין האמיתי**, אין צורך ב־`userId` או `internal api key`.
 
@@ -34,7 +34,11 @@
 
 1) צור repo דרך ה‑UI והעתק את ה‑Git URL.
 2) צור PAT עם `REPO_WRITE` והעתק אותו.
-3) הרץ:
+3) הרץ (מומלץ, לא מכניס token ל־history):
+
+`bash git-hosting/scripts/run-git-e2e-public.sh`
+
+או לחלופין (env vars):
 
 `GH_E2E_GIT_URL="https://app.getcodeza.com/git/<owner>/<repo>.git" GH_E2E_PAT_TOKEN="cz_pat_..." bash git-hosting/scripts/git-e2e.sh`
 
@@ -75,12 +79,30 @@
 **אם זה `libsecret`**:
 - השתמש ב־Passwords/Secrets (GNOME Keyring) וחפש `app.getcodeza.com` ומחק.
 
+#### macOS
+- Keychain Access → חפש `app.getcodeza.com` / `git:https://app.getcodeza.com` ומחק את הפריט.
+- אם אתה משתמש ב־`osxkeychain` helper:
+  - `printf "protocol=https\nhost=app.getcodeza.com\n\n" | git credential-osxkeychain erase`
+
+#### Windows
+- אם Git Credential Manager פעיל, אפשר למחוק דרך Windows Credential Manager:
+  - Control Panel → Credential Manager → Windows Credentials → חפש `app.getcodeza.com` ומחק.
+- או דרך CLI (GCM):
+  - `git credential-manager-core erase`
+    - Host: `app.getcodeza.com`
+    - Protocol: `https`
+
 #### VS Code
-- Command Palette → "Git: Remove Credentials" (אם זמין), או דרך keychain/credential helper.
+- VS Code משתמש ב־git המקומי וב־credential helper של המערכת.
+- אם VS Code ממשיך לשלוח token ישן — מחק credentials דרך המערכת (למעלה) ואז נסה שוב.
 
 ### 3) איך לוודא מה Git שולח בלי לחשוף token
 - `GIT_CURL_VERBOSE=1 git push ...`
   - שים לב לא להדביק output לשום מקום ציבורי; הוא עלול לכלול headers.
+
+### 4) בדיקות קונפורמנס (Regression) — מומלץ לפני פרודקשן
+- סוויטת בדיקות Smart HTTP (כולל READ/WRITE + revoke) מול הדומיין האמיתי:
+  - `bash git-hosting/scripts/run-smart-http-conformance-public.sh`
 
 ## איך לזהות 401 vs 403
 - **401**: חסר token / token לא תקין / token פג תוקף → Git יבקש סיסמה או ייכשל עם unauthorized.

@@ -60,13 +60,24 @@ function extractAccessToken(authHeader: unknown): string | null {
   return null;
 }
 
-async function authorizeOrThrow(opts: { authBaseUrl: string; token: string; repoId: string; action: 'repo.read' | 'repo.write' }) {
+async function authorizeOrThrow(opts: {
+  authBaseUrl: string;
+  token: string;
+  repoId: string;
+  action: 'repo.read' | 'repo.write';
+  forwardedFor?: string;
+  realIp?: string;
+  cfConnectingIp?: string;
+}) {
   const url = new URL('/authorize', opts.authBaseUrl);
   const resp = await request(url.toString(), {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      accept: 'application/json'
+      accept: 'application/json',
+      ...(opts.forwardedFor ? { 'x-forwarded-for': opts.forwardedFor } : {}),
+      ...(opts.realIp ? { 'x-real-ip': opts.realIp } : {}),
+      ...(opts.cfConnectingIp ? { 'cf-connecting-ip': opts.cfConnectingIp } : {})
     },
     body: JSON.stringify({
       accessToken: opts.token,
@@ -194,7 +205,15 @@ export async function registerGitHttpRoutes(
         return reply.code(401).send({ error: 'missing_token' });
       }
       try {
-        await authorizeOrThrow({ authBaseUrl: opts.authBaseUrl, token, repoId, action });
+        await authorizeOrThrow({
+          authBaseUrl: opts.authBaseUrl,
+          token,
+          repoId,
+          action,
+          forwardedFor: typeof req.headers['x-forwarded-for'] === 'string' ? req.headers['x-forwarded-for'] : undefined,
+          realIp: typeof req.headers['x-real-ip'] === 'string' ? req.headers['x-real-ip'] : undefined,
+          cfConnectingIp: typeof req.headers['cf-connecting-ip'] === 'string' ? req.headers['cf-connecting-ip'] : undefined
+        });
       } catch (err: any) {
         const status = typeof err?.statusCode === 'number' ? err.statusCode : 502;
         req.log?.info(
@@ -353,7 +372,15 @@ export async function registerGitHttpRoutes(
         return reply.code(401).send({ error: 'missing_token' });
       }
       try {
-        await authorizeOrThrow({ authBaseUrl: opts.authBaseUrl, token, repoId, action });
+        await authorizeOrThrow({
+          authBaseUrl: opts.authBaseUrl,
+          token,
+          repoId,
+          action,
+          forwardedFor: typeof req.headers['x-forwarded-for'] === 'string' ? req.headers['x-forwarded-for'] : undefined,
+          realIp: typeof req.headers['x-real-ip'] === 'string' ? req.headers['x-real-ip'] : undefined,
+          cfConnectingIp: typeof req.headers['cf-connecting-ip'] === 'string' ? req.headers['cf-connecting-ip'] : undefined
+        });
       } catch (err: any) {
         const status = typeof err?.statusCode === 'number' ? err.statusCode : 502;
         if (status === 401) reply.header('www-authenticate', 'Basic realm="Codeza Git"');

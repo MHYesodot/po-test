@@ -22,6 +22,10 @@ const envSchema = z.object({
   // Privileged internal endpoints (/pats, /grants, /audit*) rate limiting.
   PRIVILEGED_RATE_LIMIT_MAX_PER_MINUTE: z.coerce.number().int().min(1).max(10000).default(300),
 
+  // Public endpoint (/authorize) brute-force protection.
+  // Note: requests typically originate from gh-storage; keying uses forwarded client IP when available.
+  AUTHORIZE_RATE_LIMIT_MAX_PER_MINUTE: z.coerce.number().int().min(1).max(100000).default(1200),
+
   // Optional: if provided, PAT verification uses HMAC(secret, token) instead of raw SHA256(token).
   // If omitted, AUTH_JWT_SECRET is used.
   PAT_HMAC_SECRET: z.string().min(16).optional(),

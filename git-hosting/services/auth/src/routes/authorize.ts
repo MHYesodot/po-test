@@ -24,6 +24,21 @@ type Principal = {
   scopes?: TokenScope[];
 };
 
+function getForwardedClientIp(headers: Record<string, any>): string | null {
+  const cf = headers['cf-connecting-ip'];
+  if (typeof cf === 'string' && cf.trim()) return cf.trim();
+
+  const xri = headers['x-real-ip'];
+  if (typeof xri === 'string' && xri.trim()) return xri.trim();
+
+  const xff = headers['x-forwarded-for'];
+  if (typeof xff === 'string' && xff.trim()) {
+    const first = xff.split(',')[0]?.trim();
+    if (first) return first;
+  }
+  return null;
+}
+
 function patAllows(scopes: TokenScope[], action: AuthorizeBody['action']): boolean {
   const s = new Set(scopes);
   if (action === 'repo.read') return s.has(TokenScope.REPO_READ) || s.has(TokenScope.REPO_WRITE) || s.has(TokenScope.REPO_ADMIN);
@@ -64,8 +79,26 @@ async function ownerFallbackAllow(
   return { allow: false };
 }
 
-export async function registerAuthorizeRoutes(app: FastifyInstance, opts: { jwtSecret: string; metadataBaseUrl: string }) {
-  app.post<{ Body: AuthorizeBody }>('/authorize', async (req, reply) => {
+export async function registerAuthorizeRoutes(
+  app: FastifyInstance,
+  opts: { jwtSecret: string; metadataBaseUrl: string; rateLimit: { max: number; timeWindow: string } }
+) {
+  app.post<{ Body: AuthorizeBody }>(
+    '/authorize',
+    {
+      config: {
+        rateLimit: {
+          ...opts.rateLimit,
+          // Important: requests come from gh-storage, so req.ip is the storage service.
+          // Key by forwarded client IP when available, else fallback.
+          keyGenerator: (req: any) => {
+            const ip = getForwardedClientIp(req.headers as any) ?? req.ip;
+            return `${ip}:POST:/authorize`;
+          }
+        }
+      }
+    },
+    async (req, reply) => {
     const parsed = authorizeBody.safeParse(req.body);
     if (!parsed.success) {
       return reply.code(400).send({ error: 'invalid_request' });
@@ -210,5 +243,6 @@ export async function registerAuthorizeRoutes(app: FastifyInstance, opts: { jwtS
       );
     }
     return { allow: allowByGrant };
-  });
+    }
+  );
 }

@@ -51,7 +51,11 @@ await registerPatRoutes(app, {
   hmacSecret: env.PAT_HMAC_SECRET ?? env.AUTH_JWT_SECRET,
   rateLimit: { max: env.PRIVILEGED_RATE_LIMIT_MAX_PER_MINUTE, timeWindow: '1 minute' }
 });
-await registerAuthorizeRoutes(app, { jwtSecret: env.AUTH_JWT_SECRET, metadataBaseUrl: env.METADATA_BASE_URL });
+await registerAuthorizeRoutes(app, {
+  jwtSecret: env.AUTH_JWT_SECRET,
+  metadataBaseUrl: env.METADATA_BASE_URL,
+  rateLimit: { max: env.AUTHORIZE_RATE_LIMIT_MAX_PER_MINUTE, timeWindow: '1 minute' }
+});
 await registerAuditRoutes(app, {
   rateLimit: { max: env.PRIVILEGED_RATE_LIMIT_MAX_PER_MINUTE, timeWindow: '1 minute' }
 });

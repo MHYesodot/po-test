@@ -50,7 +50,7 @@ Source of truth: `git-hosting/docs/tickets/100_git_https_ga.md`
 
 ### E2E validation (must-have)
 - [x] Add git E2E harness script (`git-hosting/scripts/git-e2e.sh`) — validated (public domain run passed)
-- [ ] Add VS Code credential caching runbook (`git-hosting/docs/runbooks/vscode_git_credentials.md`) — file exists; needs review/approval
+- [x] Add VS Code credential caching runbook (`git-hosting/docs/runbooks/vscode_git_credentials.md`) — reviewed
   - Helper runner (prompts token safely): `git-hosting/scripts/run-git-e2e-public.sh`
 - [x] Add conformance regression tests (Smart HTTP): `git-hosting/scripts/smart-http-conformance.sh`
   - Public runner (prompts for PATs safely): `git-hosting/scripts/run-smart-http-conformance-public.sh`
@@ -202,7 +202,6 @@ Source: `git-hosting/docs/tickets/1000_billing_quotas.md`, `git-hosting/docs/tic
 
 ## Next task (הבא בתור, הכי קריטי)
 
-1) **Runbook review (VS Code Git creds)**
-  - Review/approve: `git-hosting/docs/runbooks/vscode_git_credentials.md`
+1) **Brute-force protection on `/authorize` (Redis buckets)**
 
-2) **Conformance regression tests (Smart HTTP)**
+2) **Log redaction tests (Authorization/PAT never logged)**

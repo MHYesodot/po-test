@@ -13,6 +13,10 @@ function filterRequestHeaders(headers: Headers) {
     "content-type",
     "content-length",
     "authorization",
+    // Client IP propagation for downstream logging/rate limiting
+    "x-forwarded-for",
+    "x-real-ip",
+    "cf-connecting-ip",
     // Git protocol v2 negotiation
     "git-protocol",
     // Some git clients use 100-continue for large pushes
