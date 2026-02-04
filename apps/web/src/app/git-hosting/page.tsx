@@ -45,6 +45,38 @@ export default async function GitHostingPage() {
         Use the Git sidebar to navigate (Repositories, Access tokens, Security activity, Admin audit).
       </div>
 
+      <div className="rounded-lg border border-border/60 bg-card p-4">
+        <div className="font-semibold">Getting started</div>
+        <ol className="mt-3 space-y-2 text-sm text-muted-foreground">
+          <li>
+            1) Create a repo: open <span className="font-medium text-foreground">Repositories</span> in the Git sidebar, then click <span className="font-medium text-foreground">Create repo</span>.
+          </li>
+          <li>
+            2) Open your repo details and copy the clone URL (use the <span className="font-medium text-foreground">Copy URL</span> button).
+          </li>
+          <li>
+            3) Generate a Personal Access Token (PAT) from the repo page (the PAT box can create + copy a token).
+          </li>
+          <li>
+            4) Clone and push using HTTPS:
+            <div className="mt-2 rounded-md border border-border/60 bg-background px-3 py-2 font-mono text-xs text-foreground">
+              git clone &lt;CLONE_URL&gt;
+              <br />
+              cd &lt;REPO&gt;
+              <br />
+              # when prompted for a password, paste the PAT
+              <br />
+              git push
+            </div>
+          </li>
+        </ol>
+        {!isAdmin ? (
+          <div className="mt-3 text-xs text-muted-foreground">
+            Admin audit requires <span className="font-mono">CODEZA_ADMIN_EMAILS</span> allowlist.
+          </div>
+        ) : null}
+      </div>
+
       <div className="grid gap-4 md:grid-cols-2">
         <div className="rounded-lg border border-border/60 bg-card p-4">
           <div className="font-semibold">Admin audit</div>

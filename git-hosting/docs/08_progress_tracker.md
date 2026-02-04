@@ -14,18 +14,27 @@
 ### Web (Next.js)
 - [x] Git reverse proxy תחת `/git/*`: `apps/web/src/app/git/[...path]/route.ts`
 - [x] `/git/*` מוגדר כ-public ללא redirect ל-login: `apps/web/src/middleware.ts`
+- [x] Git Hosting layout/sidebar (Git-only navigation; desktop + mobile menu):
+  - `apps/web/src/app/git-hosting/layout.tsx`
+  - `apps/web/src/components/GitHostingSidebar.tsx`
+- [x] Git Hosting landing page includes “Getting started” steps: `apps/web/src/app/git-hosting/page.tsx`
+- [x] Git Hosting Status page (health checks + troubleshooting): `apps/web/src/app/git-hosting/status/page.tsx`
 - [x] UI בסיסי ל־repos:
   - list/create: `apps/web/src/app/git-hosting/repos/page.tsx`
   - details + clone URL + token box: `apps/web/src/app/git-hosting/repos/[id]/page.tsx`
+  - copy clone URL button: `apps/web/src/components/CopyToClipboardButton.tsx`
+  - create deep-link autofocus (`/git-hosting/repos#create`): `apps/web/src/components/GitCreateRepoAutofocus.tsx`
 - [x] UI בסיסי ל־PATs (settings): `apps/web/src/app/settings/access-tokens/page.tsx` + `apps/web/src/components/PersonalAccessTokensPanel.tsx`
 - [x] Internal API proxies:
   - PATs: `apps/web/src/app/api/git-hosting/pats/route.ts`
   - revoke: `apps/web/src/app/api/git-hosting/pats/[id]/revoke/route.ts`
   - grants ensure: `apps/web/src/app/api/git-hosting/grants/route.ts`
+  - repo info (for sidebar repo context): `apps/web/src/app/api/git-hosting/repos/[id]/route.ts`
 
 ### Control plane services
 - [x] `metadata` repo CRUD + outbox event create: `git-hosting/services/metadata/src/routes/repos.ts`
 - [x] `router` route resolution + cache + best-effort init: `git-hosting/services/router/src/routes/route.ts`
+- [x] Health endpoints (`/healthz`) exist (metadata/router/auth)
 
 ### Data plane services
 - [x] `storage` Smart HTTP (git http-backend) + authz enforcement: `git-hosting/services/storage/src/routes/git-http.ts`
@@ -204,6 +213,10 @@ Source: `git-hosting/docs/tickets/1000_billing_quotas.md`, `git-hosting/docs/tic
 
 ## Next task (הבא בתור, הכי קריטי)
 
-1) **Brute-force protection on `/authorize` (Redis buckets)**
+1) **Proxy forwards `range` header** (Phase 0 transport correctness)
 
-2) **Log redaction tests (Authorization/PAT never logged)**
+2) **Rate limiting / abuse hardening**
+  - Storage-level rate limit plugin
+  - Cloudflare edge rules for `/git/*`
+
+3) **Optional: bake preflight into local dev** (run `bash scripts/preflight.sh` before `scripts/dev.sh`)

@@ -155,6 +155,24 @@ export default async function GitHostingStatusPage() {
         <div className="mt-2 text-sm text-muted-foreground">
           If something fails here, run the full check locally: <span className="font-mono">bash scripts/preflight.sh</span>
         </div>
+
+        <div className="mt-3 rounded-md border border-border/60 bg-background p-3">
+          <div className="text-sm font-medium">Services are OK but clone/push fails</div>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+            <li>
+              Use the repo’s HTTPS clone URL (it should point at the Router host shown above).
+            </li>
+            <li>
+              When Git prompts for a password, paste a Personal Access Token (PAT) — not your account password.
+            </li>
+            <li>
+              If you get <span className="font-mono">401</span>/<span className="font-mono">403</span>, confirm you’re a repo member and have the right role in the repo’s Members page.
+            </li>
+            <li>
+              If it hangs or times out, the Router may be reachable from the web app but not from your machine/network; verify you can reach the Router host directly.
+            </li>
+          </ul>
+        </div>
       </div>
     </main>
   );
