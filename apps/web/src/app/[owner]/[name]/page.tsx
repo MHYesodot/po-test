@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { browseBranches, browseTree, type TreeEntry } from "@/lib/ghBrowse";
+import { browseBlob, browseBranches, browseTree, type TreeEntry } from "@/lib/ghBrowse";
 import { BranchSelector } from "@/components/BranchSelector";
 import { getInternalUserIdFromSession } from "@/lib/internalUser";
+import { RepoReadme } from "@/components/RepoReadme";
 
 export const runtime = "nodejs";
 
@@ -49,6 +50,33 @@ export default async function RepoHomePage({ params }: { params: Promise<{ owner
   const entries = sortEntries(tree.entries);
   const ref = tree.ref;
 
+  const readmeCandidates = ["README.md", "README.MD", "README.markdown", "README"]; // simple, common set
+  let readme:
+    | { path: string; markdown: string }
+    | { path: string; unavailableReason: "missing" | "binary" | "too_large" }
+    | null = null;
+
+  for (const p of readmeCandidates) {
+    try {
+      const b = await browseBlob({ owner, name, ref, path: p, internalUserId });
+      if (b.isBinary) {
+        readme = { path: p, unavailableReason: "binary" };
+        break;
+      }
+      if (b.content == null) {
+        readme = { path: p, unavailableReason: "too_large" };
+        break;
+      }
+      if (p.toLowerCase().includes("readme") && (p.toLowerCase().endsWith(".md") || p.toLowerCase().endsWith(".markdown"))) {
+        readme = { path: p, markdown: b.content };
+        break;
+      }
+    } catch (err: unknown) {
+      if (getErrStatus(err) === 404) continue;
+      // ignore other errors
+    }
+  }
+
   return (
     <main className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -62,7 +90,15 @@ export default async function RepoHomePage({ params }: { params: Promise<{ owner
         </div>
 
         <div className="flex items-center gap-2">
-          {branches.length ? <BranchSelector owner={owner} name={name} currentRef={ref} branches={branches} /> : null}
+          {branches.length ? (
+            <BranchSelector owner={owner} name={name} currentRef={ref} branches={branches} target={{ kind: "tree" }} />
+          ) : null}
+          <Link className="ui-btn ui-btn-secondary" href={`/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/-/commits`}>
+            Commits
+          </Link>
+          <Link className="ui-btn ui-btn-secondary" href={`/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/-/branches`}>
+            Branches
+          </Link>
           <a
             className="ui-btn ui-btn-secondary"
             href={`/git/${encodeURIComponent(owner)}/${encodeURIComponent(name)}.git`}
@@ -106,6 +142,32 @@ export default async function RepoHomePage({ params }: { params: Promise<{ owner
           </ul>
         )}
       </section>
+
+      {readme && "markdown" in readme ? (
+        <RepoReadme owner={owner} name={name} gitRef={ref} readmePath={readme.path} markdown={readme.markdown} />
+      ) : readme && "unavailableReason" in readme ? (
+        <section className="rounded-lg border border-border/60 bg-card">
+          <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
+            <div className="text-sm font-semibold">README</div>
+            <Link
+              className="ui-link text-sm"
+              href={`/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/-/blob/${encodeURIComponent(ref)}/${readme.path
+                .split("/")
+                .map(encodeURIComponent)
+                .join("/")}`}
+            >
+              View file
+            </Link>
+          </div>
+          <div className="px-4 py-6 text-sm text-muted-foreground">
+            {readme.unavailableReason === "binary"
+              ? "README is binary; view raw/download."
+              : readme.unavailableReason === "too_large"
+                ? "README is too large to render; view file."
+                : "README not found."}
+          </div>
+        </section>
+      ) : null}
     </main>
   );
 }

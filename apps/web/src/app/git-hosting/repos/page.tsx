@@ -91,9 +91,14 @@ export default async function GitHostingReposPage() {
                   <div className="font-medium">{r.name}</div>
                   <div className="text-xs text-muted-foreground">{r.visibility} • {r.shardKey} • {r.primaryRegion}</div>
                 </div>
-                <Link href={`/git-hosting/repos/${r.id}`} className="ui-link text-sm">
-                  Details
-                </Link>
+                <div className="flex items-center gap-3">
+                  <Link href={`/${encodeURIComponent(me.username ?? "")}/${encodeURIComponent(r.name)}`} className="ui-link text-sm">
+                    Browse
+                  </Link>
+                  <Link href={`/git-hosting/repos/${r.id}`} className="ui-link text-sm">
+                    Details
+                  </Link>
+                </div>
               </li>
             ))}
           </ul>

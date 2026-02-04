@@ -1,6 +1,9 @@
 import { spawn } from 'node:child_process';
 
-function runGit(args: string[], opts: { gitDir: string; timeoutMs: number; maxBytes: number }): Promise<{ stdout: Buffer; stderr: string }> {
+function runGit(
+  args: string[],
+  opts: { gitDir: string; timeoutMs: number; maxBytes: number; allowTruncate?: boolean }
+): Promise<{ stdout: Buffer; stderr: string; truncated: boolean }> {
   return new Promise((resolve, reject) => {
     const child = spawn('git', ['--git-dir', opts.gitDir, ...args], {
       stdio: ['ignore', 'pipe', 'pipe']
@@ -10,6 +13,7 @@ function runGit(args: string[], opts: { gitDir: string; timeoutMs: number; maxBy
     let size = 0;
     let stderr = '';
     let timedOut = false;
+    let truncated = false;
 
     const timer = setTimeout(() => {
       timedOut = true;
@@ -20,6 +24,7 @@ function runGit(args: string[], opts: { gitDir: string; timeoutMs: number; maxBy
       if (timedOut) return;
       size += c.length;
       if (size > opts.maxBytes) {
+        truncated = true;
         child.kill('SIGKILL');
         return;
       }
@@ -39,9 +44,14 @@ function runGit(args: string[], opts: { gitDir: string; timeoutMs: number; maxBy
     child.on('close', (code) => {
       clearTimeout(timer);
       if (timedOut) return reject(Object.assign(new Error('git_timeout'), { code: 'TIMEOUT' }));
-      if (size > opts.maxBytes) return reject(Object.assign(new Error('git_output_too_large'), { code: 'OUTPUT_TOO_LARGE' }));
+      if (size > opts.maxBytes) {
+        if (opts.allowTruncate) {
+          return resolve({ stdout: Buffer.concat(chunks), stderr, truncated: true });
+        }
+        return reject(Object.assign(new Error('git_output_too_large'), { code: 'OUTPUT_TOO_LARGE' }));
+      }
       if (code !== 0) return reject(Object.assign(new Error(`git_failed:${stderr || code}`), { code: 'GIT_FAILED' }));
-      resolve({ stdout: Buffer.concat(chunks), stderr });
+      resolve({ stdout: Buffer.concat(chunks), stderr, truncated });
     });
   });
 }
@@ -200,6 +210,21 @@ export async function readBlobMeta(opts: { gitDir: string; ref: string; path: st
 export async function readBlobText(opts: { gitDir: string; oid: string; maxBytes: number }): Promise<Buffer> {
   const { stdout } = await runGit(['cat-file', '-p', opts.oid], { gitDir: opts.gitDir, timeoutMs: 5000, maxBytes: opts.maxBytes });
   return stdout;
+}
+
+export async function readCommitDiff(opts: {
+  gitDir: string;
+  oid: string;
+  maxBytes?: number;
+}): Promise<{ diff: string; truncated: boolean }> {
+  const maxBytes = Math.min(Math.max(opts.maxBytes ?? 1_500_000, 50_000), 5_000_000);
+  const res = await runGit(['show', '--pretty=format:', '--patch', '--no-color', opts.oid], {
+    gitDir: opts.gitDir,
+    timeoutMs: 10_000,
+    maxBytes,
+    allowTruncate: true
+  });
+  return { diff: res.stdout.toString('utf8'), truncated: res.truncated };
 }
 
 export function looksBinary(buf: Buffer): boolean {

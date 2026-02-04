@@ -62,7 +62,7 @@ export default async function RepoBranchesPage({
         </div>
 
         <div className="flex items-center gap-2">
-          <BranchSelector owner={owner} name={name} currentRef={data.defaultBranch} branches={data.branches} />
+          <BranchSelector owner={owner} name={name} currentRef={data.defaultBranch} branches={data.branches} target={{ kind: "tree" }} />
           <Link className="ui-btn ui-btn-secondary" href={`${base}/-/commits`}>
             View commits
           </Link>

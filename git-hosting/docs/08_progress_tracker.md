@@ -22,6 +22,7 @@
 - [x] UI בסיסי ל־repos:
   - list/create: `apps/web/src/app/git-hosting/repos/page.tsx`
   - details + clone URL + token box: `apps/web/src/app/git-hosting/repos/[id]/page.tsx`
+  - details page links into repo browser (Code/Commits/Branches)
   - copy clone URL button: `apps/web/src/components/CopyToClipboardButton.tsx`
   - create deep-link autofocus (`/git-hosting/repos#create`): `apps/web/src/components/GitCreateRepoAutofocus.tsx`
 - [x] UI בסיסי ל־PATs (settings): `apps/web/src/app/settings/access-tokens/page.tsx` + `apps/web/src/components/PersonalAccessTokensPanel.tsx`
@@ -129,11 +130,11 @@ Source: `git-hosting/docs/tickets/140_repo_lifecycle.md`
 
 Source: `git-hosting/docs/tickets/180_repo_browsing.md`
 - [x] URL scheme decision: GitLab-style `/<owner>/<repo>` with `/-/` for subpages
-- [x] Repo public pages (owner/repo) + visibility gating (PUBLIC/PRIVATE/INTERNAL) (MVP)
-- [ ] Branch selector + branches list
-- [ ] Commits list + commit detail + diff view
-- [x] Code browsing: tree view + file view + raw download (MVP)
-- [ ] README rendering (Markdown) + safe HTML sanitization
+- [x] Repo public pages (owner/repo) + visibility gating (PUBLIC/PRIVATE/INTERNAL)
+- [x] Branch selector preserves path + branches list
+- [x] Commits list + commit detail + diff view
+- [x] Code browsing: tree view + file view + raw download
+- [x] README rendering (Markdown) + safe sanitization + relative links/images
 - [ ] Tags list (+ optional lightweight releases)
 
 ---

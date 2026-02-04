@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { BranchSelector } from "@/components/BranchSelector";
-import { browseBranches, browseCommit } from "@/lib/ghBrowse";
+import { browseBranches, browseCommit, browseCommitDiff } from "@/lib/ghBrowse";
 import { getInternalUserIdFromSession } from "@/lib/internalUser";
 
 export const runtime = "nodejs";
@@ -52,6 +52,14 @@ export default async function RepoCommitPage({
     // ignore
   }
 
+  let diff: { text: string; truncated: boolean } | null = null;
+  try {
+    const d = await browseCommitDiff({ owner, name, oid, internalUserId });
+    diff = { text: d.diff, truncated: d.truncated };
+  } catch {
+    // ignore; still show commit metadata
+  }
+
   const base = `/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
   const commit = data.commit;
 
@@ -76,7 +84,15 @@ export default async function RepoCommitPage({
         </div>
 
         <div className="flex items-center gap-2">
-          {branches.length ? <BranchSelector owner={owner} name={name} currentRef={data.defaultBranch} branches={branches} /> : null}
+          {branches.length ? (
+            <BranchSelector
+              owner={owner}
+              name={name}
+              currentRef={data.defaultBranch}
+              branches={branches}
+              target={{ kind: "tree" }}
+            />
+          ) : null}
           <Link className="ui-btn ui-btn-secondary" href={`${base}/-/commits`}>
             Commits
           </Link>
@@ -134,6 +150,32 @@ export default async function RepoCommitPage({
           <pre className="whitespace-pre-wrap px-4 py-4 text-sm leading-6">{commit.body}</pre>
         </section>
       ) : null}
+
+      {diff ? (
+        <section className="rounded-lg border border-border/60 bg-card">
+          <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
+            <div className="text-sm font-semibold">Diff</div>
+            <div className="text-xs text-muted-foreground">
+              {diff.truncated ? "truncated" : ""}
+            </div>
+          </div>
+
+          {diff.truncated ? (
+            <div className="border-b border-border/60 px-4 py-3 text-xs text-muted-foreground">
+              Diff is too large; showing the first part.
+            </div>
+          ) : null}
+
+          <pre className="overflow-auto px-4 py-4 text-xs leading-5">
+            <code>{diff.text || "(no diff)"}</code>
+          </pre>
+        </section>
+      ) : (
+        <section className="rounded-lg border border-border/60 bg-card">
+          <div className="border-b border-border/60 px-4 py-3 text-sm font-semibold">Diff</div>
+          <div className="px-4 py-6 text-sm text-muted-foreground">Diff unavailable.</div>
+        </section>
+      )}
     </main>
   );
 }

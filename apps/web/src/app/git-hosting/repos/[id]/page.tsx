@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getServerSession } from "next-auth";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -89,13 +90,16 @@ export default async function GitHostingRepoDetailsPage({ params }: { params: Pr
   const email = session?.user?.email;
   if (!email) redirect("/auth");
 
-  const me = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+  const me = await prisma.user.findUnique({ where: { email }, select: { id: true, username: true } });
   if (!me) redirect("/auth");
 
   const repo = await getRepo(id);
   if (repo.ownerId !== me.id) {
     redirect("/git-hosting/repos");
   }
+
+  const ownerSlug = (repo.ownerHandle ?? me.username ?? "").trim();
+  const browseBaseHref = ownerSlug ? `/${encodeURIComponent(ownerSlug)}/${encodeURIComponent(repo.name)}` : null;
 
   // Best-effort: ensure owner has an explicit grant.
   // This supports repos created before we added the grant-upsert step.
@@ -165,6 +169,26 @@ export default async function GitHostingRepoDetailsPage({ params }: { params: Pr
             />
           </div>
         </div>
+
+        {browseBaseHref ? (
+          <div className="mt-4 rounded-md border border-border/60 bg-background px-3 py-2">
+            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Browse</div>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Link className="ui-btn ui-btn-secondary" href={browseBaseHref}>
+                Code
+              </Link>
+              <Link className="ui-btn ui-btn-secondary" href={`${browseBaseHref}/-/commits`}>
+                Commits
+              </Link>
+              <Link className="ui-btn ui-btn-secondary" href={`${browseBaseHref}/-/branches`}>
+                Branches
+              </Link>
+            </div>
+            <div className="mt-2 text-xs text-muted-foreground">
+              Tip: GitLab-style URLs under <span className="font-mono">/{ownerSlug}/{repo.name}/-/…</span>
+            </div>
+          </div>
+        ) : null}
 
         <GitAccessTokenBox repoId={repo.id} />
       </div>

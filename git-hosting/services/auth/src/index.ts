@@ -15,6 +15,7 @@ import { loadEnv } from './env.js';
 import { createPrisma } from './db.js';
 import { registerHealthRoutes } from './routes/health.js';
 import { registerAuthorizeRoutes } from './routes/authorize.js';
+import { registerAuthorizeInternalRoutes } from './routes/authorizeInternal.js';
 import { registerGrantRoutes } from './routes/grants.js';
 import { registerPatRoutes } from './routes/pats.js';
 import { registerAuditRoutes } from './routes/audit.js';
@@ -54,6 +55,10 @@ await registerAuthorizeRoutes(app, {
   jwtSecret: env.AUTH_JWT_SECRET,
   metadataBaseUrl: env.METADATA_BASE_URL,
   rateLimit: { max: env.AUTHORIZE_RATE_LIMIT_MAX_PER_MINUTE, timeWindow: '1 minute' }
+});
+await registerAuthorizeInternalRoutes(app, {
+  metadataBaseUrl: env.METADATA_BASE_URL,
+  rateLimit: { max: env.PRIVILEGED_RATE_LIMIT_MAX_PER_MINUTE, timeWindow: '1 minute' }
 });
 await registerAuditRoutes(app, {
   rateLimit: { max: env.PRIVILEGED_RATE_LIMIT_MAX_PER_MINUTE, timeWindow: '1 minute' }

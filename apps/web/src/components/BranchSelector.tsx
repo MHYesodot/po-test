@@ -5,6 +5,10 @@ import { useMemo, useState } from "react";
 
 export type BranchSelectorItem = { name: string; oid: string };
 
+export type BranchSelectorTarget =
+  | { kind: "tree"; path?: string }
+  | { kind: "blob"; path: string };
+
 function clsx(...parts: Array<string | false | null | undefined>) {
   return parts.filter(Boolean).join(" ");
 }
@@ -14,11 +18,13 @@ export function BranchSelector({
   name,
   currentRef,
   branches,
+  target,
 }: {
   owner: string;
   name: string;
   currentRef: string;
   branches: BranchSelectorItem[];
+  target?: BranchSelectorTarget;
 }) {
   const [query, setQuery] = useState("");
 
@@ -29,6 +35,19 @@ export function BranchSelector({
   }, [branches, query]);
 
   const base = `/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
+  const effectiveTarget: BranchSelectorTarget = target ?? { kind: "tree" };
+
+  function hrefFor(refName: string) {
+    const prefix = `${base}/-/${effectiveTarget.kind}/${encodeURIComponent(refName)}`;
+    const p = (effectiveTarget as any).path as string | undefined;
+    if (!p) return prefix;
+    const encoded = p
+      .split("/")
+      .filter(Boolean)
+      .map(encodeURIComponent)
+      .join("/");
+    return encoded ? `${prefix}/${encoded}` : prefix;
+  }
 
   return (
     <details className="relative">
@@ -62,7 +81,7 @@ export function BranchSelector({
             <ul className="space-y-1">
               {items.map((b) => {
                 const isActive = b.name === currentRef;
-                const href = `${base}/-/tree/${encodeURIComponent(b.name)}`;
+                const href = hrefFor(b.name);
                 return (
                   <li key={b.name}>
                     <Link

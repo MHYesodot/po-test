@@ -3,7 +3,7 @@ import { request } from 'undici';
 import { z } from 'zod';
 
 import { normalizeGitPath, repoBarePath, resolveRepoIdFromByName, validateRef } from '../git.js';
-import { listBranches, listCommits, looksBinary, readBlobMeta, readBlobText, readCommitDetail, readTree } from '../gitRead.js';
+import { listBranches, listCommits, looksBinary, readBlobMeta, readBlobText, readCommitDetail, readCommitDiff, readTree } from '../gitRead.js';
 
 function headerString(headers: Record<string, any>, key: string): string | null {
   const v = headers[key.toLowerCase()] ?? headers[key];
@@ -240,6 +240,41 @@ export async function registerBrowseRoutes(app: FastifyInstance, opts: { gitProj
         visibility: repo.visibility,
         defaultBranch: repo.defaultBranch,
         commit
+      });
+    }
+  );
+
+  app.get<{ Params: { owner: string; name: string }; Querystring: { oid?: string } }>(
+    '/by-name/:owner/:name/commit-diff',
+    async (req, reply) => {
+      const parsed = ownerNameParams.safeParse(req.params);
+      if (!parsed.success) return reply.code(400).send({ error: 'invalid_request' });
+
+      const oid = String(req.query.oid ?? '').trim();
+      if (!/^[0-9a-f]{7,40}$/i.test(oid)) return reply.code(400).send({ error: 'invalid_oid' });
+
+      const repoId = await resolveRepoIdFromByName(opts.gitProjectRoot, parsed.data.owner, parsed.data.name);
+      if (!repoId) return reply.code(404).send({ error: 'not_found' });
+
+      const repo = await authorizeReadOrThrow(app, {
+        authBaseUrl: opts.authBaseUrl,
+        internalApiKey: opts.internalApiKey,
+        repoId,
+        reqHeaders: req.headers as any
+      });
+
+      const gitDir = repoBarePath(opts.gitProjectRoot, repoId);
+      const { diff, truncated } = await readCommitDiff({ gitDir, oid });
+
+      return reply.send({
+        repoId,
+        owner: parsed.data.owner,
+        name: parsed.data.name,
+        visibility: repo.visibility,
+        defaultBranch: repo.defaultBranch,
+        oid,
+        truncated,
+        diff
       });
     }
   );

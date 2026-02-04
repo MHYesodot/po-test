@@ -83,8 +83,19 @@ export default async function RepoTreePage({
         </div>
 
         <div className="flex items-center gap-2">
-          {branches.length ? <BranchSelector owner={owner} name={name} currentRef={tree.ref} branches={branches} /> : null}
-          <Link className="ui-btn ui-btn-secondary" href={`${base}/-/commits?ref=${encodeURIComponent(tree.ref)}`}>
+          {branches.length ? (
+            <BranchSelector
+              owner={owner}
+              name={name}
+              currentRef={tree.ref}
+              branches={branches}
+              target={{ kind: "tree", path: treePath }}
+            />
+          ) : null}
+          <Link
+            className="ui-btn ui-btn-secondary"
+            href={`${base}/-/commits?ref=${encodeURIComponent(tree.ref)}${treePath ? `&path=${encodeURIComponent(treePath)}` : ""}`}
+          >
             Commits
           </Link>
         </div>

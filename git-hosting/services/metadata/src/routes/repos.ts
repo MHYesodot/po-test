@@ -155,18 +155,26 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
       });
     }
 
-    const repo = await app.prisma.repo.create({
-      data: {
-        ownerType: parsed.data.ownerType,
-        ownerId: parsed.data.ownerId,
-        ownerHandle: parsed.data.ownerHandle ?? null,
-        name: parsed.data.name,
-        visibility: (parsed.data.visibility ?? 'PRIVATE') as RepoVisibility,
-        // TODO: integrate placement algorithm + router
-        shardKey: 'shard-0',
-        primaryRegion: 'local'
-      } as any
-    });
+    let repo: any;
+    try {
+      repo = await app.prisma.repo.create({
+        data: {
+          ownerType: parsed.data.ownerType,
+          ownerId: parsed.data.ownerId,
+          ownerHandle: parsed.data.ownerHandle ?? null,
+          name: parsed.data.name,
+          visibility: (parsed.data.visibility ?? 'PRIVATE') as RepoVisibility,
+          // TODO: integrate placement algorithm + router
+          shardKey: 'shard-0',
+          primaryRegion: 'local'
+        } as any
+      });
+    } catch (err: any) {
+      if (err?.code === 'P2002') {
+        return reply.code(409).send({ error: 'conflict', message: 'repo name already exists for owner' });
+      }
+      throw err;
+    }
 
     const idempotencyKey = (req.headers['idempotency-key'] ?? req.headers['Idempotency-Key']) as
       | string

@@ -87,7 +87,9 @@ export default async function RepoCommitsPage({
         </div>
 
         <div className="flex items-center gap-2">
-          {branches.length ? <BranchSelector owner={owner} name={name} currentRef={data.ref} branches={branches} /> : null}
+          {branches.length ? (
+            <BranchSelector owner={owner} name={name} currentRef={data.ref} branches={branches} target={{ kind: "tree" }} />
+          ) : null}
           <Link className="ui-btn ui-btn-secondary" href={`${base}/-/branches`}>
             Branches
           </Link>

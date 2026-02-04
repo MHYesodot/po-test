@@ -1,6 +1,27 @@
 bash scripts/preflight.sh
+
 bash scripts/dev.sh
+
 chmod +x ./scripts/cloudflare_named_tunnel.sh && ./scripts/cloudflare_named_tunnel.sh codeza app.getcodeza.com
+
+# Deploy stack (copy/paste safe)
+
+# 1) Create an env file for deploy (once)
+cp -n apps/web/.env.example apps/web/.env
+
+# 2) Ensure apps/web/.env has at least:
+#    NEXTAUTH_URL="http://localhost:3000"
+#    NEXTAUTH_SECRET=...
+#    REALTIME_SECRET=...
+#    REALTIME_PUBLISH_SECRET=...
+#    NEXT_PUBLIC_REALTIME_WS_URL=...
+#    MINIO_PUBLIC_URL=...
+
+# 3) Bring up deploy compose using that env file
+docker compose --env-file apps/web/.env -f docker-compose.deploy.yml up -d --build gh-auth gh-browse web
+
+# If you want to force a clean restart:
+docker compose --env-file apps/web/.env -f docker-compose.deploy.yml up -d --build --force-recreate gh-auth gh-browse web
 
 # Git hosting verification (local/internal)
 # Requires: GH_AUTH_INTERNAL_API_KEY exported (same value as gh-auth INTERNAL_API_KEY)

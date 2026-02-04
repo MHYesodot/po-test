@@ -58,6 +58,8 @@ export default async function RepoBlobPage({
     parentPath ? "/" + parentPath.split("/").map(encodeURIComponent).join("/") : ""
   }`;
 
+  const base = `/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
+
   return (
     <main className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -71,7 +73,21 @@ export default async function RepoBlobPage({
         </div>
 
         <div className="flex items-center gap-2">
-          {branches.length ? <BranchSelector owner={owner} name={name} currentRef={blob.ref} branches={branches} /> : null}
+          {branches.length ? (
+            <BranchSelector
+              owner={owner}
+              name={name}
+              currentRef={blob.ref}
+              branches={branches}
+              target={{ kind: "blob", path: blob.path }}
+            />
+          ) : null}
+          <Link
+            className="ui-btn ui-btn-secondary"
+            href={`${base}/-/commits?ref=${encodeURIComponent(blob.ref)}&path=${encodeURIComponent(blob.path)}`}
+          >
+            History
+          </Link>
           <Link className="ui-btn ui-btn-secondary" href={parentHref}>
             Back to folder
           </Link>

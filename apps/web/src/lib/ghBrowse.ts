@@ -109,6 +109,19 @@ export const commitResponseSchema = z.object({
 
 export type CommitResponse = z.infer<typeof commitResponseSchema>;
 
+export const commitDiffResponseSchema = z.object({
+  repoId: z.string(),
+  owner: z.string(),
+  name: z.string(),
+  visibility: z.enum(["PUBLIC", "INTERNAL", "PRIVATE"]),
+  defaultBranch: z.string(),
+  oid: z.string(),
+  truncated: z.boolean(),
+  diff: z.string(),
+});
+
+export type CommitDiffResponse = z.infer<typeof commitDiffResponseSchema>;
+
 async function fetchJson(input: URL, init: RequestInit): Promise<unknown> {
   const res = await fetch(input, { ...init, cache: "no-store" });
   if (!res.ok) {
@@ -227,4 +240,20 @@ export async function browseCommit(opts: { owner: string; name: string; oid: str
   });
 
   return commitResponseSchema.parse(data);
+}
+
+export async function browseCommitDiff(opts: { owner: string; name: string; oid: string; internalUserId?: string | null }) {
+  const baseUrl = getGitHostingBrowseBaseUrl();
+  const url = new URL(`/by-name/${encodeURIComponent(opts.owner)}/${encodeURIComponent(opts.name)}/commit-diff`, baseUrl);
+  url.searchParams.set("oid", opts.oid);
+
+  const data = await fetchJson(url, {
+    method: "GET",
+    headers: {
+      accept: "application/json",
+      ...(opts.internalUserId ? { "x-internal-user-id": opts.internalUserId } : {}),
+    },
+  });
+
+  return commitDiffResponseSchema.parse(data);
 }

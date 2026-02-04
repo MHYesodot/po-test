@@ -74,6 +74,7 @@ services:
       - realtime
       - gh-router
       - gh-storage
+      - gh-browse
     environment:
       DATABASE_URL: "postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/portfolio_network?schema=public"
 
@@ -245,6 +246,24 @@ services:
       AUTH_BASE_URL: "http://gh-auth:7102"
       REQUIRE_AUTH: true
       ALLOW_PUSH: true
+    volumes:
+      - gh_storage_repos:/data/repos
+    command: sh -lc "npm run start"
+
+  gh-browse:
+    build:
+      context: ./git-hosting/services/browse
+    depends_on:
+      - gh-auth
+      - gh-metadata
+      - gh-storage
+    environment:
+      PORT: 7105
+      LOG_LEVEL: info
+      GIT_PROJECT_ROOT: "/data/repos"
+      METADATA_BASE_URL: "http://gh-metadata:7101"
+      AUTH_BASE_URL: "http://gh-auth:7102"
+      INTERNAL_API_KEY: ${GH_AUTH_INTERNAL_API_KEY:-replace-me}
     volumes:
       - gh_storage_repos:/data/repos
     command: sh -lc "npm run start"
