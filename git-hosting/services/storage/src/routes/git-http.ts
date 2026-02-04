@@ -165,6 +165,7 @@ export async function registerGitHttpRoutes(
     authBaseUrl: string;
     requireAuth: boolean;
     allowPush: boolean;
+    rateLimit: { max: number; timeWindow: number } | null;
   }
 ) {
   async function handlerByRepoId(
@@ -481,11 +482,13 @@ export async function registerGitHttpRoutes(
   }
 
   // Git Smart HTTP endpoints
-  app.all('/git/:owner/:name.git', handlerByOwnerName);
-  app.all('/git/:owner/:name.git/*', handlerByOwnerName);
+  const gitRouteOpts = opts.rateLimit ? { config: { rateLimit: opts.rateLimit } } : undefined;
 
-  app.all('/git/:repoId', handlerByRepoId);
-  app.all('/git/:repoId/*', handlerByRepoId);
+  app.all('/git/:owner/:name.git', gitRouteOpts as any, handlerByOwnerName);
+  app.all('/git/:owner/:name.git/*', gitRouteOpts as any, handlerByOwnerName);
+
+  app.all('/git/:repoId', gitRouteOpts as any, handlerByRepoId);
+  app.all('/git/:repoId/*', gitRouteOpts as any, handlerByRepoId);
 
   // Convenience endpoint for humans
   app.get('/git', async () => {

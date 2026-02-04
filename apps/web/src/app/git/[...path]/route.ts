@@ -13,6 +13,9 @@ function filterRequestHeaders(headers: Headers) {
     "content-type",
     "content-length",
     "authorization",
+    // Partial content support (some clients / proxies rely on this)
+    "range",
+    "if-range",
     // Client IP propagation for downstream logging/rate limiting
     "x-forwarded-for",
     "x-real-ip",

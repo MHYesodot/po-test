@@ -1,6 +1,7 @@
 import 'dotenv/config';
 
 import Fastify from 'fastify';
+import rateLimit from '@fastify/rate-limit';
 import { loadEnv } from './env.js';
 import { registerHealthRoutes } from './routes/health.js';
 import { registerGitHttpRoutes } from './routes/git-http.js';
@@ -14,6 +15,36 @@ const app = Fastify({
   // Git pushes can exceed Fastify's small default body limit.
   // NOTE: requests for Git content-types are buffered by the parser in this Fastify version.
   bodyLimit: 256 * 1024 * 1024
+});
+
+function pickClientIp(headers: Record<string, unknown>, fallback: string | undefined): string {
+  const cf = typeof headers['cf-connecting-ip'] === 'string' ? headers['cf-connecting-ip'].trim() : '';
+  if (cf) return cf;
+
+  const realIp = typeof headers['x-real-ip'] === 'string' ? headers['x-real-ip'].trim() : '';
+  if (realIp) return realIp;
+
+  const xff = typeof headers['x-forwarded-for'] === 'string' ? headers['x-forwarded-for'].trim() : '';
+  if (xff) return xff.split(',')[0]?.trim() || xff;
+
+  return fallback || 'unknown';
+}
+
+const rateLimitAllowlist = new Set(
+  (env.RATE_LIMIT_ALLOWLIST || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+);
+
+await app.register(rateLimit, {
+  global: false,
+  skipOnError: true,
+  keyGenerator: (req) => pickClientIp(req.headers as any, req.ip),
+  allowList: (req) => rateLimitAllowlist.has(pickClientIp(req.headers as any, req.ip)),
+  errorResponseBuilder: (_req, context) => {
+    return { error: 'rate_limited', statusCode: 429, retryAfter: context.after };
+  }
 });
 
 // Git Smart HTTP uses custom content-types like:
@@ -39,7 +70,14 @@ await registerGitHttpRoutes(app, {
   publicBaseUrl: env.PUBLIC_BASE_URL,
   authBaseUrl: env.AUTH_BASE_URL,
   requireAuth: env.REQUIRE_AUTH,
-  allowPush: env.ALLOW_PUSH
+  allowPush: env.ALLOW_PUSH,
+  rateLimit:
+    env.RATE_LIMIT_ENABLED
+      ? {
+          max: env.RATE_LIMIT_MAX,
+          timeWindow: env.RATE_LIMIT_TIME_WINDOW_MS
+        }
+      : null
 });
 
 await app.listen({ port: env.PORT, host: '0.0.0.0' });

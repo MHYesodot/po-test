@@ -6,6 +6,13 @@ const envSchema = z.object({
   GIT_PROJECT_ROOT: z.string().min(1).default('/tmp/gh-storage/repos'),
   PUBLIC_BASE_URL: z.string().url().default('http://localhost:7104'),
   AUTH_BASE_URL: z.string().url().default('http://localhost:7102'),
+  RATE_LIMIT_ENABLED: z
+    .preprocess((v: unknown) => (typeof v === 'string' ? v.toLowerCase() : v), z.union([z.boolean(), z.enum(['true', 'false'])]))
+    .default(true)
+    .transform((v: boolean | 'true' | 'false') => (typeof v === 'boolean' ? v : v === 'true')),
+  RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(1200),
+  RATE_LIMIT_TIME_WINDOW_MS: z.coerce.number().int().min(1000).default(60_000),
+  RATE_LIMIT_ALLOWLIST: z.string().optional().default(''),
   REQUIRE_AUTH: z
     .preprocess((v: unknown) => (typeof v === 'string' ? v.toLowerCase() : v), z.union([z.boolean(), z.enum(['true', 'false'])]))
     .default(true)

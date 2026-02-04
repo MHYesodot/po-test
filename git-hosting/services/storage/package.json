@@ -9,6 +9,7 @@
     "log:redaction:check": "tsx src/scripts/checkLogRedaction.ts"
   },
   "dependencies": {
+    "@fastify/rate-limit": "^10.3.0",
     "dotenv": "^16.6.1",
     "fastify": "^5.2.1",
     "pino": "^9.6.0",
