@@ -59,12 +59,10 @@ export function GitHostingSidebar({ isAdmin = false }: { isAdmin?: boolean }) {
     });
   }
 
-  if (isAdmin) {
-    sections.push({
-      title: "Admin",
-      items: [{ href: "/admin/audit", label: "Audit log" }],
-    });
-  }
+  sections.push({
+    title: "Admin",
+    items: [{ href: "/admin/audit", label: "Audit log" }],
+  });
 
   sections.push({
     title: "Back",
@@ -83,23 +81,41 @@ export function GitHostingSidebar({ isAdmin = false }: { isAdmin?: boolean }) {
               <div className="mt-2 space-y-1">
                 {section.items.map((item) => {
                   const active = isActive(pathname, item.href);
+                  const disabled = section.title === "Admin" && !isAdmin;
                   return (
                     <Link
                       key={item.href}
                       href={item.href}
                       className={
                         "flex items-center justify-between gap-3 rounded-md px-3 py-2 text-sm transition " +
-                        (active
-                          ? "bg-muted text-foreground"
-                          : "text-muted-foreground hover:bg-muted/60 hover:text-foreground")
+                        (disabled
+                          ? "cursor-not-allowed text-muted-foreground/70 hover:bg-transparent"
+                          : active
+                            ? "bg-muted text-foreground"
+                            : "text-muted-foreground hover:bg-muted/60 hover:text-foreground")
                       }
                       aria-current={active ? "page" : undefined}
+                      aria-disabled={disabled ? true : undefined}
+                      tabIndex={disabled ? -1 : undefined}
+                      onClick={
+                        disabled
+                          ? (e) => {
+                              e.preventDefault();
+                            }
+                          : undefined
+                      }
                     >
                       <span className="truncate">{item.label}</span>
                     </Link>
                   );
                 })}
               </div>
+
+              {section.title === "Admin" && !isAdmin ? (
+                <div className="mt-2 px-3 text-xs text-muted-foreground">
+                  Requires <span className="font-mono">CODEZA_ADMIN_EMAILS</span> allowlist.
+                </div>
+              ) : null}
             </div>
           ))}
         </nav>

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 
@@ -42,6 +41,10 @@ export default async function GitHostingPage() {
 
       <p className="text-muted-foreground">GitHub/GitLab-style building blocks inside Codeza (control plane first).</p>
 
+      <div className="rounded-lg border border-border/60 bg-card p-4 text-sm text-muted-foreground">
+        Use the Git sidebar to navigate (Repositories, Access tokens, Security activity, Admin audit).
+      </div>
+
       <div className="grid gap-4 md:grid-cols-2">
         <div className="rounded-lg border border-border/60 bg-card p-4">
           <div className="font-semibold">Admin audit</div>
@@ -51,54 +54,26 @@ export default async function GitHostingPage() {
               Requires <span className="font-mono">CODEZA_ADMIN_EMAILS</span> allowlist.
             </div>
           ) : null}
-          <div className="mt-4">
-            <Link href="/admin/audit" className="ui-btn">
-              Open audit log
-            </Link>
-          </div>
         </div>
 
         <div className="rounded-lg border border-border/60 bg-card p-4">
           <div className="font-semibold">Access tokens</div>
           <div className="mt-2 text-sm text-muted-foreground">Create and revoke Personal Access Tokens for Git HTTPS.</div>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Link href="/settings/access-tokens" className="ui-btn ui-btn-primary">
-              Manage tokens
-            </Link>
-            <Link href="/settings/security" className="ui-btn">
-              Security activity
-            </Link>
-          </div>
         </div>
 
         <div className="rounded-lg border border-border/60 bg-card p-4">
           <div className="font-semibold">Repositories</div>
           <div className="mt-2 text-sm text-muted-foreground">Create repos, view routing, and activity.</div>
-          <div className="mt-4">
-            <Link href="/git-hosting/repos" className="ui-btn ui-btn-primary">
-              Open repos
-            </Link>
-          </div>
         </div>
 
         <div className="rounded-lg border border-border/60 bg-card p-4">
           <div className="font-semibold">Pull requests</div>
           <div className="mt-2 text-sm text-muted-foreground">Review workflow and merge policy (next milestone).</div>
-          <div className="mt-4">
-            <Link href="/git-hosting/repos" className="ui-btn">
-              Go to repos
-            </Link>
-          </div>
         </div>
 
         <div className="rounded-lg border border-border/60 bg-card p-4">
           <div className="font-semibold">CI/CD</div>
           <div className="mt-2 text-sm text-muted-foreground">Pipelines triggered from events (planned).</div>
-          <div className="mt-4">
-            <Link href="/git-hosting/repos" className="ui-btn">
-              Go to repos
-            </Link>
-          </div>
         </div>
 
         <div className="rounded-lg border border-border/60 bg-card p-4">
