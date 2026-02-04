@@ -24,6 +24,10 @@ set -euo pipefail
 #      GH_E2E_OWNER_ID=<codeza-user-id> GH_E2E_OWNER_HANDLE=<handle> GH_E2E_METADATA_BASE_URL=http://localhost:7101 \
 #      GH_E2E_AUTH_BASE_URL=http://localhost:7102 GH_E2E_AUTH_INTERNAL_API_KEY=<key> GH_E2E_STORAGE_HTTP_URL=http://localhost:7104 \
 #      bash git-hosting/scripts/git-e2e.sh
+#
+#    Notes:
+#      - GH_E2E_OWNER_ID is optional for local/internal runs; if omitted, the script will auto-derive a stable local id
+#        from GH_E2E_OWNER_HANDLE (no dependency on the main Codeza DB).
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 WORK_DIR="${GH_E2E_WORK_DIR:-$ROOT_DIR/.tmp/git-e2e}"
@@ -215,9 +219,17 @@ SH
   exit 0
 fi
 
-[[ -n "$OWNER_ID" ]] || fail "internal mode requires GH_E2E_OWNER_ID (Codeza userId)"
 [[ -n "$OWNER_HANDLE" ]] || fail "internal mode requires GH_E2E_OWNER_HANDLE (repo handle in URL)"
 [[ -n "$INTERNAL_KEY" ]] || fail "internal mode requires GH_E2E_AUTH_INTERNAL_API_KEY (to create PATs/grants via gh-auth internal endpoints)"
+
+if [[ -z "$OWNER_ID" ]]; then
+  SAFE_HANDLE=$(printf '%s' "$OWNER_HANDLE" | tr -cd 'a-zA-Z0-9._-')
+  if [[ -z "$SAFE_HANDLE" ]]; then
+    SAFE_HANDLE="owner"
+  fi
+  OWNER_ID="local-e2e-${SAFE_HANDLE}"
+  echo "NOTE: GH_E2E_OWNER_ID not set; using derived local owner id: $OWNER_ID" >&2
+fi
 
 REPO_NAME="e2e-$(date +%s)"
 REPO_DIR="$WORK_DIR/$REPO_NAME"

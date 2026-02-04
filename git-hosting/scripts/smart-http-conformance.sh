@@ -262,9 +262,17 @@ if [[ "$MODE" == "public" ]]; then
   exit 0
 fi
 
-[[ -n "$OWNER_ID" ]] || fail "internal mode requires GH_CONF_OWNER_ID"
 [[ -n "$OWNER_HANDLE" ]] || fail "internal mode requires GH_CONF_OWNER_HANDLE"
 [[ -n "$INTERNAL_KEY" ]] || fail "internal mode requires GH_CONF_AUTH_INTERNAL_API_KEY"
+
+if [[ -z "$OWNER_ID" ]]; then
+  SAFE_HANDLE=$(printf '%s' "$OWNER_HANDLE" | tr -cd 'a-zA-Z0-9._-')
+  if [[ -z "$SAFE_HANDLE" ]]; then
+    SAFE_HANDLE="owner"
+  fi
+  OWNER_ID="local-conf-${SAFE_HANDLE}"
+  echo "NOTE: GH_CONF_OWNER_ID not set; using derived local owner id: $OWNER_ID" >&2
+fi
 
 WORK="$(mktemp -d -t gh_conf_int.XXXXXX)"
 REPO_NAME="conf-$(date +%s)"

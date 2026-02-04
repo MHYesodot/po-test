@@ -221,6 +221,6 @@ Source: `git-hosting/docs/tickets/1000_billing_quotas.md`, `git-hosting/docs/tic
 
 Optional follow-up
 
-- Cache bypass for `/git/*` can be applied via API script: `scripts/cloudflare_apply_git_cache_bypass.sh`.
+- [x] Cache bypass for `/git/*` applied (API script: `scripts/cloudflare_apply_git_cache_bypass.sh`).
 
 3) **Optional: bake preflight into local dev** (run `bash scripts/preflight.sh` before `scripts/dev.sh`)
