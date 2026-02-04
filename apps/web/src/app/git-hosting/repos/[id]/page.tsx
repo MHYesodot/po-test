@@ -13,7 +13,7 @@ function getGhAuthBaseUrl() {
 }
 
 function getGhAuthInternalApiKey() {
-  return process.env.GH_AUTH_INTERNAL_API_KEY ?? process.env.GH_AUTH_JWT_SECRET ?? null;
+  return process.env.GH_AUTH_INTERNAL_API_KEY ?? null;
 }
 
 async function getPublicOriginFromRequest(): Promise<string | null> {

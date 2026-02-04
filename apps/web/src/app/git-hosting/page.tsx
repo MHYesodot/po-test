@@ -62,6 +62,19 @@ export default async function GitHostingPage() {
         </div>
 
         <div className="rounded-lg border border-border/60 bg-card p-4">
+          <div className="font-semibold">Access tokens</div>
+          <div className="mt-2 text-sm text-muted-foreground">Create and revoke Personal Access Tokens for Git HTTPS.</div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link href="/settings/access-tokens" className="ui-btn ui-btn-primary">
+              Manage tokens
+            </Link>
+            <Link href="/settings/security" className="ui-btn">
+              Security activity
+            </Link>
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-border/60 bg-card p-4">
           <div className="font-semibold">Repositories</div>
           <div className="mt-2 text-sm text-muted-foreground">Create repos, view routing, and activity.</div>
           <div className="mt-4">
