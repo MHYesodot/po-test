@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useMemo, useState } from "react";
 
 type NavItem = {
   href: string;
@@ -28,8 +29,7 @@ function getRepoContext(pathname: string): { repoId: string; base: string } | nu
   return { repoId, base: `/git-hosting/repos/${repoId}` };
 }
 
-export function GitHostingSidebar({ isAdmin = false }: { isAdmin?: boolean }) {
-  const pathname = usePathname();
+function buildSections(pathname: string, isAdmin: boolean): NavSection[] {
   const repo = getRepoContext(pathname);
 
   const sections: NavSection[] = [
@@ -47,6 +47,14 @@ export function GitHostingSidebar({ isAdmin = false }: { isAdmin?: boolean }) {
         { href: "/settings/security", label: "Security activity" },
       ],
     },
+    {
+      title: "Admin",
+      items: [{ href: "/admin/audit", label: "Audit log" }],
+    },
+    {
+      title: "Back",
+      items: [{ href: "/", label: "Back to Codeza" }],
+    },
   ];
 
   if (repo) {
@@ -59,67 +67,174 @@ export function GitHostingSidebar({ isAdmin = false }: { isAdmin?: boolean }) {
     });
   }
 
-  sections.push({
-    title: "Admin",
-    items: [{ href: "/admin/audit", label: "Audit log" }],
-  });
+  // Admin section stays visible for discoverability; behavior is handled in rendering.
+  void isAdmin;
+  return sections;
+}
 
-  sections.push({
-    title: "Back",
-    items: [{ href: "/", label: "Back to Codeza" }],
-  });
+function MobileGitMenu({
+  sections,
+  isAdmin,
+}: {
+  sections: NavSection[];
+  isAdmin: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const pathname = usePathname();
 
   return (
-    <aside className="fixed left-0 top-16 hidden h-[calc(100vh-4rem)] w-64 border-r border-border/60 bg-background/70 backdrop-blur sm:block">
-      <div className="h-full overflow-auto px-3 py-5">
-        <nav className="space-y-6">
-          {sections.map((section) => (
-            <div key={section.title}>
-              <div className="px-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                {section.title}
-              </div>
-              <div className="mt-2 space-y-1">
-                {section.items.map((item) => {
-                  const active = isActive(pathname, item.href);
-                  const disabled = section.title === "Admin" && !isAdmin;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className={
-                        "flex items-center justify-between gap-3 rounded-md px-3 py-2 text-sm transition " +
-                        (disabled
-                          ? "cursor-not-allowed text-muted-foreground/70 hover:bg-transparent"
-                          : active
-                            ? "bg-muted text-foreground"
-                            : "text-muted-foreground hover:bg-muted/60 hover:text-foreground")
-                      }
-                      aria-current={active ? "page" : undefined}
-                      aria-disabled={disabled ? true : undefined}
-                      tabIndex={disabled ? -1 : undefined}
-                      onClick={
-                        disabled
-                          ? (e) => {
-                              e.preventDefault();
-                            }
-                          : undefined
-                      }
-                    >
-                      <span className="truncate">{item.label}</span>
-                    </Link>
-                  );
-                })}
-              </div>
-
-              {section.title === "Admin" && !isAdmin ? (
-                <div className="mt-2 px-3 text-xs text-muted-foreground">
-                  Requires <span className="font-mono">CODEZA_ADMIN_EMAILS</span> allowlist.
-                </div>
-              ) : null}
-            </div>
-          ))}
-        </nav>
+    <div className="sm:hidden">
+      <div className="sticky top-16 z-30 border-b border-border/60 bg-background/70 px-4 py-2 backdrop-blur">
+        <button
+          type="button"
+          className="inline-flex items-center gap-2 rounded-md border border-border/60 bg-card px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted"
+          onClick={() => setOpen(true)}
+          aria-label="Open Git navigation"
+        >
+          <span className="font-semibold text-foreground">Git</span>
+          <span className="text-muted-foreground">Menu</span>
+        </button>
       </div>
-    </aside>
+
+      {open ? (
+        <div
+          className="fixed inset-0 z-50 bg-black/40"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Git navigation"
+          onClick={() => setOpen(false)}
+        >
+          <div
+            className="h-full w-[min(86vw,340px)] border-r border-border/60 bg-background shadow-lg"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
+              <div className="text-sm font-semibold">Git navigation</div>
+              <button
+                type="button"
+                className="rounded-md border border-border/60 bg-card px-3 py-2 text-sm transition-colors hover:bg-muted"
+                onClick={() => setOpen(false)}
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="h-[calc(100vh-3.5rem)] overflow-auto px-3 py-4">
+              <nav className="space-y-6">
+                {sections.map((section) => (
+                  <div key={section.title}>
+                    <div className="px-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      {section.title}
+                    </div>
+                    <div className="mt-2 space-y-1">
+                      {section.items.map((item) => {
+                        const active = isActive(pathname, item.href);
+                        const disabled = section.title === "Admin" && !isAdmin;
+
+                        return (
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            className={
+                              "flex items-center justify-between gap-3 rounded-md px-3 py-2 text-sm transition " +
+                              (disabled
+                                ? "cursor-not-allowed text-muted-foreground/70 hover:bg-transparent"
+                                : active
+                                  ? "bg-muted text-foreground"
+                                  : "text-muted-foreground hover:bg-muted/60 hover:text-foreground")
+                            }
+                            aria-current={active ? "page" : undefined}
+                            aria-disabled={disabled ? true : undefined}
+                            tabIndex={disabled ? -1 : undefined}
+                            onClick={(e) => {
+                              if (disabled) {
+                                e.preventDefault();
+                                return;
+                              }
+                              setOpen(false);
+                            }}
+                          >
+                            <span className="truncate">{item.label}</span>
+                          </Link>
+                        );
+                      })}
+                    </div>
+
+                    {section.title === "Admin" && !isAdmin ? (
+                      <div className="mt-2 px-3 text-xs text-muted-foreground">
+                        Requires <span className="font-mono">CODEZA_ADMIN_EMAILS</span> allowlist.
+                      </div>
+                    ) : null}
+                  </div>
+                ))}
+              </nav>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function GitHostingSidebar({ isAdmin = false }: { isAdmin?: boolean }) {
+  const pathname = usePathname();
+  const sections = useMemo(() => buildSections(pathname, isAdmin), [pathname, isAdmin]);
+
+  return (
+    <>
+      <MobileGitMenu sections={sections} isAdmin={isAdmin} />
+
+      <aside className="fixed left-0 top-16 hidden h-[calc(100vh-4rem)] w-64 border-r border-border/60 bg-background/70 backdrop-blur sm:block">
+        <div className="h-full overflow-auto px-3 py-5">
+          <nav className="space-y-6">
+            {sections.map((section) => (
+              <div key={section.title}>
+                <div className="px-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {section.title}
+                </div>
+                <div className="mt-2 space-y-1">
+                  {section.items.map((item) => {
+                    const active = isActive(pathname, item.href);
+                    const disabled = section.title === "Admin" && !isAdmin;
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        className={
+                          "flex items-center justify-between gap-3 rounded-md px-3 py-2 text-sm transition " +
+                          (disabled
+                            ? "cursor-not-allowed text-muted-foreground/70 hover:bg-transparent"
+                            : active
+                              ? "bg-muted text-foreground"
+                              : "text-muted-foreground hover:bg-muted/60 hover:text-foreground")
+                        }
+                        aria-current={active ? "page" : undefined}
+                        aria-disabled={disabled ? true : undefined}
+                        tabIndex={disabled ? -1 : undefined}
+                        onClick={
+                          disabled
+                            ? (e) => {
+                                e.preventDefault();
+                              }
+                            : undefined
+                        }
+                      >
+                        <span className="truncate">{item.label}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+
+                {section.title === "Admin" && !isAdmin ? (
+                  <div className="mt-2 px-3 text-xs text-muted-foreground">
+                    Requires <span className="font-mono">CODEZA_ADMIN_EMAILS</span> allowlist.
+                  </div>
+                ) : null}
+              </div>
+            ))}
+          </nav>
+        </div>
+      </aside>
+    </>
   );
 }
