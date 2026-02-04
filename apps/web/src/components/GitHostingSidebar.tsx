@@ -44,6 +44,7 @@ function buildSections(pathname: string): NavSection[] {
       items: [
         { href: "/git-hosting", label: "Dashboard" },
         { href: "/git-hosting/repos", label: "Repositories" },
+        { href: "/git-hosting/status", label: "Status" },
       ],
     },
     {
