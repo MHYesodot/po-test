@@ -112,10 +112,12 @@ function UnreadBadge({ count }: { count: number }) {
 
 export function AppNav({
   me,
+  isAdmin = false,
   unreadNotifications = 0,
   unreadMessages = 0,
 }: {
   me: Me | null;
+  isAdmin?: boolean;
   unreadNotifications?: number;
   unreadMessages?: number;
 }) {
@@ -455,6 +457,26 @@ export function AppNav({
               >
                 Settings
               </Link>
+            </div>
+
+            <div className="mt-3">
+              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Admin
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-2 text-sm">
+                <Link
+                  href="/admin/audit"
+                  className={cn("ui-link", isAdmin ? "" : "text-muted-foreground")}
+                  onClick={() => setProfileOpen(false)}
+                >
+                  Audit log
+                </Link>
+              </div>
+              {!isAdmin ? (
+                <div className="mt-1 text-xs text-muted-foreground">
+                  Requires <span className="font-mono">CODEZA_ADMIN_EMAILS</span> allowlist.
+                </div>
+              ) : null}
             </div>
 
             <div className="mt-3">

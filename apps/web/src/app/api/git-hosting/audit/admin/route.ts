@@ -19,7 +19,17 @@ function getInternalApiKey() {
 const querySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional(),
   cursor: z.string().min(1).optional(),
-  action: z.enum(["PAT_CREATED", "PAT_REVOKED", "GRANT_UPSERTED", "GRANT_REVOKED"]).optional(),
+  action: z
+    .enum([
+      "PAT_CREATED",
+      "PAT_REVOKED",
+      "GRANT_UPSERTED",
+      "GRANT_REVOKED",
+      "REPO_CREATED",
+      "REPO_UPDATED",
+      "REPO_DELETED",
+    ])
+    .optional(),
   userId: z.string().min(1).optional(),
   userHandle: z.string().min(1).optional(),
   actorUserId: z.string().min(1).optional(),

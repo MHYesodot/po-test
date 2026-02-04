@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 
 import { authOptions } from "@/lib/auth";
+import { isSiteAdminEmail } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
 import { getGitHostingMetadataBaseUrl } from "@/lib/gitHosting";
 
@@ -26,6 +27,8 @@ export default async function GitHostingPage() {
   const email = session?.user?.email;
   if (!email) redirect("/auth");
 
+  const isAdmin = isSiteAdminEmail(email);
+
   const me = await prisma.user.findUnique({ where: { email }, select: { id: true, username: true } });
   if (!me) redirect("/auth");
 
@@ -43,6 +46,21 @@ export default async function GitHostingPage() {
       <p className="text-muted-foreground">GitHub/GitLab-style building blocks inside Codeza (control plane first).</p>
 
       <div className="grid gap-4 md:grid-cols-2">
+        <div className="rounded-lg border border-border/60 bg-card p-4">
+          <div className="font-semibold">Admin audit</div>
+          <div className="mt-2 text-sm text-muted-foreground">Global security & access activity across the Git Hosting system.</div>
+          {!isAdmin ? (
+            <div className="mt-2 text-xs text-muted-foreground">
+              Requires <span className="font-mono">CODEZA_ADMIN_EMAILS</span> allowlist.
+            </div>
+          ) : null}
+          <div className="mt-4">
+            <Link href="/admin/audit" className="ui-btn">
+              Open audit log
+            </Link>
+          </div>
+        </div>
+
         <div className="rounded-lg border border-border/60 bg-card p-4">
           <div className="font-semibold">Repositories</div>
           <div className="mt-2 text-sm text-muted-foreground">Create repos, view routing, and activity.</div>

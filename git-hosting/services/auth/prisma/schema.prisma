@@ -44,6 +44,9 @@ enum AuditAction {
   PAT_REVOKED
   GRANT_UPSERTED
   GRANT_REVOKED
+  REPO_CREATED
+  REPO_UPDATED
+  REPO_DELETED
 
   @@schema("auth")
 }

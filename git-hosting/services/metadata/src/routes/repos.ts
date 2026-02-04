@@ -12,12 +12,100 @@ const createRepoBody = z.object({
   ownerId: z.string().min(1),
   ownerHandle: z.string().min(1).max(100).optional(),
   name: z.string().min(1).max(200),
-  visibility: repoVisibilitySchema.optional()
+  visibility: repoVisibilitySchema.optional(),
+
+  // optional actor context (recommended; used for audit)
+  actorUserId: z.string().min(1).optional(),
+  actorUserHandle: z.string().min(1).max(100).optional()
 });
 
 type CreateRepoBody = z.infer<typeof createRepoBody>;
 
-export async function registerRepoRoutes(app: FastifyInstance) {
+const updateRepoParams = z.object({ id: z.string().min(1) });
+
+const updateRepoBody = z
+  .object({
+    name: z.string().min(1).max(200).optional(),
+    visibility: repoVisibilitySchema.optional(),
+    defaultBranch: z.string().min(1).max(200).optional(),
+    actorUserId: z.string().min(1).optional(),
+    actorUserHandle: z.string().min(1).max(100).optional()
+  })
+  .refine((v) => !!(v.name || v.visibility || v.defaultBranch), {
+    message: 'at least one field is required'
+  });
+
+type UpdateRepoBody = z.infer<typeof updateRepoBody>;
+
+const deleteRepoParams = updateRepoParams;
+
+const deleteRepoBody = z.object({
+  actorUserId: z.string().min(1).optional(),
+  actorUserHandle: z.string().min(1).max(100).optional()
+});
+
+type DeleteRepoBody = z.infer<typeof deleteRepoBody>;
+
+function headerString(headers: Record<string, any>, key: string): string | null {
+  const v = headers[key.toLowerCase()] ?? headers[key];
+  if (typeof v !== 'string') return null;
+  const s = v.trim();
+  return s ? s : null;
+}
+
+function bestEffortClientIp(req: any): string | null {
+  const h = (req?.headers ?? {}) as Record<string, any>;
+  const cf = headerString(h, 'cf-connecting-ip');
+  if (cf) return cf;
+  const realIp = headerString(h, 'x-real-ip');
+  if (realIp) return realIp;
+  const fwd = headerString(h, 'x-forwarded-for');
+  if (fwd) {
+    const first = fwd.split(',')[0]?.trim();
+    if (first) return first;
+  }
+  return typeof req?.ip === 'string' ? req.ip : null;
+}
+
+async function emitAuditEvent(
+  app: FastifyInstance,
+  opts: { authBaseUrl: string; internalApiKey: string },
+  event: {
+    action: 'REPO_CREATED' | 'REPO_UPDATED' | 'REPO_DELETED';
+    userId: string;
+    userHandle?: string | null;
+    actorUserId?: string | null;
+    actorUserHandle?: string | null;
+    repoId?: string | null;
+    subjectUserId?: string | null;
+    subjectUserHandle?: string | null;
+    ip?: string | null;
+    userAgent?: string | null;
+    meta?: unknown;
+  }
+) {
+  try {
+    const url = new URL('/audit/internal', opts.authBaseUrl);
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json',
+        'x-internal-api-key': opts.internalApiKey
+      },
+      body: JSON.stringify(event),
+      cache: 'no-store'
+    });
+
+    if (!res.ok) {
+      const text = await res.text();
+      app.log.warn({ statusCode: res.status, body: text.slice(0, 500) }, 'audit ingest failed');
+    }
+  } catch (err) {
+    app.log.warn({ err }, 'audit ingest error');
+  }
+}
+export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseUrl: string; internalApiKey: string }) {
   app.get<{ Querystring: { ownerType?: OwnerType; ownerId?: string } }>('/repos', async (req) => {
     const querySchema = z.object({
       ownerType: ownerTypeSchema.optional(),
@@ -94,7 +182,187 @@ export async function registerRepoRoutes(app: FastifyInstance) {
       }
     });
 
+    // Best-effort audit (stored in gh-auth schema). Do not block repo creation.
+    const ip = bestEffortClientIp(req as any);
+    const userAgent = headerString((req as any).headers ?? {}, 'user-agent');
+    const actorUserId = parsed.data.actorUserId ?? (repo.ownerType === 'USER' ? repo.ownerId : null);
+    const actorUserHandle = parsed.data.actorUserHandle ?? ((repo as any).ownerHandle ?? null);
+    const subjectUserId = repo.ownerType === 'USER' ? repo.ownerId : null;
+    const subjectUserHandle = repo.ownerType === 'USER' ? ((repo as any).ownerHandle ?? null) : null;
+
+    await emitAuditEvent(app, opts, {
+      action: 'REPO_CREATED',
+      userId: actorUserId ?? repo.ownerId,
+      userHandle: actorUserHandle,
+      actorUserId,
+      actorUserHandle,
+      repoId: repo.id,
+      subjectUserId,
+      subjectUserHandle,
+      ip,
+      userAgent,
+      meta: {
+        ownerType: repo.ownerType,
+        ownerId: repo.ownerId,
+        ownerHandle: (repo as any).ownerHandle ?? null,
+        name: repo.name,
+        visibility: repo.visibility
+      }
+    });
+
     return reply.code(201).send({ repo });
+  });
+
+  // Update repo (name/visibility/defaultBranch).
+  app.patch<{ Params: { id: string }; Body: UpdateRepoBody }>('/repos/:id', async (req, reply) => {
+    const parsedParams = updateRepoParams.safeParse(req.params);
+    const parsedBody = updateRepoBody.safeParse(req.body);
+    if (!parsedParams.success || !parsedBody.success) {
+      return reply.code(400).send({
+        error: 'invalid_request',
+        details: [...(parsedParams.success ? [] : parsedParams.error.issues), ...(parsedBody.success ? [] : parsedBody.error.issues)]
+      });
+    }
+
+    const before = await app.prisma.repo.findUnique({ where: { id: parsedParams.data.id } });
+    if (!before) return reply.code(404).send({ error: 'not_found' });
+
+    let updated: any;
+    try {
+      updated = await app.prisma.repo.update({
+        where: { id: before.id },
+        data: {
+          ...(parsedBody.data.name ? { name: parsedBody.data.name } : {}),
+          ...(parsedBody.data.visibility ? { visibility: parsedBody.data.visibility as any } : {}),
+          ...(parsedBody.data.defaultBranch ? { defaultBranch: parsedBody.data.defaultBranch } : {})
+        }
+      });
+    } catch (err: any) {
+      if (err?.code === 'P2002') {
+        return reply.code(409).send({ error: 'conflict', message: 'repo name already exists for owner' });
+      }
+      throw err;
+    }
+
+    const idempotencyKey = (req.headers['idempotency-key'] ?? req.headers['Idempotency-Key']) as
+      | string
+      | undefined;
+
+    await app.prisma.outboxEvent.create({
+      data: {
+        topic: 'repo.updated',
+        version: 1,
+        aggregateType: 'repo',
+        aggregateId: updated.id,
+        idempotencyKey: idempotencyKey ? String(idempotencyKey) : null,
+        traceId: null,
+        payloadJson: JSON.stringify({
+          before: {
+            id: before.id,
+            name: before.name,
+            visibility: before.visibility,
+            defaultBranch: before.defaultBranch
+          },
+          after: {
+            id: updated.id,
+            name: updated.name,
+            visibility: updated.visibility,
+            defaultBranch: updated.defaultBranch
+          }
+        })
+      }
+    });
+
+    const ip = bestEffortClientIp(req as any);
+    const userAgent = headerString((req as any).headers ?? {}, 'user-agent');
+    const actorUserId = parsedBody.data.actorUserId ?? (before.ownerType === 'USER' ? before.ownerId : null);
+    const actorUserHandle = parsedBody.data.actorUserHandle ?? (before.ownerHandle ?? null);
+    const subjectUserId = before.ownerType === 'USER' ? before.ownerId : null;
+    const subjectUserHandle = before.ownerType === 'USER' ? (before.ownerHandle ?? null) : null;
+
+    await emitAuditEvent(app, opts, {
+      action: 'REPO_UPDATED',
+      userId: actorUserId ?? before.ownerId,
+      userHandle: actorUserHandle,
+      actorUserId,
+      actorUserHandle,
+      repoId: before.id,
+      subjectUserId,
+      subjectUserHandle,
+      ip,
+      userAgent,
+      meta: {
+        before: { name: before.name, visibility: before.visibility, defaultBranch: before.defaultBranch },
+        after: { name: updated.name, visibility: updated.visibility, defaultBranch: updated.defaultBranch }
+      }
+    });
+
+    return reply.send({ repo: updated });
+  });
+
+  // Delete repo.
+  app.delete<{ Params: { id: string }; Body: DeleteRepoBody }>('/repos/:id', async (req, reply) => {
+    const parsedParams = deleteRepoParams.safeParse(req.params);
+    const parsedBody = deleteRepoBody.safeParse(req.body ?? {});
+    if (!parsedParams.success || !parsedBody.success) {
+      return reply.code(400).send({
+        error: 'invalid_request',
+        details: [...(parsedParams.success ? [] : parsedParams.error.issues), ...(parsedBody.success ? [] : parsedBody.error.issues)]
+      });
+    }
+
+    const before = await app.prisma.repo.findUnique({ where: { id: parsedParams.data.id } });
+    if (!before) return reply.code(404).send({ error: 'not_found' });
+
+    await app.prisma.repo.delete({ where: { id: before.id } });
+
+    const idempotencyKey = (req.headers['idempotency-key'] ?? req.headers['Idempotency-Key']) as
+      | string
+      | undefined;
+
+    await app.prisma.outboxEvent.create({
+      data: {
+        topic: 'repo.deleted',
+        version: 1,
+        aggregateType: 'repo',
+        aggregateId: before.id,
+        idempotencyKey: idempotencyKey ? String(idempotencyKey) : null,
+        traceId: null,
+        payloadJson: JSON.stringify({
+          repo: {
+            id: before.id,
+            ownerType: before.ownerType,
+            ownerId: before.ownerId,
+            ownerHandle: before.ownerHandle,
+            name: before.name,
+            visibility: before.visibility
+          }
+        })
+      }
+    });
+
+    const ip = bestEffortClientIp(req as any);
+    const userAgent = headerString((req as any).headers ?? {}, 'user-agent');
+    const actorUserId = parsedBody.data.actorUserId ?? (before.ownerType === 'USER' ? before.ownerId : null);
+    const actorUserHandle = parsedBody.data.actorUserHandle ?? (before.ownerHandle ?? null);
+    const subjectUserId = before.ownerType === 'USER' ? before.ownerId : null;
+    const subjectUserHandle = before.ownerType === 'USER' ? (before.ownerHandle ?? null) : null;
+
+    await emitAuditEvent(app, opts, {
+      action: 'REPO_DELETED',
+      userId: actorUserId ?? before.ownerId,
+      userHandle: actorUserHandle,
+      actorUserId,
+      actorUserHandle,
+      repoId: before.id,
+      subjectUserId,
+      subjectUserHandle,
+      ip,
+      userAgent,
+      meta: { name: before.name, visibility: before.visibility }
+    });
+
+    return reply.send({ ok: true });
   });
 
   app.get<{ Params: { id: string } }>('/repos/:id', async (req, reply) => {

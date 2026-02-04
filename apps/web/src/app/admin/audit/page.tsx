@@ -11,7 +11,29 @@ export default async function AdminAuditPage() {
   if (!email) redirect("/auth");
 
   if (!isSiteAdminEmail(email)) {
-    redirect("/");
+    return (
+      <main className="mx-auto max-w-3xl space-y-4">
+        <div>
+          <h1 className="text-2xl font-semibold">Audit</h1>
+          <div className="mt-1 text-sm text-muted-foreground">Admin-only global security & access activity.</div>
+        </div>
+
+        <div className="rounded-lg border border-border/60 bg-card p-4">
+          <div className="font-semibold">Not authorized</div>
+          <div className="mt-2 text-sm text-muted-foreground">
+            Your account isn’t in the admin allowlist.
+          </div>
+
+          <div className="mt-3 text-sm">
+            Signed in as: <span className="font-mono">{email}</span>
+          </div>
+
+          <div className="mt-3 text-sm text-muted-foreground">
+            To enable access, set <span className="font-mono">CODEZA_ADMIN_EMAILS</span> to include this email (comma or space separated), then restart the web app.
+          </div>
+        </div>
+      </main>
+    );
   }
 
   return (

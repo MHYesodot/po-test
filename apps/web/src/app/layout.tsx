@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import "./globals.css";
 
 import { authOptions } from "@/lib/auth";
+import { isSiteAdminEmail } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
 import { AppNav } from "@/components/AppNav";
 import { CreatePostLauncher } from "@/components/CreatePostLauncher";
@@ -42,6 +43,7 @@ export default async function RootLayout({
 }>) {
   const session = await getServerSession(authOptions);
   const email = session?.user?.email;
+  const isAdmin = email ? isSiteAdminEmail(email) : false;
   const me = email
     ? await prisma.user.findUnique({
         where: { email },
@@ -61,7 +63,12 @@ export default async function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <AppNav me={me} unreadNotifications={unreadNotifications} unreadMessages={unreadMessages} />
+        <AppNav
+          me={me}
+          isAdmin={isAdmin}
+          unreadNotifications={unreadNotifications}
+          unreadMessages={unreadMessages}
+        />
         {me ? (
           <CreatePostLauncher
             me={{ username: me.username, name: me.name, avatarUrl: me.avatarUrl }}

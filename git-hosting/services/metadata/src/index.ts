@@ -27,6 +27,6 @@ app.addHook('onClose', async (instance: FastifyInstance) => {
 });
 
 await registerHealthRoutes(app);
-await registerRepoRoutes(app);
+await registerRepoRoutes(app, { authBaseUrl: env.AUTH_BASE_URL, internalApiKey: env.INTERNAL_API_KEY });
 
 await app.listen({ port: env.PORT, host: '0.0.0.0' });

@@ -66,6 +66,27 @@ const adminExportQuery = adminListQuery
     maxRows: z.coerce.number().int().min(1).max(100000).optional()
   });
 
+const ingestBody = z.object({
+  action: z.nativeEnum(AuditAction),
+  userId: z.string().min(1),
+  userHandle: z.string().min(1).max(100).nullable().optional(),
+  actorUserId: z.string().min(1).nullable().optional(),
+  actorUserHandle: z.string().min(1).max(100).nullable().optional(),
+  repoId: z.string().min(1).nullable().optional(),
+  patId: z.string().min(1).nullable().optional(),
+  subjectUserId: z.string().min(1).nullable().optional(),
+  subjectUserHandle: z.string().min(1).max(100).nullable().optional(),
+  ip: z.string().min(1).max(128).nullable().optional(),
+  userAgent: z.string().min(1).max(512).nullable().optional(),
+  meta: z.unknown().nullable().optional()
+});
+
+function normalizeNullableString(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const s = value.trim();
+  return s ? s : null;
+}
+
 async function writeLine(raw: any, line: string) {
   if (raw.destroyed) return;
   const ok = raw.write(line);
@@ -117,6 +138,50 @@ function buildAdminWhere(parsed: z.infer<typeof adminListQuery>, decodedCursor?:
 }
 
 export async function registerAuditRoutes(app: FastifyInstance, opts: { rateLimit: { max: number; timeWindow: string } }) {
+  // Internal ingest for other services (internal-key protected; best-effort caller behavior).
+  app.post('/audit/internal', { config: { rateLimit: opts.rateLimit } }, async (req, reply) => {
+    if (!requireInternalKey(req as any, reply)) return;
+
+    const parsed = ingestBody.safeParse((req as any).body ?? {});
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'invalid_request', details: parsed.error.issues });
+    }
+
+    const meta = parsed.data.meta;
+    if (meta != null) {
+      try {
+        const s = JSON.stringify(meta);
+        if (s.length > 32 * 1024) {
+          return reply.code(400).send({ error: 'invalid_request', details: [{ path: ['meta'], message: 'meta too large' }] });
+        }
+      } catch {
+        return reply.code(400).send({ error: 'invalid_request', details: [{ path: ['meta'], message: 'meta not json-serializable' }] });
+      }
+    }
+
+    const metaForDb = meta == null ? undefined : (meta as any);
+
+    const created = await app.prisma.auditEvent.create({
+      data: {
+        action: parsed.data.action,
+        userId: parsed.data.userId,
+        userHandle: normalizeNullableString(parsed.data.userHandle),
+        actorUserId: normalizeNullableString(parsed.data.actorUserId),
+        actorUserHandle: normalizeNullableString(parsed.data.actorUserHandle),
+        repoId: normalizeNullableString(parsed.data.repoId),
+        patId: normalizeNullableString(parsed.data.patId),
+        subjectUserId: normalizeNullableString(parsed.data.subjectUserId),
+        subjectUserHandle: normalizeNullableString(parsed.data.subjectUserHandle),
+        ip: normalizeNullableString(parsed.data.ip) ?? (typeof (req as any).ip === 'string' ? (req as any).ip : null),
+        userAgent: normalizeNullableString(parsed.data.userAgent) ?? (typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : null),
+        ...(metaForDb !== undefined ? { meta: metaForDb } : {})
+      },
+      select: { id: true }
+    });
+
+    return reply.code(201).send({ ok: true, id: created.id });
+  });
+
   // List audit events for a user (internal-key protected; exposed via web proxy).
   app.get('/audit', { config: { rateLimit: opts.rateLimit } }, async (req, reply) => {
     if (!requireInternalKey(req as any, reply)) return;

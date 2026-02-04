@@ -89,7 +89,7 @@ Source of truth: `git-hosting/docs/tickets/120_auth_tokens_rbac.md`
 - [x] DB model + migration for `AuditEvent`
 - [x] Emit audit events on PAT + grants
 - [x] User UI: Security activity (`/settings/security`)
-- [ ] Emit audit events on repo changes
+- [x] Emit audit events on repo changes
 - [x] Admin UI `/admin/audit`
 - [x] Admin export: streaming NDJSON/JSONL download + filters/presets
 

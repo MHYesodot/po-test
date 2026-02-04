@@ -2,7 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-type AuditAction = "PAT_CREATED" | "PAT_REVOKED" | "GRANT_UPSERTED" | "GRANT_REVOKED";
+type AuditAction =
+  | "PAT_CREATED"
+  | "PAT_REVOKED"
+  | "GRANT_UPSERTED"
+  | "GRANT_REVOKED"
+  | "REPO_CREATED"
+  | "REPO_UPDATED"
+  | "REPO_DELETED";
 
 type AuditEvent = {
   id: string;
@@ -28,7 +35,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isAuditAction(value: string): value is AuditAction {
-  return value === "PAT_CREATED" || value === "PAT_REVOKED" || value === "GRANT_UPSERTED" || value === "GRANT_REVOKED";
+  return (
+    value === "PAT_CREATED" ||
+    value === "PAT_REVOKED" ||
+    value === "GRANT_UPSERTED" ||
+    value === "GRANT_REVOKED" ||
+    value === "REPO_CREATED" ||
+    value === "REPO_UPDATED" ||
+    value === "REPO_DELETED"
+  );
 }
 
 function formatAction(action: AuditAction): string {
@@ -41,6 +56,12 @@ function formatAction(action: AuditAction): string {
       return "Repo access updated";
     case "GRANT_REVOKED":
       return "Repo access revoked";
+    case "REPO_CREATED":
+      return "Repo created";
+    case "REPO_UPDATED":
+      return "Repo updated";
+    case "REPO_DELETED":
+      return "Repo deleted";
     default:
       return action;
   }
@@ -76,6 +97,49 @@ function formatSummary(e: AuditEvent): string {
     const role = meta?.role ? String(meta.role) : null;
     const subject = e.subjectUserHandle ?? e.subjectUserId;
     return [subject ? `member: ${subject}` : null, e.repoId ? `repo: ${e.repoId}` : null, role ? `role: ${role}` : null]
+      .filter(Boolean)
+      .join(" • ");
+  }
+
+  if (e.action === "REPO_CREATED") {
+    const meta = isRecord(e.meta) ? e.meta : null;
+    const ownerHandle = typeof meta?.ownerHandle === "string" ? meta.ownerHandle : null;
+    const name = typeof meta?.name === "string" ? meta.name : null;
+    const visibility = typeof meta?.visibility === "string" ? meta.visibility : null;
+    return [ownerHandle && name ? `${ownerHandle}/${name}` : name ? `name: ${name}` : null, visibility ? `visibility: ${visibility}` : null]
+      .filter(Boolean)
+      .join(" • ");
+  }
+
+  if (e.action === "REPO_UPDATED") {
+    const meta = isRecord(e.meta) ? e.meta : null;
+    const before = isRecord(meta?.before) ? (meta?.before as Record<string, unknown>) : null;
+    const after = isRecord(meta?.after) ? (meta?.after as Record<string, unknown>) : null;
+    const parts: string[] = [];
+
+    const beforeName = typeof before?.name === "string" ? (before.name as string) : null;
+    const afterName = typeof after?.name === "string" ? (after.name as string) : null;
+    if (beforeName && afterName && beforeName !== afterName) parts.push(`name: ${beforeName} → ${afterName}`);
+    else if (afterName) parts.push(`name: ${afterName}`);
+
+    const beforeVis = typeof before?.visibility === "string" ? (before.visibility as string) : null;
+    const afterVis = typeof after?.visibility === "string" ? (after.visibility as string) : null;
+    if (beforeVis && afterVis && beforeVis !== afterVis) parts.push(`visibility: ${beforeVis} → ${afterVis}`);
+    else if (afterVis) parts.push(`visibility: ${afterVis}`);
+
+    const beforeBranch = typeof before?.defaultBranch === "string" ? (before.defaultBranch as string) : null;
+    const afterBranch = typeof after?.defaultBranch === "string" ? (after.defaultBranch as string) : null;
+    if (beforeBranch && afterBranch && beforeBranch !== afterBranch) parts.push(`defaultBranch: ${beforeBranch} → ${afterBranch}`);
+    else if (afterBranch) parts.push(`defaultBranch: ${afterBranch}`);
+
+    return [e.repoId ? `repo: ${e.repoId}` : null, parts.length ? parts.join(" • ") : null].filter(Boolean).join(" • ");
+  }
+
+  if (e.action === "REPO_DELETED") {
+    const meta = isRecord(e.meta) ? e.meta : null;
+    const name = typeof meta?.name === "string" ? meta.name : null;
+    const visibility = typeof meta?.visibility === "string" ? meta.visibility : null;
+    return [e.repoId ? `repo: ${e.repoId}` : null, name ? `name: ${name}` : null, visibility ? `visibility: ${visibility}` : null]
       .filter(Boolean)
       .join(" • ");
   }
@@ -172,6 +236,9 @@ export function SecurityActivityPanel() {
               <option value="PAT_REVOKED">Token revoked</option>
               <option value="GRANT_UPSERTED">Repo access updated</option>
               <option value="GRANT_REVOKED">Repo access revoked</option>
+              <option value="REPO_CREATED">Repo created</option>
+              <option value="REPO_UPDATED">Repo updated</option>
+              <option value="REPO_DELETED">Repo deleted</option>
             </select>
             <button className="ui-button" onClick={refresh} disabled={loading}>
               Refresh

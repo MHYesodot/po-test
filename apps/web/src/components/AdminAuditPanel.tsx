@@ -1,9 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/lib/toast";
 
-type AuditAction = "PAT_CREATED" | "PAT_REVOKED" | "GRANT_UPSERTED" | "GRANT_REVOKED";
+type AuditAction =
+  | "PAT_CREATED"
+  | "PAT_REVOKED"
+  | "GRANT_UPSERTED"
+  | "GRANT_REVOKED"
+  | "REPO_CREATED"
+  | "REPO_UPDATED"
+  | "REPO_DELETED";
 
 type AuditEvent = {
   id: string;
@@ -27,7 +34,15 @@ type ListResponse =
   | { error: string; details?: unknown };
 
 function isAuditAction(value: string): value is AuditAction {
-  return value === "PAT_CREATED" || value === "PAT_REVOKED" || value === "GRANT_UPSERTED" || value === "GRANT_REVOKED";
+  return (
+    value === "PAT_CREATED" ||
+    value === "PAT_REVOKED" ||
+    value === "GRANT_UPSERTED" ||
+    value === "GRANT_REVOKED" ||
+    value === "REPO_CREATED" ||
+    value === "REPO_UPDATED" ||
+    value === "REPO_DELETED"
+  );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -44,6 +59,12 @@ function formatAction(action: AuditAction): string {
       return "Grant upserted";
     case "GRANT_REVOKED":
       return "Grant revoked";
+    case "REPO_CREATED":
+      return "Repo created";
+    case "REPO_UPDATED":
+      return "Repo updated";
+    case "REPO_DELETED":
+      return "Repo deleted";
     default:
       return action;
   }
@@ -79,6 +100,44 @@ function summarizeMeta(action: AuditAction, meta: unknown): string {
     return role ? `role: ${role}` : "";
   }
 
+  if (action === "REPO_CREATED") {
+    const ownerHandle = typeof m.ownerHandle === "string" ? m.ownerHandle : null;
+    const name = typeof m.name === "string" ? m.name : null;
+    const visibility = typeof m.visibility === "string" ? m.visibility : null;
+    return [ownerHandle && name ? `${ownerHandle}/${name}` : name ? `name: ${name}` : null, visibility ? `visibility: ${visibility}` : null]
+      .filter(Boolean)
+      .join(" • ");
+  }
+
+  if (action === "REPO_UPDATED") {
+    const before = isRecord(m.before) ? m.before : null;
+    const after = isRecord(m.after) ? m.after : null;
+    const parts: string[] = [];
+
+    const beforeName = typeof before?.name === "string" ? before.name : null;
+    const afterName = typeof after?.name === "string" ? after.name : null;
+    if (beforeName && afterName && beforeName !== afterName) parts.push(`name: ${beforeName} → ${afterName}`);
+    else if (afterName) parts.push(`name: ${afterName}`);
+
+    const beforeVis = typeof before?.visibility === "string" ? before.visibility : null;
+    const afterVis = typeof after?.visibility === "string" ? after.visibility : null;
+    if (beforeVis && afterVis && beforeVis !== afterVis) parts.push(`visibility: ${beforeVis} → ${afterVis}`);
+    else if (afterVis) parts.push(`visibility: ${afterVis}`);
+
+    const beforeBranch = typeof before?.defaultBranch === "string" ? before.defaultBranch : null;
+    const afterBranch = typeof after?.defaultBranch === "string" ? after.defaultBranch : null;
+    if (beforeBranch && afterBranch && beforeBranch !== afterBranch) parts.push(`defaultBranch: ${beforeBranch} → ${afterBranch}`);
+    else if (afterBranch) parts.push(`defaultBranch: ${afterBranch}`);
+
+    return parts.join(" • ");
+  }
+
+  if (action === "REPO_DELETED") {
+    const name = typeof m.name === "string" ? m.name : null;
+    const visibility = typeof m.visibility === "string" ? m.visibility : null;
+    return [name ? `name: ${name}` : null, visibility ? `visibility: ${visibility}` : null].filter(Boolean).join(" • ");
+  }
+
   return "";
 }
 
@@ -91,6 +150,14 @@ export function AdminAuditPanel() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const topScrollRef = useRef<HTMLDivElement | null>(null);
+  const topSpacerRef = useRef<HTMLDivElement | null>(null);
+  const tableRef = useRef<HTMLTableElement | null>(null);
+  const syncingScrollRef = useRef<"top" | "main" | null>(null);
+
+  const [hasHorizontalOverflow, setHasHorizontalOverflow] = useState(false);
 
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -193,6 +260,59 @@ export function AdminAuditPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [appliedKey]);
 
+  useEffect(() => {
+    const mainEl = scrollRef.current;
+    const spacerEl = topSpacerRef.current;
+    const tableEl = tableRef.current;
+    if (!mainEl || !spacerEl || !tableEl) return;
+
+    const syncSpacerWidth = () => {
+      const width = tableEl.scrollWidth;
+      spacerEl.style.width = `${width}px`;
+      setHasHorizontalOverflow(width > mainEl.clientWidth + 1);
+    };
+
+    syncSpacerWidth();
+    const ro = new ResizeObserver(() => syncSpacerWidth());
+    ro.observe(tableEl);
+    ro.observe(mainEl);
+
+    window.addEventListener("resize", syncSpacerWidth);
+
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", syncSpacerWidth);
+    };
+  }, [events.length]);
+
+  useEffect(() => {
+    const topEl = topScrollRef.current;
+    const mainEl = scrollRef.current;
+    if (!topEl || !mainEl) return;
+
+    const onTopScroll = () => {
+      if (syncingScrollRef.current === "main") return;
+      syncingScrollRef.current = "top";
+      mainEl.scrollLeft = topEl.scrollLeft;
+      syncingScrollRef.current = null;
+    };
+
+    const onMainScroll = () => {
+      if (syncingScrollRef.current === "top") return;
+      syncingScrollRef.current = "main";
+      topEl.scrollLeft = mainEl.scrollLeft;
+      syncingScrollRef.current = null;
+    };
+
+    topEl.addEventListener("scroll", onTopScroll, { passive: true });
+    mainEl.addEventListener("scroll", onMainScroll, { passive: true });
+
+    return () => {
+      topEl.removeEventListener("scroll", onTopScroll);
+      mainEl.removeEventListener("scroll", onMainScroll);
+    };
+  }, [hasHorizontalOverflow]);
+
   function downloadJsonl() {
     if (exporting) return;
     setExporting(true);
@@ -279,6 +399,9 @@ export function AdminAuditPanel() {
               <option value="PAT_REVOKED">PAT_REVOKED</option>
               <option value="GRANT_UPSERTED">GRANT_UPSERTED</option>
               <option value="GRANT_REVOKED">GRANT_REVOKED</option>
+              <option value="REPO_CREATED">REPO_CREATED</option>
+              <option value="REPO_UPDATED">REPO_UPDATED</option>
+              <option value="REPO_DELETED">REPO_DELETED</option>
             </select>
           </label>
 
@@ -367,9 +490,22 @@ export function AdminAuditPanel() {
         ) : null}
 
         {!loading && events.length > 0 ? (
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs text-muted-foreground">
+          <div className="mt-4">
+            <div
+              ref={topScrollRef}
+              className={
+                hasHorizontalOverflow
+                  ? "overflow-x-auto overflow-y-hidden rounded-md border border-border/60 bg-background"
+                  : "h-0 overflow-hidden border-0"
+              }
+              aria-label="Horizontal scroll"
+            >
+              <div ref={topSpacerRef} className={hasHorizontalOverflow ? "h-5" : "h-0"} />
+            </div>
+
+            <div ref={scrollRef} className="mt-2 max-h-[70vh] overflow-auto rounded-md border border-border/60 bg-background">
+              <table ref={tableRef} className="w-full text-sm">
+              <thead className="sticky top-0 z-10 bg-background text-left text-xs text-muted-foreground">
                 <tr>
                   <th className="py-2 pr-4">Time</th>
                   <th className="py-2 pr-4">Action</th>
@@ -424,6 +560,7 @@ export function AdminAuditPanel() {
                 })}
               </tbody>
             </table>
+          </div>
           </div>
         ) : null}
 
