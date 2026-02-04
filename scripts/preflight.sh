@@ -5,6 +5,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WEB_ENV="$ROOT_DIR/apps/web/.env"
 GH_AUTH_ENV="$ROOT_DIR/git-hosting/services/auth/.env"
 GH_METADATA_ENV="$ROOT_DIR/git-hosting/services/metadata/.env"
+GH_BROWSE_ENV="$ROOT_DIR/git-hosting/services/browse/.env"
 
 # shellcheck disable=SC1090
 load_env_file() {
@@ -76,6 +77,7 @@ check_var NEXTAUTH_SECRET
 check_var REALTIME_SECRET
 check_var REALTIME_PUBLISH_SECRET
 check_var GH_METADATA_BASE_URL
+check_var GH_BROWSE_BASE_URL
 check_var GH_AUTH_BASE_URL
 check_var GH_AUTH_INTERNAL_API_KEY
 check_var GH_AUTH_JWT_SECRET
@@ -96,9 +98,16 @@ if load_env_file "$GH_METADATA_ENV"; then
   check_var INTERNAL_API_KEY
 fi
 
+GH_BROWSE_INTERNAL_KEY=""
+if load_env_file "$GH_BROWSE_ENV"; then
+  GH_BROWSE_INTERNAL_KEY="${INTERNAL_API_KEY-}"
+  check_var INTERNAL_API_KEY
+fi
+
 # Compare keys if we have them.
 diff_keys "apps/web GH_AUTH_INTERNAL_API_KEY" "$WEB_INTERNAL_KEY" "gh-auth INTERNAL_API_KEY" "$GH_AUTH_INTERNAL_KEY" "Internal API key"
 diff_keys "apps/web GH_AUTH_INTERNAL_API_KEY" "$WEB_INTERNAL_KEY" "gh-metadata INTERNAL_API_KEY" "$GH_METADATA_INTERNAL_KEY" "Internal API key"
+diff_keys "apps/web GH_AUTH_INTERNAL_API_KEY" "$WEB_INTERNAL_KEY" "gh-browse INTERNAL_API_KEY" "$GH_BROWSE_INTERNAL_KEY" "Internal API key"
 
 say ""
 if [[ "${PREFLIGHT_SKIP_CONNECTIVITY:-}" == "1" ]]; then
@@ -115,6 +124,7 @@ else
   check_url "gh-auth health" "http://localhost:7102/healthz"
   check_url "gh-router health" "http://localhost:7103/healthz"
   check_url "gh-storage health" "http://localhost:7104/healthz"
+  check_url "gh-browse health" "http://localhost:7105/healthz"
 fi
 
 say ""

@@ -125,6 +125,19 @@ Source: `git-hosting/docs/tickets/140_repo_lifecycle.md`
 
 ---
 
+## Phase 2.5 — Repo browsing UI (GitHub/GitLab parity)
+
+Source: `git-hosting/docs/tickets/180_repo_browsing.md`
+- [x] URL scheme decision: GitLab-style `/<owner>/<repo>` with `/-/` for subpages
+- [x] Repo public pages (owner/repo) + visibility gating (PUBLIC/PRIVATE/INTERNAL) (MVP)
+- [ ] Branch selector + branches list
+- [ ] Commits list + commit detail + diff view
+- [x] Code browsing: tree view + file view + raw download (MVP)
+- [ ] README rendering (Markdown) + safe HTML sanitization
+- [ ] Tags list (+ optional lightweight releases)
+
+---
+
 ## Phase 3 — Storage hardening + quarantine + policy hooks
 
 Source: `git-hosting/docs/tickets/160_storage_quarantine.md`
@@ -219,5 +232,8 @@ Source: `git-hosting/docs/tickets/1000_billing_quotas.md`, `git-hosting/docs/tic
   - Implement archive read-only enforcement.
   - Implement soft delete + purge worker + UI danger zone.
 
-3) **Security hygiene (recommended)**
+3) **Phase 2.5: Repo browsing UI**
+  - Implement “view repo + branches + commits + files” (GitHub/GitLab-like).
+
+4) **Security hygiene (recommended)**
   - Revoke/rotate any Cloudflare API tokens that were pasted into terminal/chat during debugging.

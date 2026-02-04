@@ -11,6 +11,10 @@ export function getGitHostingRouterBaseUrl() {
   return process.env.GH_ROUTER_BASE_URL ?? "http://localhost:7103";
 }
 
+export function getGitHostingBrowseBaseUrl() {
+  return process.env.GH_BROWSE_BASE_URL ?? "http://localhost:7105";
+}
+
 export type GhRepo = {
   id: string;
   ownerType: "USER" | "ORG";

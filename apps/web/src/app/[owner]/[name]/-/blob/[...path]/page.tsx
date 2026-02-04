@@ -1,0 +1,115 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import { BranchSelector } from "@/components/BranchSelector";
+import { browseBlob, browseBranches } from "@/lib/ghBrowse";
+import { getInternalUserIdFromSession } from "@/lib/internalUser";
+
+export const runtime = "nodejs";
+
+function joinPath(parts: string[]) {
+  return parts.filter(Boolean).join("/");
+}
+
+function getErrStatus(err: unknown): number | null {
+  if (typeof err === "object" && err && "status" in err) {
+    const status = (err as { status?: unknown }).status;
+    if (typeof status === "number") return status;
+  }
+  return null;
+}
+
+export default async function RepoBlobPage({
+  params,
+}: {
+  params: Promise<{ owner: string; name: string; path: string[] }>;
+}) {
+  const { owner, name, path } = await params;
+
+  const [ref, ...rest] = path;
+  const filePath = joinPath(rest);
+  if (!filePath) notFound();
+
+  const internalUserId = await getInternalUserIdFromSession();
+
+  let blob;
+  try {
+    blob = await browseBlob({ owner, name, ref, path: filePath, internalUserId });
+  } catch (err: unknown) {
+    if (getErrStatus(err) === 404) notFound();
+    throw err;
+  }
+
+  let branches: Array<{ name: string; oid: string }> = [];
+  try {
+    const b = await browseBranches({ owner, name, limit: 50, internalUserId });
+    branches = b.branches;
+  } catch {
+    // ignore
+  }
+
+  const rawHref = `/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/-/raw/${encodeURIComponent(blob.ref)}/${blob.path
+    .split("/")
+    .map(encodeURIComponent)
+    .join("/")}`;
+
+  const parentPath = blob.path.split("/").slice(0, -1).join("/");
+  const parentHref = `/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/-/tree/${encodeURIComponent(blob.ref)}${
+    parentPath ? "/" + parentPath.split("/").map(encodeURIComponent).join("/") : ""
+  }`;
+
+  return (
+    <main className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="rounded-full border border-border/60 bg-muted px-2.5 py-1 text-xs font-semibold tracking-wide">
+            {blob.visibility}
+          </div>
+          <div className="text-sm text-muted-foreground">
+            Ref: <span className="font-mono">{blob.ref}</span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {branches.length ? <BranchSelector owner={owner} name={name} currentRef={blob.ref} branches={branches} /> : null}
+          <Link className="ui-btn ui-btn-secondary" href={parentHref}>
+            Back to folder
+          </Link>
+          <a className="ui-btn ui-btn-secondary" href={rawHref}>
+            Download raw
+          </a>
+        </div>
+      </div>
+
+      <div className="text-sm text-muted-foreground">
+        <span className="font-mono">{blob.path}</span>
+      </div>
+
+      <div className="rounded-lg border border-border/60 bg-card">
+        <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
+          <div className="text-sm font-semibold">File</div>
+          <div className="text-xs text-muted-foreground">
+            {blob.size.toLocaleString()} bytes • {blob.oid.slice(0, 10)}
+          </div>
+        </div>
+
+        {blob.isBinary ? (
+          <div className="px-4 py-6 text-sm text-muted-foreground">Binary file. Use “Download raw”.</div>
+        ) : blob.content == null ? (
+          <div className="px-4 py-6 text-sm text-muted-foreground">File too large to display. Use “Download raw”.</div>
+        ) : (
+          <pre className="overflow-auto px-4 py-4 text-sm leading-6">
+            <code>{blob.content}</code>
+          </pre>
+        )}
+      </div>
+
+      <div className="text-xs text-muted-foreground">
+        Tip: switch to folder view at{" "}
+        <Link className="hover:underline" href={parentHref}>
+          {parentPath || "/"}
+        </Link>
+      </div>
+    </main>
+  );
+}

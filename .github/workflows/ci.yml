@@ -50,6 +50,7 @@ jobs:
           GH_METADATA_BASE_URL: http://localhost:7101
           GH_ROUTER_BASE_URL: http://localhost:7103
           GH_STORAGE_INTERNAL_BASE_URL: http://localhost:7104
+          GH_BROWSE_BASE_URL: http://localhost:7105
           GH_AUTH_BASE_URL: http://localhost:7102
           GH_AUTH_INTERNAL_API_KEY: ci-internal-api-key-ci-internal-api-key
           GH_AUTH_JWT_SECRET: ci-jwt-secret-ci-jwt-secret

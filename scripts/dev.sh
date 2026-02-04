@@ -9,6 +9,7 @@ GH_METADATA_DIR="$GH_DIR/services/metadata"
 GH_AUTH_DIR="$GH_DIR/services/auth"
 GH_ROUTER_DIR="$GH_DIR/services/router"
 GH_STORAGE_DIR="$GH_DIR/services/storage"
+GH_BROWSE_DIR="$GH_DIR/services/browse"
 GH_PROVISIONER_DIR="$GH_DIR/services/provisioner"
 
 BG_PIDS=()
@@ -49,6 +50,7 @@ PIDFILES=(
   "/tmp/gh-auth.pid"
   "/tmp/gh-router.pid"
   "/tmp/gh-storage.pid"
+  "/tmp/gh-browse.pid"
   "/tmp/gh-provisioner.pid"
 )
 
@@ -277,6 +279,36 @@ if [[ -d "$GH_DIR" ]]; then
     fi
   fi
 
+  if [[ -d "$GH_BROWSE_DIR" ]]; then
+    echo "Bootstrapping git-hosting browse service..." >&2
+    cd "$GH_BROWSE_DIR"
+
+    if [[ ! -f .env ]]; then
+      echo "git-hosting browse .env not found; copying from .env.example" >&2
+      cp .env.example .env
+    fi
+
+    npm install
+
+    echo "Starting git-hosting browse service..." >&2
+    (npm run dev >/tmp/gh-browse.log 2>&1) &
+    BG_PIDS+=("$!")
+    echo "$!" >/tmp/gh-browse.pid
+
+    echo "Waiting for git-hosting browse health..." >&2
+    for i in {1..30}; do
+      if curl -fsS http://localhost:7105/healthz >/dev/null 2>&1; then
+        break
+      fi
+      sleep 1
+    done
+    if ! curl -fsS http://localhost:7105/healthz >/dev/null 2>&1; then
+      echo "ERROR: git-hosting browse did not become ready in time." >&2
+      echo "Logs: tail -n 200 /tmp/gh-browse.log" >&2
+      exit 1
+    fi
+  fi
+
   if [[ -d "$GH_PROVISIONER_DIR" ]]; then
     echo "Bootstrapping git-hosting provisioner..." >&2
     cd "$GH_PROVISIONER_DIR"
@@ -303,6 +335,7 @@ if [[ "$MODE" == "git-hosting-only" ]]; then
   echo "- auth:     http://localhost:7102/healthz" >&2
   echo "- router:   http://localhost:7103/healthz" >&2
   echo "- storage:  http://localhost:7104/healthz" >&2
+  echo "- browse:   http://localhost:7105/healthz" >&2
   echo "Press Ctrl+C to stop background services." >&2
   wait
 fi

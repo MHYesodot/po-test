@@ -117,6 +117,7 @@ services:
       GH_METADATA_BASE_URL: "http://gh-metadata:7101"
       GH_ROUTER_BASE_URL: "http://gh-router:7103"
       GH_STORAGE_INTERNAL_BASE_URL: "http://gh-storage:7104"
+      GH_BROWSE_BASE_URL: "http://gh-browse:7105"
 
       # gh-auth (internal)
       GH_AUTH_BASE_URL: "http://gh-auth:7102"
