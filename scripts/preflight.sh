@@ -101,16 +101,21 @@ diff_keys "apps/web GH_AUTH_INTERNAL_API_KEY" "$WEB_INTERNAL_KEY" "gh-auth INTER
 diff_keys "apps/web GH_AUTH_INTERNAL_API_KEY" "$WEB_INTERNAL_KEY" "gh-metadata INTERNAL_API_KEY" "$GH_METADATA_INTERNAL_KEY" "Internal API key"
 
 say ""
-say "== Connectivity preflight =="
+if [[ "${PREFLIGHT_SKIP_CONNECTIVITY:-}" == "1" ]]; then
+  say "== Connectivity preflight =="
+  say "SKIP: connectivity checks disabled (PREFLIGHT_SKIP_CONNECTIVITY=1)"
+else
+  say "== Connectivity preflight =="
 
-check_url "Web realtime health" "http://localhost:8787/health"
-check_url "Web MinIO health" "http://localhost:9000/minio/health/live"
-check_url "Web Neo4j" "http://localhost:${NEO4J_HTTP_PORT:-7475}"
+  check_url "Web realtime health" "http://localhost:8787/health"
+  check_url "Web MinIO health" "http://localhost:9000/minio/health/live"
+  check_url "Web Neo4j" "http://localhost:${NEO4J_HTTP_PORT:-7475}"
 
-check_url "gh-metadata health" "http://localhost:7101/healthz"
-check_url "gh-auth health" "http://localhost:7102/healthz"
-check_url "gh-router health" "http://localhost:7103/healthz"
-check_url "gh-storage health" "http://localhost:7104/healthz"
+  check_url "gh-metadata health" "http://localhost:7101/healthz"
+  check_url "gh-auth health" "http://localhost:7102/healthz"
+  check_url "gh-router health" "http://localhost:7103/healthz"
+  check_url "gh-storage health" "http://localhost:7104/healthz"
+fi
 
 say ""
 if [[ "$fail" -ne 0 ]]; then

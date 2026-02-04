@@ -75,6 +75,17 @@ if [[ ! -d "$WEB_DIR" ]]; then
   exit 1
 fi
 
+if [[ "${SKIP_PREFLIGHT:-}" != "1" ]]; then
+  # Ensure web .env exists before preflight (preflight reads it).
+  if [[ -f "$WEB_DIR/.env.example" && ! -f "$WEB_DIR/.env" ]]; then
+    echo ".env not found; copying from .env.example (for preflight)" >&2
+    cp "$WEB_DIR/.env.example" "$WEB_DIR/.env"
+  fi
+
+  echo "Running preflight (env validation)..." >&2
+  PREFLIGHT_SKIP_CONNECTIVITY=1 bash "$ROOT_DIR/scripts/preflight.sh"
+fi
+
 command -v npm >/dev/null 2>&1 || {
   echo "ERROR: npm is required (install Node.js)." >&2
   exit 1
