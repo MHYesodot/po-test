@@ -105,7 +105,8 @@ export async function POST(req: Request) {
 
   const url = new URL("/pats", getGhAuthBaseUrl());
   const name = body.name?.trim() || "Codeza Git";
-  const scopes = body.scopes && body.scopes.length > 0 ? body.scopes : (["REPO_WRITE"] as const);
+  // Least-privilege default: read-only unless explicitly requested.
+  const scopes = body.scopes && body.scopes.length > 0 ? body.scopes : (["REPO_READ"] as const);
 
   const upstreamBody = {
     userId: me.id,

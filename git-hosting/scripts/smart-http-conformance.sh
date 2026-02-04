@@ -173,6 +173,14 @@ run_git_push_expect_fail() {
   set -e
   if [[ $rc -eq 0 ]]; then
     tail -n 80 "$log_file" >&2 || true
+    {
+      echo "" >&2
+      echo "HINT: The token you provided as REPO_READ was able to push." >&2
+      echo "- Most common cause: you pasted a REPO_WRITE/REPO_ADMIN token into the REPO_READ prompt." >&2
+      echo "- Or: the PAT was created with REPO_WRITE scope enabled." >&2
+      echo "Create a new PAT with ONLY REPO_READ selected and rerun conformance." >&2
+      echo "" >&2
+    } || true
     fail "expected push to fail, but it succeeded"
   fi
 }

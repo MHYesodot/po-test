@@ -32,7 +32,7 @@ export function PersonalAccessTokensPanel() {
   const [newName, setNewName] = useState("Codeza Git");
   const [newToken, setNewToken] = useState<string | null>(null);
 
-  const [newScopes, setNewScopes] = useState<Scope[]>(["REPO_WRITE"]);
+  const [newScopes, setNewScopes] = useState<Scope[]>(["REPO_READ"]);
   const [expiryPreset, setExpiryPreset] = useState<"never" | "7d" | "30d" | "90d" | "custom">("never");
   const [customExpiryDate, setCustomExpiryDate] = useState<string>("");
 

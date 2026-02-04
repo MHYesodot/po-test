@@ -118,7 +118,7 @@ Source of truth: `git-hosting/docs/tickets/120_auth_tokens_rbac.md`
 Source: `git-hosting/docs/tickets/140_repo_lifecycle.md`
 - [x] Repo settings shell/tabs (`/git-hosting/repos/[id]/settings`)
 - [x] Rename + aliases (metadata rename + storage pretty-url init keeps old symlink)
-- [ ] Transfer ownership
+- [x] Transfer ownership
 - [ ] Archive read-only enforcement
 - [ ] Soft delete + purge worker + UI danger zone
 - [ ] Default branch management
@@ -215,8 +215,9 @@ Source: `git-hosting/docs/tickets/1000_billing_quotas.md`, `git-hosting/docs/tic
 1) **Run Smart HTTP conformance (public/domain)**
   - `bash git-hosting/scripts/run-smart-http-conformance-public.sh`
 
-2) **Phase 2: Transfer ownership**
-  - Add metadata API + UI workflow for transferring a repo to another user/org.
+2) **Phase 2: Archive + delete**
+  - Implement archive read-only enforcement.
+  - Implement soft delete + purge worker + UI danger zone.
 
 3) **Security hygiene (recommended)**
   - Revoke/rotate any Cloudflare API tokens that were pasted into terminal/chat during debugging.
