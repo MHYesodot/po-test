@@ -52,7 +52,8 @@ Source of truth: `git-hosting/docs/tickets/100_git_https_ga.md`
 - [x] Add git E2E harness script (`git-hosting/scripts/git-e2e.sh`) — validated (public domain run passed)
 - [ ] Add VS Code credential caching runbook (`git-hosting/docs/runbooks/vscode_git_credentials.md`) — file exists; needs review/approval
   - Helper runner (prompts token safely): `git-hosting/scripts/run-git-e2e-public.sh`
-- [ ] Add conformance regression tests (Smart HTTP)
+- [x] Add conformance regression tests (Smart HTTP): `git-hosting/scripts/smart-http-conformance.sh`
+  - Public runner (prompts for PATs safely): `git-hosting/scripts/run-smart-http-conformance-public.sh`
 - [x] Validate `git push` succeeds for OWNER with PAT WRITE in prod-like env
 
 ### Rate limiting / abuse
