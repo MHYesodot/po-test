@@ -259,6 +259,24 @@ PY
 
 [[ -n "$REPO_ID" ]] || fail "failed to parse repo id"
 
+echo "==> Ensuring repo is initialized in storage" >&2
+set +e
+curl -sS -X POST "${STORAGE_HTTP_URL}/repos/${REPO_ID}/init" \
+  -H 'content-type: application/json' -H 'accept: application/json' \
+  --data "{\"ownerHandle\":\"${OWNER_HANDLE}\",\"name\":\"${REPO_NAME}\"}" | json >/dev/null
+set -e
+
+for _i in $(seq 1 20); do
+  set +e
+  EXISTS=$(curl -sS "${STORAGE_HTTP_URL}/repos/${REPO_ID}/exists" | python3 -c 'import json,sys; obj=json.load(sys.stdin); print("1" if obj.get("exists") else "0")' 2>/dev/null)
+  RC=$?
+  set -e
+  if [[ $RC -eq 0 && "$EXISTS" == "1" ]]; then
+    break
+  fi
+  sleep 0.25
+done
+
 GIT_URL="$STORAGE_HTTP_URL/git/$OWNER_HANDLE/$REPO_NAME.git"
 
 echo "==> Sanity: missing creds should be 401 + WWW-Authenticate" >&2

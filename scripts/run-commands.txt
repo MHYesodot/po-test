@@ -1,2 +1,11 @@
+bash scripts/preflight.sh
 bash scripts/dev.sh
 chmod +x ./scripts/cloudflare_named_tunnel.sh && ./scripts/cloudflare_named_tunnel.sh codeza app.getcodeza.com
+
+# Git hosting verification (local/internal)
+# Requires: GH_AUTH_INTERNAL_API_KEY exported (same value as gh-auth INTERNAL_API_KEY)
+GH_E2E_OWNER_HANDLE="michael" GH_E2E_AUTH_INTERNAL_API_KEY="$GH_AUTH_INTERNAL_API_KEY" bash git-hosting/scripts/git-e2e.sh
+GH_CONF_OWNER_HANDLE="michael" GH_CONF_AUTH_INTERNAL_API_KEY="$GH_AUTH_INTERNAL_API_KEY" bash git-hosting/scripts/smart-http-conformance.sh
+
+# Security hygiene
+# - Revoke/rotate any Cloudflare API tokens used during debugging.

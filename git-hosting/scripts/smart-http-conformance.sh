@@ -231,7 +231,7 @@ create_pat_internal() {
   local name="$4"
   local resp
   resp=$(auth_post_json "/pats" "{\"userId\":\"${user_id}\",\"userHandle\":\"${user_handle}\",\"name\":\"${name}\",\"scopes\":${scopes_json}}")
-  python3 -c 'import json,sys; obj=json.loads(sys.stdin.read()); print(obj["pat"]["id"]); print(obj["token"])' <<<"$resp"
+  python3 -c 'import json,sys; obj=json.loads(sys.stdin.read()); print(obj["pat"]["id"] + " " + obj["token"])' <<<"$resp"
 }
 
 if [[ "$MODE" == "public" ]]; then
@@ -278,6 +278,25 @@ WORK="$(mktemp -d -t gh_conf_int.XXXXXX)"
 REPO_NAME="conf-$(date +%s)"
 REPO_ID="$(create_repo_internal "$REPO_NAME")"
 [[ -n "$REPO_ID" ]] || fail "failed to create repo"
+
+echo "==> Ensuring repo is initialized in storage" >&2
+set +e
+curl -sS -X POST "${STORAGE_HTTP_URL}/repos/${REPO_ID}/init" \
+  -H 'content-type: application/json' -H 'accept: application/json' \
+  --data "{\"ownerHandle\":\"${OWNER_HANDLE}\",\"name\":\"${REPO_NAME}\"}" >/dev/null
+set -e
+
+# If the provisioner stack is running, this is redundant; if not, this makes internal conformance deterministic.
+for _i in $(seq 1 20); do
+  set +e
+  EXISTS=$(curl -sS "${STORAGE_HTTP_URL}/repos/${REPO_ID}/exists" | python3 -c 'import json,sys; obj=json.load(sys.stdin); print("1" if obj.get("exists") else "0")' 2>/dev/null)
+  RC=$?
+  set -e
+  if [[ $RC -eq 0 && "$EXISTS" == "1" ]]; then
+    break
+  fi
+  sleep 0.25
+done
 
 GIT_URL="${STORAGE_HTTP_URL}/git/${OWNER_HANDLE}/${REPO_NAME}.git"
 
