@@ -130,7 +130,7 @@ Source: `git-hosting/docs/tickets/140_repo_lifecycle.md`
 
 Source: `git-hosting/docs/tickets/180_repo_browsing.md`
 - [x] URL scheme decision: GitLab-style `/<owner>/<repo>` with `/-/` for subpages
-- [x] Repo public pages (owner/repo) + visibility gating (PUBLIC/PRIVATE/INTERNAL)
+- [x] Public repo browsing while logged out (no login redirect on `/<owner>/<repo>`; private/internal still 404): `apps/web/src/middleware.ts`
 - [x] Branch selector preserves path + branches list
 - [x] Commits list + commit detail + diff view
 - [x] Code browsing: tree view + file view + raw download

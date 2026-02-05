@@ -4,6 +4,40 @@ import { getToken } from "next-auth/jwt";
 
 const AUTH_ROUTE = "/auth";
 
+const RESERVED_TOP_LEVEL = new Set([
+  "auth",
+  "api",
+  "_next",
+  "git",
+  "git-hosting",
+  "settings",
+  "admin",
+  "messages",
+  "notifications",
+  "friends",
+  "post",
+  "projects",
+  "spaces",
+  "u",
+  "about",
+  "accessibility",
+  "advertising",
+  "business",
+  "privacy",
+  "terms",
+]);
+
+function isRepoBrowsePath(pathname: string) {
+  // Repo browsing uses the root-level dynamic routes:
+  //   /:owner/:name
+  //   /:owner/:name/-/...
+  // Keep the allowlist tight by excluding known top-level app routes.
+  const parts = pathname.split("/").filter(Boolean);
+  if (parts.length < 2) return false;
+  if (RESERVED_TOP_LEVEL.has(parts[0])) return false;
+  return true;
+}
+
 function isPublicPath(pathname: string) {
   if (pathname === AUTH_ROUTE) return true;
   if (pathname.startsWith("/api/auth")) return true;
@@ -11,6 +45,10 @@ function isPublicPath(pathname: string) {
   // Git Smart HTTP is served via /git/* and must never redirect to an interactive login.
   // The storage backend enforces auth via Authorization headers.
   if (pathname === "/git" || pathname.startsWith("/git/")) return true;
+
+  // Git repo browser should be reachable when logged out for PUBLIC repos.
+  // Private/Internal repos still resolve to 404 via browse-service authorization.
+  if (isRepoBrowsePath(pathname)) return true;
 
   // PWA / installability assets
   if (pathname === "/manifest.webmanifest") return true;
