@@ -28,6 +28,7 @@ const updateRepoBody = z
     name: z.string().min(1).max(200).optional(),
     visibility: repoVisibilitySchema.optional(),
     defaultBranch: z.string().min(1).max(200).optional(),
+    archived: z.boolean().optional(),
     ownerType: ownerTypeSchema.optional(),
     ownerId: z.string().min(1).optional(),
     ownerHandle: z.union([z.string().min(1).max(100), z.null()]).optional(),
@@ -36,7 +37,13 @@ const updateRepoBody = z
   })
   .superRefine((v, ctx) => {
     const hasAnyUpdate = Boolean(
-      v.name || v.visibility || v.defaultBranch || v.ownerType || v.ownerId || v.ownerHandle !== undefined
+      v.name ||
+        v.visibility ||
+        v.defaultBranch ||
+        v.archived !== undefined ||
+        v.ownerType ||
+        v.ownerId ||
+        v.ownerHandle !== undefined
     );
     if (!hasAnyUpdate) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'at least one field is required' });
@@ -197,6 +204,7 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
             name: repo.name,
             visibility: repo.visibility,
             defaultBranch: repo.defaultBranch,
+            archivedAt: (repo as any).archivedAt ?? null,
             primaryRegion: repo.primaryRegion,
             shardKey: repo.shardKey
           }
@@ -228,7 +236,8 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
         ownerId: repo.ownerId,
         ownerHandle: (repo as any).ownerHandle ?? null,
         name: repo.name,
-        visibility: repo.visibility
+        visibility: repo.visibility,
+        archivedAt: (repo as any).archivedAt ?? null
       }
     });
 
@@ -257,6 +266,9 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
           ...(parsedBody.data.name ? { name: parsedBody.data.name } : {}),
           ...(parsedBody.data.visibility ? { visibility: parsedBody.data.visibility as any } : {}),
           ...(parsedBody.data.defaultBranch ? { defaultBranch: parsedBody.data.defaultBranch } : {}),
+          ...(parsedBody.data.archived !== undefined
+            ? { archivedAt: parsedBody.data.archived ? new Date() : null }
+            : {}),
           ...(parsedBody.data.ownerType ? { ownerType: parsedBody.data.ownerType as any } : {}),
           ...(parsedBody.data.ownerId ? { ownerId: parsedBody.data.ownerId } : {}),
           ...(parsedBody.data.ownerHandle !== undefined ? { ownerHandle: parsedBody.data.ownerHandle } : {})
@@ -289,7 +301,8 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
             ownerHandle: before.ownerHandle,
             name: before.name,
             visibility: before.visibility,
-            defaultBranch: before.defaultBranch
+            defaultBranch: before.defaultBranch,
+            archivedAt: (before as any).archivedAt ?? null
           },
           after: {
             id: updated.id,
@@ -298,7 +311,8 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
             ownerHandle: updated.ownerHandle,
             name: updated.name,
             visibility: updated.visibility,
-            defaultBranch: updated.defaultBranch
+            defaultBranch: updated.defaultBranch,
+            archivedAt: (updated as any).archivedAt ?? null
           }
         })
       }
@@ -329,7 +343,8 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
           ownerHandle: before.ownerHandle,
           name: before.name,
           visibility: before.visibility,
-          defaultBranch: before.defaultBranch
+          defaultBranch: before.defaultBranch,
+          archivedAt: (before as any).archivedAt ?? null
         },
         after: {
           ownerType: updated.ownerType,
@@ -337,7 +352,8 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
           ownerHandle: updated.ownerHandle,
           name: updated.name,
           visibility: updated.visibility,
-          defaultBranch: updated.defaultBranch
+          defaultBranch: updated.defaultBranch,
+          archivedAt: (updated as any).archivedAt ?? null
         }
       }
     });

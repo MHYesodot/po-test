@@ -54,6 +54,8 @@ model Repo {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  archivedAt DateTime?
+
   @@unique([ownerType, ownerId, name])
   @@index([ownerType, ownerHandle, name])
 }

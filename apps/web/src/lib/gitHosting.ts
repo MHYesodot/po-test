@@ -23,6 +23,7 @@ export type GhRepo = {
   name: string;
   visibility: RepoVisibility;
   defaultBranch: string;
+  archivedAt?: string | null;
   primaryRegion: string;
   shardKey: string;
   createdAt: string;

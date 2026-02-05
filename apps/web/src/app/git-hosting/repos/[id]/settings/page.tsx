@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getGitHostingMetadataBaseUrl, type GhRepo } from "@/lib/gitHosting";
 import { GitRepoRenameForm } from "@/components/GitRepoRenameForm";
 import { GitRepoTransferForm } from "@/components/GitRepoTransferForm";
+import { GitRepoArchiveForm } from "@/components/GitRepoArchiveForm";
 
 async function getRepo(repoId: string): Promise<GhRepo> {
   const baseUrl = getGitHostingMetadataBaseUrl();
@@ -56,7 +57,10 @@ export default async function GitHostingRepoSettingsPage({ params }: { params: P
 
       <div className="rounded-lg border border-border/60 bg-card p-4">
         <div className="font-semibold">Danger zone</div>
-        <div className="mt-2 text-sm text-muted-foreground">Delete/archive will land here later (Phase 2).</div>
+        <div className="mt-2 text-sm text-muted-foreground">
+          Archive makes the repo read-only (pushes blocked). Unarchive to re-enable writes.
+        </div>
+        <GitRepoArchiveForm repoId={repo.id} archivedAt={repo.archivedAt ?? null} />
       </div>
     </main>
   );

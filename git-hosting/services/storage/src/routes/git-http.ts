@@ -95,9 +95,9 @@ async function authorizeOrThrow(opts: {
     throw Object.assign(new Error(`auth_error:${resp.statusCode}:${text}`), { statusCode: 502 });
   }
 
-  const body = (await resp.body.json()) as { allow?: boolean };
+  const body = (await resp.body.json()) as { allow?: boolean; reason?: string };
   if (!body.allow) {
-    throw Object.assign(new Error('forbidden'), { statusCode: 403 });
+    throw Object.assign(new Error(body.reason || 'forbidden'), { statusCode: 403 });
   }
 }
 

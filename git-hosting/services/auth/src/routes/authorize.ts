@@ -18,6 +18,8 @@ type Claims = {
   handle: string;
 };
 
+type RepoMeta = { archivedAt?: string | null };
+
 type Principal = {
   userId: string;
   kind: 'jwt' | 'pat';
@@ -77,6 +79,17 @@ async function ownerFallbackAllow(
   }
 
   return { allow: false };
+}
+
+async function isRepoArchived(opts: { metadataBaseUrl: string; repoId: string }): Promise<boolean> {
+  const url = new URL(`/repos/${encodeURIComponent(opts.repoId)}`, opts.metadataBaseUrl);
+  const res = await fetch(url.toString(), { headers: { accept: 'application/json' } });
+  if (!res.ok) {
+    throw Object.assign(new Error(`metadata_error:${res.status}`), { statusCode: 502 });
+  }
+
+  const data = (await res.json()) as { repo?: RepoMeta };
+  return Boolean(data?.repo?.archivedAt);
 }
 
 export async function registerAuthorizeRoutes(
@@ -154,6 +167,26 @@ export async function registerAuthorizeRoutes(
 
     if (!principal) {
       return reply.code(401).send({ error: 'invalid_token' });
+    }
+
+    // Archive enforcement: archived repos are read-only (no pushes).
+    if (parsed.data.action === 'repo.write') {
+      try {
+        const archived = await isRepoArchived({ metadataBaseUrl: opts.metadataBaseUrl, repoId: parsed.data.repoId });
+        if (archived) {
+          req.log?.info(
+            { repoId: parsed.data.repoId, action: parsed.data.action, userId: principal.userId, kind: principal.kind },
+            'authorize.deny.archived'
+          );
+          return { allow: false, reason: 'archived' };
+        }
+      } catch (err: any) {
+        req.log?.warn(
+          { repoId: parsed.data.repoId, action: parsed.data.action, userId: principal.userId, kind: principal.kind, err },
+          'authorize.deny.metadata_unavailable_for_write'
+        );
+        return { allow: false, reason: 'metadata_unavailable' };
+      }
     }
 
     const grant = await app.prisma.repoGrant.findUnique({

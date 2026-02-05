@@ -120,7 +120,7 @@ Source: `git-hosting/docs/tickets/140_repo_lifecycle.md`
 - [x] Repo settings shell/tabs (`/git-hosting/repos/[id]/settings`)
 - [x] Rename + aliases (metadata rename + storage pretty-url init keeps old symlink)
 - [x] Transfer ownership
-- [ ] Archive read-only enforcement
+- [x] Archive read-only enforcement (UI toggle + auth denies `repo.write` when archived)
 - [ ] Soft delete + purge worker + UI danger zone
 - [ ] Default branch management
 
