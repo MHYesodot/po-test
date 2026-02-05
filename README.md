@@ -2,10 +2,24 @@
 
 Monorepo for a portfolio management social network platform.
 
+This README is meant to be the **gateway** to the project: fast start, clear mental model, and a deep reference when you need it.
+
 It contains:
 - A Next.js app (social network) in `apps/web`
 - A realtime service in `apps/realtime`
 - A WIP “git-hosting” platform blueprint (services + docs) in `git-hosting/`
+
+## Table of contents
+
+- TL;DR (local dev)
+- Dynamic quick reference (URLs + status)
+- Repo layout
+- Architecture (visual)
+- Local URLs & ports
+- Environment configuration
+- Common workflows
+- Troubleshooting
+- Where to read next
 
 ## TL;DR (local dev)
 
@@ -27,6 +41,20 @@ Help:
 bash scripts/dev.sh --help
 ```
 
+## Dynamic quick reference
+
+Print the local URLs/ports based on your current env overrides:
+
+```bash
+bash scripts/urls.sh
+```
+
+Check which services are up (exits non-zero if anything is down):
+
+```bash
+bash scripts/status.sh
+```
+
 ## Repo layout
 
 - `apps/web` — Next.js (App Router) + Prisma + NextAuth; also hosts `/git-hosting/*` UI pages
@@ -34,13 +62,46 @@ bash scripts/dev.sh --help
 - `git-hosting/` — backend platform work (services + infra + docs)
 - `scripts/` — repo-level dev helpers (`dev.sh`, `preflight.sh`, etc.)
 
+## Architecture (visual)
+
+### Dev stack at a glance
+
+```mermaid
+flowchart LR
+	Dev[Developer] -->|browser| Web[apps/web (Next.js)]
+	Web -->|HTTP| RT[apps/realtime]
+	Web -->|SQL| PG[(Postgres)]
+	Web -->|S3 API| MinIO[(MinIO)]
+	Web -->|Bolt| Neo4j[(Neo4j)]
+
+	Web -->|HTTP| GH_UI[/git-hosting UI routes/]
+
+	subgraph GitHosting[git-hosting blueprint]
+		GH_UI -->|HTTP| GH_Meta[metadata :7101]
+		GH_UI -->|HTTP| GH_Auth[auth :7102]
+		GH_UI -->|HTTP| GH_Router[router :7103]
+		GH_UI -->|HTTP| GH_Storage[storage :7104]
+		GH_UI -->|HTTP| GH_Browse[browse :7105]
+		GH_Meta -->|pub/sub| NATS[(NATS JetStream)]
+		GH_Auth --> GH_PG[(gh Postgres)]
+		GH_Meta --> GH_PG
+		GH_Storage --> GH_MinIO[(gh MinIO)]
+	end
+```
+
+### How `bash scripts/dev.sh` behaves
+
+- Runs a preflight that validates env (and can optionally do connectivity checks).
+- Boots git-hosting infra + services (unless you pass `--git-hosting-only`, in which case it stops before Next.js).
+- Boots web infra via Docker Compose, runs Prisma migrations, and starts Next.js.
+
 ## Local URLs & ports
 
 ### Portfolio Network (web stack)
 
 - Web app: http://localhost:3000
 - Realtime health: http://localhost:8787/health
-- Postgres (Docker): `localhost:${POSTGRES_PORT:-5433}`
+- Postgres (Docker): `localhost:${POSTGRES_PORT:-5433}` (when started via `npm run infra:up` / `scripts/dev.sh`)
 - MinIO:
 	- S3 API: http://localhost:9000
 	- Console: http://localhost:9001
@@ -81,11 +142,31 @@ cp .env.example .env
 
 See `apps/web/.env.example` for the full list (database, NextAuth, MinIO, realtime secrets, optional OAuth, optional Web Push VAPID).
 
+Tip: to validate you’re not missing anything important:
+
+```bash
+bash scripts/preflight.sh
+```
+
 ### git-hosting env
 
 Each service in `git-hosting/services/*` has its own `.env.example`. The dev script auto-copies those on first run.
 
 ## Common workflows
+
+### The “one command” dev loop
+
+From the repo root:
+
+```bash
+bash scripts/dev.sh
+```
+
+Stop everything:
+
+```bash
+bash scripts/stop.sh
+```
 
 ### Start/stop infra
 
@@ -131,6 +212,13 @@ npm run prisma:studio
 - Port conflicts: override ports via env vars (examples: `POSTGRES_PORT`, `NEO4J_HTTP_PORT`, `NEO4J_BOLT_PORT`, `GH_POSTGRES_PORT`).
 - Next dev lock: if `apps/web/.next/dev/lock` exists, another `next dev` is likely running.
 - Hard reset (data loss): bring infra down and remove Docker volumes.
+
+## Where to read next
+
+- Web app details: `apps/web/README.md`
+- git-hosting overview: `git-hosting/README.md`
+- git-hosting progress tracker: `git-hosting/docs/08_progress_tracker.md`
+- Deployment notes: `DEPLOY.md`
 
 ## Notes
 
