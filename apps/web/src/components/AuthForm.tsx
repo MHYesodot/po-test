@@ -1,10 +1,28 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { signIn } from "next-auth/react";
+import { useSearchParams } from "next/navigation";
 import { hardRedirect } from "@/lib/hardRedirect";
 
+function safeCallbackUrl(raw: string | null): string {
+  const fallback = "/";
+  if (!raw) return fallback;
+  const trimmed = raw.trim();
+  if (!trimmed) return fallback;
+
+  try {
+    const target = new URL(trimmed, window.location.origin);
+    if (target.origin !== window.location.origin) return fallback;
+    return target.pathname + target.search + target.hash;
+  } catch {
+    return fallback;
+  }
+}
+
 export function AuthForm() {
+  const sp = useSearchParams();
+  const callbackUrl = useMemo(() => safeCallbackUrl(sp.get("callbackUrl")), [sp]);
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -38,12 +56,12 @@ export function AuthForm() {
         email,
         password,
         redirect: false,
-        callbackUrl: "/",
+        callbackUrl,
       });
 
       if (result?.error) throw new Error("Invalid credentials");
 
-      hardRedirect("/");
+      hardRedirect(callbackUrl);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
       setLoading(false);

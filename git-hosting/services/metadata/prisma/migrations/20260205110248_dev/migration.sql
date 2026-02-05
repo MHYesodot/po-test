@@ -1,2 +1,2 @@
 -- DropIndex
-DROP INDEX "Repo_deletedAt_idx";
+DROP INDEX IF EXISTS "Repo_deletedAt_idx";

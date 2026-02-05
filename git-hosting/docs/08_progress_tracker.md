@@ -14,6 +14,7 @@
 ### Web (Next.js)
 - [x] Git reverse proxy תחת `/git/*`: `apps/web/src/app/git/[...path]/route.ts`
 - [x] `/git/*` מוגדר כ-public ללא redirect ל-login: `apps/web/src/middleware.ts`
+- [x] Auth redirect preserves `callbackUrl` (post-login returns to the exact page user came from): `apps/web/src/components/AuthForm.tsx`, `apps/web/src/components/OAuthButtons.tsx`
 - [x] Git Hosting layout/sidebar (Git-only navigation; desktop + mobile menu):
   - `apps/web/src/app/git-hosting/layout.tsx`
   - `apps/web/src/components/GitHostingSidebar.tsx`

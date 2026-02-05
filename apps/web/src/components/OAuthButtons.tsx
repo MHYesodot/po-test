@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { getProviders, signIn, type ClientSafeProvider } from "next-auth/react";
+import { useSearchParams } from "next/navigation";
 
 import { FaApple, FaGitlab, FaGithub, FaGoogle } from "react-icons/fa";
 
@@ -104,7 +105,24 @@ function IconForProvider({ id }: { id: string }) {
   );
 }
 
+function safeCallbackUrl(raw: string | null): string {
+  const fallback = "/";
+  if (!raw) return fallback;
+  const trimmed = raw.trim();
+  if (!trimmed) return fallback;
+
+  try {
+    const target = new URL(trimmed, window.location.origin);
+    if (target.origin !== window.location.origin) return fallback;
+    return target.pathname + target.search + target.hash;
+  } catch {
+    return fallback;
+  }
+}
+
 export function OAuthButtons() {
+  const sp = useSearchParams();
+  const callbackUrl = useMemo(() => safeCallbackUrl(sp.get("callbackUrl")), [sp]);
   const [providers, setProviders] = useState<ProviderMap>({});
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -164,7 +182,7 @@ export function OAuthButtons() {
               try {
                 // For OAuth providers, prefer NextAuth's built-in redirect flow.
                 // This should open the provider consent screen and then return to /api/auth/callback/<provider>.
-                await signIn(id, { callbackUrl: "/" });
+                await signIn(id, { callbackUrl });
               } catch (err) {
                 setActionError(err instanceof Error ? err.message : "Unknown error");
                 setLoadingId(null);
