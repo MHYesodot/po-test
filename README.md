@@ -83,11 +83,11 @@ bash scripts/status.sh
 
 ```mermaid
 graph LR
-  Dev[Developer] --> Web[apps/web Next.js]
-  Web --> RT[apps/realtime]
-  Web --> PG[(Postgres)]
-  Web --> MinIO[(MinIO)]
-  Web --> Neo4j[(Neo4j)]
+  Dev[Developer] --> Web[apps web Nextjs]
+  Web --> RT[apps realtime]
+  Web --> PG[Postgres]
+  Web --> MinIO[MinIO]
+  Web --> Neo4j[Neo4j]
 
   Web --> GH_UI[git hosting UI routes]
 
@@ -96,10 +96,10 @@ graph LR
   GH_UI --> GH_Router[router 7103]
   GH_UI --> GH_Storage[storage 7104]
   GH_UI --> GH_Browse[browse 7105]
-  GH_Meta --> NATS[(NATS JetStream)]
-  GH_Auth --> GH_PG[(gh Postgres)]
+  GH_Meta --> NATS[NATS JetStream]
+  GH_Auth --> GH_PG[gh Postgres]
   GH_Meta --> GH_PG
-  GH_Storage --> GH_MinIO[(gh MinIO)]
+  GH_Storage --> GH_MinIO[gh MinIO]
 ```
 
 ### Dev startup sequence
@@ -135,9 +135,9 @@ sequenceDiagram
 graph LR
   U[User] --> UI[Next.js UI]
   UI --> API[Next.js API routes]
-  API --> S3[(MinIO S3)]
+  API --> S3[MinIO S3]
   UI --> API
-  API --> DB[(Postgres)]
+  API --> DB[Postgres]
   API --> RT[Realtime service]
   RT --> Others[Other clients]
 ```
@@ -149,8 +149,8 @@ Neo4j is used as a graph layer to answer questions like “who do I follow?” /
 ```mermaid
 graph LR
   Client[Client] --> Web[Next.js]
-  Web --> Neo4j[(Neo4j)]
-  Web --> PG[(Postgres)]
+  Web --> Neo4j[Neo4j]
+  Web --> PG[Postgres]
   Neo4j --> Web
   PG --> Web
   Web --> Client
