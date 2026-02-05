@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { initBareRepo, repoBarePath, pathExists, repoLegacyPath, repoByNamePath } from '../git.js';
 import { rm, unlink } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
 
 const repoIdSchema = z
   .string()
@@ -88,6 +89,58 @@ export async function registerRepoAdminRoutes(
     ownerHandle: z.string().min(1).max(100).optional(),
     name: z.string().min(1).max(200).optional()
   });
+
+  const defaultBranchBodySchema = z.object({
+    defaultBranch: z.string().min(1).max(200)
+  });
+
+  async function runGit(repoPath: string, args: string[]): Promise<{ ok: boolean; stderr: string }> {
+    return await new Promise((resolve) => {
+      const child = spawn('git', ['--git-dir', repoPath, ...args], {
+        stdio: ['ignore', 'ignore', 'pipe']
+      });
+      let stderr = '';
+      child.stderr.on('data', (c: Buffer) => {
+        stderr += c.toString('utf8');
+      });
+      child.on('error', (err) => resolve({ ok: false, stderr: err.message }));
+      child.on('close', (code) => resolve({ ok: code === 0, stderr }));
+    });
+  }
+
+  app.post<{ Params: { repoId: string }; Body: unknown }>(
+    '/repos/:repoId/default-branch',
+    async (req: FastifyRequest<{ Params: { repoId: string }; Body: unknown }>, reply: FastifyReply) => {
+      const parsed = repoIdSchema.safeParse(req.params.repoId);
+      if (!parsed.success) return reply.code(400).send({ error: 'invalid_request' });
+
+      const bodyParsed = defaultBranchBodySchema.safeParse(req.body ?? {});
+      if (!bodyParsed.success) {
+        return reply.code(400).send({ error: 'invalid_request', details: bodyParsed.error.issues });
+      }
+
+      const repoId = parsed.data;
+      const repoPath = repoBarePath(opts.gitProjectRoot, repoId);
+      if (!(await pathExists(repoPath))) {
+        return reply.code(404).send({ error: 'repo_not_found' });
+      }
+
+      const branch = bodyParsed.data.defaultBranch.trim();
+      const fullRef = `refs/heads/${branch}`;
+
+      const check = await runGit(repoPath, ['check-ref-format', fullRef]);
+      if (!check.ok) {
+        return reply.code(400).send({ error: 'invalid_branch', message: check.stderr.trim().slice(0, 400) });
+      }
+
+      const setHead = await runGit(repoPath, ['symbolic-ref', 'HEAD', fullRef]);
+      if (!setHead.ok) {
+        return reply.code(500).send({ error: 'git_failed', message: setHead.stderr.trim().slice(0, 800) });
+      }
+
+      return reply.send({ ok: true, repoId, defaultBranch: branch });
+    }
+  );
 
   // Purge a repo from storage (best-effort). Intended for internal workers.
   app.post<{ Params: { repoId: string }; Body: unknown }>(

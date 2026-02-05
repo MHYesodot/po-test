@@ -8,6 +8,8 @@ import { GitRepoRenameForm } from "@/components/GitRepoRenameForm";
 import { GitRepoTransferForm } from "@/components/GitRepoTransferForm";
 import { GitRepoArchiveForm } from "@/components/GitRepoArchiveForm";
 import { GitRepoDeleteForm } from "@/components/GitRepoDeleteForm";
+import { GitRepoDefaultBranchForm } from "@/components/GitRepoDefaultBranchForm";
+import { browseBranches } from "@/lib/ghBrowse";
 
 async function getRepo(repoId: string): Promise<GhRepo> {
   const baseUrl = getGitHostingMetadataBaseUrl();
@@ -35,6 +37,17 @@ export default async function GitHostingRepoSettingsPage({ params }: { params: P
     redirect("/git-hosting/repos");
   }
 
+  const ownerHandle = repo.ownerHandle ?? me.username;
+  const branches = await (async () => {
+    if (!ownerHandle) return [] as Array<{ name: string }>;
+    try {
+      const data = await browseBranches({ owner: ownerHandle, name: repo.name, limit: 100, internalUserId: me.id });
+      return data.branches;
+    } catch {
+      return [] as Array<{ name: string }>;
+    }
+  })();
+
   return (
     <main className="max-w-2xl space-y-6">
       <div className="flex items-center justify-between">
@@ -49,6 +62,11 @@ export default async function GitHostingRepoSettingsPage({ params }: { params: P
       <div className="rounded-lg border border-border/60 bg-card p-4">
         <div className="font-semibold">Rename repo</div>
         <GitRepoRenameForm repoId={repo.id} currentName={repo.name} />
+      </div>
+
+      <div className="rounded-lg border border-border/60 bg-card p-4">
+        <div className="font-semibold">Default branch</div>
+        <GitRepoDefaultBranchForm repoId={repo.id} currentDefaultBranch={repo.defaultBranch} branches={branches} />
       </div>
 
       <div className="rounded-lg border border-border/60 bg-card p-4">
