@@ -145,7 +145,8 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
     const repos = await app.prisma.repo.findMany({
       where: {
         ownerType: parsed.data.ownerType,
-        ownerId: parsed.data.ownerId
+        ownerId: parsed.data.ownerId,
+        deletedAt: null
       },
       orderBy: { createdAt: 'desc' }
     });
@@ -256,7 +257,7 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
     }
 
     const before = await app.prisma.repo.findUnique({ where: { id: parsedParams.data.id } });
-    if (!before) return reply.code(404).send({ error: 'not_found' });
+    if (!before || (before as any).deletedAt) return reply.code(404).send({ error: 'not_found' });
 
     let updated: any;
     try {
@@ -375,7 +376,12 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
     const before = await app.prisma.repo.findUnique({ where: { id: parsedParams.data.id } });
     if (!before) return reply.code(404).send({ error: 'not_found' });
 
-    await app.prisma.repo.delete({ where: { id: before.id } });
+    if ((before as any).deletedAt) {
+      return reply.send({ ok: true, alreadyDeleted: true });
+    }
+
+    const deletedAt = new Date();
+    await app.prisma.repo.update({ where: { id: before.id }, data: { deletedAt } });
 
     const idempotencyKey = (req.headers['idempotency-key'] ?? req.headers['Idempotency-Key']) as
       | string
@@ -396,7 +402,8 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
             ownerId: before.ownerId,
             ownerHandle: before.ownerHandle,
             name: before.name,
-            visibility: before.visibility
+            visibility: before.visibility,
+            deletedAt: deletedAt.toISOString()
           }
         })
       }
@@ -420,7 +427,7 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
       subjectUserHandle,
       ip,
       userAgent,
-      meta: { name: before.name, visibility: before.visibility }
+      meta: { name: before.name, visibility: before.visibility, deletedAt: deletedAt.toISOString() }
     });
 
     return reply.send({ ok: true });
@@ -435,6 +442,10 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
 
     const repo = await app.prisma.repo.findUnique({ where: { id: parsed.data.id } });
     if (!repo) {
+      return reply.code(404).send({ error: 'not_found' });
+    }
+
+    if ((repo as any).deletedAt) {
       return reply.code(404).send({ error: 'not_found' });
     }
 

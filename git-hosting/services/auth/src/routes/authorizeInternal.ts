@@ -14,7 +14,7 @@ type AuthorizeInternalBody = z.infer<typeof authorizeInternalBody>;
 
 type RepoMeta = { ownerId?: string; ownerHandle?: string | null };
 
-type RepoState = RepoMeta & { archivedAt?: string | null };
+type RepoState = RepoMeta & { archivedAt?: string | null; deletedAt?: string | null };
 
 function roleAllows(role: RepoRole, action: AuthorizeInternalBody['action']): boolean {
   const rank: Record<RepoRole, number> = {
@@ -43,14 +43,13 @@ async function ownerFallbackAllow(opts: { metadataBaseUrl: string; repoId: strin
   return false;
 }
 
-async function isRepoArchived(opts: { metadataBaseUrl: string; repoId: string }): Promise<boolean> {
+async function getRepoState(opts: { metadataBaseUrl: string; repoId: string }): Promise<RepoState | null> {
   const url = new URL(`/repos/${encodeURIComponent(opts.repoId)}`, opts.metadataBaseUrl);
   const res = await fetch(url.toString(), { headers: { accept: 'application/json' } });
-  if (!res.ok) {
-    throw new Error(`metadata_error:${res.status}`);
-  }
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`metadata_error:${res.status}`);
   const data = (await res.json()) as { repo?: RepoState };
-  return Boolean(data?.repo?.archivedAt);
+  return data?.repo ?? null;
 }
 
 function requireInternalKey(req: { headers: Record<string, any> }, reply: any): boolean {
@@ -77,13 +76,13 @@ export async function registerAuthorizeInternalRoutes(
         return reply.code(400).send({ error: 'invalid_request' });
       }
 
-      if (parsed.data.action === 'repo.write') {
-        try {
-          const archived = await isRepoArchived({ metadataBaseUrl: opts.metadataBaseUrl, repoId: parsed.data.repoId });
-          if (archived) return reply.send({ allow: false, reason: 'archived' });
-        } catch {
-          return reply.send({ allow: false, reason: 'metadata_unavailable' });
-        }
+      try {
+        const state = await getRepoState({ metadataBaseUrl: opts.metadataBaseUrl, repoId: parsed.data.repoId });
+        if (!state) return reply.send({ allow: false, reason: 'deleted' });
+        if (state.deletedAt) return reply.send({ allow: false, reason: 'deleted' });
+        if (parsed.data.action === 'repo.write' && state.archivedAt) return reply.send({ allow: false, reason: 'archived' });
+      } catch {
+        return reply.send({ allow: false, reason: 'metadata_unavailable' });
       }
 
       const grant = await app.prisma.repoGrant.findUnique({

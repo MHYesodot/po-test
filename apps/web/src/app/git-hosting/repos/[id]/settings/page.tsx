@@ -7,6 +7,7 @@ import { getGitHostingMetadataBaseUrl, type GhRepo } from "@/lib/gitHosting";
 import { GitRepoRenameForm } from "@/components/GitRepoRenameForm";
 import { GitRepoTransferForm } from "@/components/GitRepoTransferForm";
 import { GitRepoArchiveForm } from "@/components/GitRepoArchiveForm";
+import { GitRepoDeleteForm } from "@/components/GitRepoDeleteForm";
 
 async function getRepo(repoId: string): Promise<GhRepo> {
   const baseUrl = getGitHostingMetadataBaseUrl();
@@ -61,6 +62,9 @@ export default async function GitHostingRepoSettingsPage({ params }: { params: P
           Archive makes the repo read-only (pushes blocked). Unarchive to re-enable writes.
         </div>
         <GitRepoArchiveForm repoId={repo.id} archivedAt={repo.archivedAt ?? null} />
+
+        <div className="mt-6 text-sm text-muted-foreground">Delete removes the repo from the UI and blocks access.</div>
+        <GitRepoDeleteForm repoId={repo.id} repoName={repo.name} />
       </div>
     </main>
   );

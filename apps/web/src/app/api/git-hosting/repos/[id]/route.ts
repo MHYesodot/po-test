@@ -89,6 +89,7 @@ export async function GET(
       visibility: repo.visibility,
       ownerId: repo.ownerId,
       archivedAt: repo.archivedAt ?? null,
+      deletedAt: repo.deletedAt ?? null,
     },
   });
 }

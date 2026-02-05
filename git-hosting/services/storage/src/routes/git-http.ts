@@ -97,7 +97,9 @@ async function authorizeOrThrow(opts: {
 
   const body = (await resp.body.json()) as { allow?: boolean; reason?: string };
   if (!body.allow) {
-    throw Object.assign(new Error(body.reason || 'forbidden'), { statusCode: 403 });
+    const reason = body.reason || 'forbidden';
+    const statusCode = reason === 'deleted' ? 404 : 403;
+    throw Object.assign(new Error(reason), { statusCode });
   }
 }
 

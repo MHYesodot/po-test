@@ -56,6 +56,8 @@ model Repo {
 
   archivedAt DateTime?
 
+  deletedAt DateTime?
+
   @@unique([ownerType, ownerId, name])
   @@index([ownerType, ownerHandle, name])
 }

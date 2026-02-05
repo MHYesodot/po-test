@@ -18,7 +18,7 @@ type Claims = {
   handle: string;
 };
 
-type RepoMeta = { archivedAt?: string | null };
+type RepoMeta = { archivedAt?: string | null; deletedAt?: string | null };
 
 type Principal = {
   userId: string;
@@ -81,15 +81,21 @@ async function ownerFallbackAllow(
   return { allow: false };
 }
 
-async function isRepoArchived(opts: { metadataBaseUrl: string; repoId: string }): Promise<boolean> {
+async function getRepoState(opts: { metadataBaseUrl: string; repoId: string }): Promise<RepoMeta> {
   const url = new URL(`/repos/${encodeURIComponent(opts.repoId)}`, opts.metadataBaseUrl);
   const res = await fetch(url.toString(), { headers: { accept: 'application/json' } });
+  if (res.status === 404) {
+    return { deletedAt: new Date(0).toISOString() };
+  }
   if (!res.ok) {
     throw Object.assign(new Error(`metadata_error:${res.status}`), { statusCode: 502 });
   }
 
   const data = (await res.json()) as { repo?: RepoMeta };
-  return Boolean(data?.repo?.archivedAt);
+  return {
+    archivedAt: data?.repo?.archivedAt ?? null,
+    deletedAt: data?.repo?.deletedAt ?? null
+  };
 }
 
 export async function registerAuthorizeRoutes(
@@ -169,24 +175,34 @@ export async function registerAuthorizeRoutes(
       return reply.code(401).send({ error: 'invalid_token' });
     }
 
-    // Archive enforcement: archived repos are read-only (no pushes).
-    if (parsed.data.action === 'repo.write') {
-      try {
-        const archived = await isRepoArchived({ metadataBaseUrl: opts.metadataBaseUrl, repoId: parsed.data.repoId });
-        if (archived) {
-          req.log?.info(
-            { repoId: parsed.data.repoId, action: parsed.data.action, userId: principal.userId, kind: principal.kind },
-            'authorize.deny.archived'
-          );
-          return { allow: false, reason: 'archived' };
-        }
-      } catch (err: any) {
-        req.log?.warn(
-          { repoId: parsed.data.repoId, action: parsed.data.action, userId: principal.userId, kind: principal.kind, err },
-          'authorize.deny.metadata_unavailable_for_write'
-        );
-        return { allow: false, reason: 'metadata_unavailable' };
-      }
+    // Repo lifecycle enforcement (metadata is source of truth):
+    // - deleted => deny reads/writes
+    // - archived => deny writes (read-only)
+    let repoState: RepoMeta | null = null;
+    try {
+      repoState = await getRepoState({ metadataBaseUrl: opts.metadataBaseUrl, repoId: parsed.data.repoId });
+    } catch (err: any) {
+      req.log?.warn(
+        { repoId: parsed.data.repoId, action: parsed.data.action, userId: principal.userId, kind: principal.kind, err },
+        'authorize.deny.metadata_unavailable'
+      );
+      return { allow: false, reason: 'metadata_unavailable' };
+    }
+
+    if (repoState?.deletedAt) {
+      req.log?.info(
+        { repoId: parsed.data.repoId, action: parsed.data.action, userId: principal.userId, kind: principal.kind },
+        'authorize.deny.deleted'
+      );
+      return { allow: false, reason: 'deleted' };
+    }
+
+    if (parsed.data.action === 'repo.write' && repoState?.archivedAt) {
+      req.log?.info(
+        { repoId: parsed.data.repoId, action: parsed.data.action, userId: principal.userId, kind: principal.kind },
+        'authorize.deny.archived'
+      );
+      return { allow: false, reason: 'archived' };
     }
 
     const grant = await app.prisma.repoGrant.findUnique({

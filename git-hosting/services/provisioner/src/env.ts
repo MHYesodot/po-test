@@ -7,6 +7,10 @@ const envSchema = z.object({
   ENABLE_REPO_INIT: z
     .preprocess((v) => (typeof v === 'string' ? v.toLowerCase() : v), z.union([z.boolean(), z.enum(['true', 'false'])]))
     .default(true)
+    .transform((v) => (typeof v === 'boolean' ? v : v === 'true')),
+  ENABLE_REPO_PURGE: z
+    .preprocess((v) => (typeof v === 'string' ? v.toLowerCase() : v), z.union([z.boolean(), z.enum(['true', 'false'])]))
+    .default(true)
     .transform((v) => (typeof v === 'boolean' ? v : v === 'true'))
 });
 
