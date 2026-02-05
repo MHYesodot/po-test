@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import { BranchSelector } from "@/components/BranchSelector";
 import { RepoFilesSidebar } from "@/components/RepoFilesSidebar";
-import { RepoFilesSidebarOverlay } from "@/components/RepoFilesSidebarOverlay";
+import { RepoFilesPane } from "@/components/RepoFilesPane";
 import { RepoFilesTable } from "@/components/RepoFilesTable";
 import { browseBranches, browseTree, type TreeEntry } from "@/lib/ghBrowse";
 import { getInternalUserIdFromSession } from "@/lib/internalUser";
@@ -82,7 +82,19 @@ export default async function RepoTreePage({
     : null;
 
   return (
-    <main className="space-y-6">
+    <RepoFilesPane
+      sidebar={
+        <RepoFilesSidebar
+          owner={owner}
+          name={name}
+          gitRef={tree.ref}
+          expandedDirPath={treePath}
+          internalUserId={internalUserId}
+          className="shadow-sm"
+        />
+      }
+    >
+      <main className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="rounded-full border border-border/60 bg-muted px-2.5 py-1 text-xs font-semibold tracking-wide">
@@ -138,18 +150,7 @@ export default async function RepoTreePage({
         )}
       </div>
 
-      <div className="relative min-w-0">
-        <RepoFilesSidebarOverlay>
-          <RepoFilesSidebar
-            owner={owner}
-            name={name}
-            gitRef={tree.ref}
-            expandedDirPath={treePath}
-            internalUserId={internalUserId}
-            className="shadow-sm"
-          />
-        </RepoFilesSidebarOverlay>
-
+      <div className="min-w-0">
         <div className="min-w-0 rounded-lg border border-border/60 bg-card">
           <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
             <div className="text-sm font-semibold">Files</div>
@@ -179,6 +180,7 @@ export default async function RepoTreePage({
           Try README.md
         </Link>
       </div>
-    </main>
+      </main>
+    </RepoFilesPane>
   );
 }

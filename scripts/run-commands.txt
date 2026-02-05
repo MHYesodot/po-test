@@ -1,5 +1,6 @@
 bash scripts/preflight.sh
 
+rm -f apps/web/.next/dev/lock
 bash scripts/dev.sh
 
 chmod +x ./scripts/cloudflare_named_tunnel.sh && ./scripts/cloudflare_named_tunnel.sh codeza app.getcodeza.com

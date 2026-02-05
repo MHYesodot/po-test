@@ -68,6 +68,9 @@ Because the main app already uses top-level routes (e.g. `/u/*`, `/settings/*`, 
     - uses dynamic icon coloring by file type
     - is rendered as an overlay on the side (does not reduce the main content width)
     - includes a small chevron button to collapse/expand the sidebar (persisted)
+    - main content should never render under the sidebar (auto padding when open)
+    - padding applies to the full page (top header/controls + content), not just the table/blob card
+    - no first-paint overlap/jump (sidebar offset applied before hydration)
     - supports per-folder chevron expand/collapse without navigation (to close/open gaps)
     - chevrons work for any folder via on-demand loading (not only pre-expanded paths)
     - uses real file-type icons based on name + extension mapping
@@ -80,6 +83,7 @@ Because the main app already uses top-level routes (e.g. `/u/*`, `/settings/*`, 
   - raw download link
   - interactive breadcrumbs (folder segments link to the correct tree path)
   - desktop: files sidebar overlay includes a chevron button to collapse/expand
+  - file viewer top area (header + Path breadcrumbs) respects the sidebar padding (never renders under the sidebar)
 
 ### CZGIT-181-S4 (UX) — Commits pages
 - **Routes**:

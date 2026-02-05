@@ -139,8 +139,11 @@ Source: `git-hosting/docs/tickets/180_repo_browsing.md`
 - [x] Files list uses GitLab-like rows (table) in repo root + tree pages
 - [x] Folder view columns: “Last commit” + “Last updated”: `git-hosting/services/browse/src/routes/browse.ts`, `apps/web/src/components/RepoFilesTable.tsx`
 - [x] Files list UX polish (responsive + overflow safe): 3 columns only (Name/Last commit/Last updated), mobile collapses meta under filename, commit subject shortened with ellipsis, table constrained to card
+- [x] Repo browsing main content area widened for large screens (closer to GitLab density; `max-w-screen-2xl`) and breaks out of global root container width: `apps/web/src/app/[owner]/[name]/layout.tsx`
 - [x] GitLab-like “Files” sidebar (tree) + dynamic icon coloring + row highlight on selection: `apps/web/src/components/RepoFilesSidebar.tsx`
-- [x] Sidebar no longer consumes main width: shown as a fixed overlay on desktop + collapsible chevron toggle (persisted): `apps/web/src/components/RepoFilesSidebarOverlay.tsx`
+- [x] Files sidebar behaves like GitLab: fixed on the side, content area never sits under it (auto padding), and has a collapsible chevron toggle (persisted): `apps/web/src/components/RepoFilesPane.tsx`
+- [x] Sidebar padding applies to the full page (including the top header/controls), not just the file list/code card: `apps/web/src/app/[owner]/[name]/page.tsx`, `apps/web/src/app/[owner]/[name]/-/tree/[...path]/page.tsx`, `apps/web/src/app/[owner]/[name]/-/blob/[...path]/page.tsx`
+- [x] No first-paint overlap/jump: set sidebar offset before hydration (prevents “sidebar covers content for a second”): `apps/web/src/components/RepoFilesPaneInit.tsx`
 - [x] Sidebar folders can be expanded/collapsed via chevron without navigating away (closes gaps like GitLab) — works for any folder via lazy-load: `apps/web/src/components/RepoFilesSidebarClient.tsx`, `apps/web/src/app/api/git-hosting/browse/tree/route.ts`
 - [x] Sidebar uses real, more accurate file-type icons (name + extension mapping): `apps/web/src/components/RepoFilesSidebarClient.tsx`
 - [x] Blob breadcrumbs are interactive + correct (clicking a folder goes to that folder, not the grandparent): `apps/web/src/app/[owner]/[name]/-/blob/[...path]/page.tsx`

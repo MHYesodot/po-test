@@ -22,21 +22,25 @@ export default async function RepoLayout({
 
   return (
     <>
-      <GitHostingSidebar isAdmin={isAdmin} repoSlug={{ owner, name }} />
-      <div className="sm:pl-64">
-        <div className="mx-auto w-full max-w-6xl space-y-6 px-4 sm:px-6">
-          <header className="space-y-3">
-            <div>
-              <div className="text-sm text-muted-foreground">Repository</div>
-              <h1 className="text-2xl font-semibold">
-                {owner} / {name}
-              </h1>
+      <div className="relative left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] w-screen">
+        <GitHostingSidebar isAdmin={isAdmin} repoSlug={{ owner, name }} />
+        <div className="sm:pl-64">
+          <div className="transition-[padding] duration-200 lg:pl-[var(--repo-files-pane-left-pad,304px)]">
+            <div className="mx-auto w-full max-w-screen-2xl space-y-6 px-4 sm:px-6">
+              <header className="space-y-3">
+                <div>
+                  <div className="text-sm text-muted-foreground">Repository</div>
+                  <h1 className="text-2xl font-semibold">
+                    {owner} / {name}
+                  </h1>
+                </div>
+
+                <RepoTabs owner={owner} name={name} />
+              </header>
+
+              {children}
             </div>
-
-            <RepoTabs owner={owner} name={name} />
-          </header>
-
-          {children}
+          </div>
         </div>
       </div>
     </>

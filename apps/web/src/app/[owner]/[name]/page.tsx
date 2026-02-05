@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { browseBlob, browseBranches, browseTree, type TreeEntry } from "@/lib/ghBrowse";
 import { BranchSelector } from "@/components/BranchSelector";
 import { RepoFilesSidebar } from "@/components/RepoFilesSidebar";
-import { RepoFilesSidebarOverlay } from "@/components/RepoFilesSidebarOverlay";
+import { RepoFilesPane } from "@/components/RepoFilesPane";
 import { getInternalUserIdFromSession } from "@/lib/internalUser";
 import { RepoReadme } from "@/components/RepoReadme";
 import { RepoFilesTable } from "@/components/RepoFilesTable";
@@ -81,90 +81,92 @@ export default async function RepoHomePage({ params }: { params: Promise<{ owner
   }
 
   return (
-    <main className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="rounded-full border border-border/60 bg-muted px-2.5 py-1 text-xs font-semibold tracking-wide">
-            {tree.visibility}
-          </div>
-          <div className="text-sm text-muted-foreground">
-            Default: <span className="font-mono">{tree.defaultBranch}</span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {branches.length ? (
-            <BranchSelector owner={owner} name={name} currentRef={ref} branches={branches} target={{ kind: "tree" }} />
-          ) : null}
-          <Link className="ui-btn ui-btn-secondary" href={`/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/-/commits`}>
-            Commits
-          </Link>
-          <Link className="ui-btn ui-btn-secondary" href={`/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/-/branches`}>
-            Branches
-          </Link>
-          <a
-            className="ui-btn ui-btn-secondary"
-            href={`/git/${encodeURIComponent(owner)}/${encodeURIComponent(name)}.git`}
-            title="Clone via Git Smart HTTP"
-          >
-            Clone
-          </a>
-        </div>
-      </div>
-
-      <section className="relative min-w-0">
-        <RepoFilesSidebarOverlay>
-          <RepoFilesSidebar
-            owner={owner}
-            name={name}
-            gitRef={ref}
-            expandedDirPath={""}
-            internalUserId={internalUserId}
-            className="shadow-sm"
-          />
-        </RepoFilesSidebarOverlay>
-
-        <div className="min-w-0 rounded-lg border border-border/60 bg-card">
-          <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
-            <div className="text-sm font-semibold">Files</div>
-            <div className="text-xs text-muted-foreground">
-              ref: <span className="font-mono">{ref}</span>
+    <RepoFilesPane
+      sidebar={
+        <RepoFilesSidebar
+          owner={owner}
+          name={name}
+          gitRef={ref}
+          expandedDirPath={""}
+          internalUserId={internalUserId}
+          className="shadow-sm"
+        />
+      }
+    >
+      <main className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="rounded-full border border-border/60 bg-muted px-2.5 py-1 text-xs font-semibold tracking-wide">
+              {tree.visibility}
+            </div>
+            <div className="text-sm text-muted-foreground">
+              Default: <span className="font-mono">{tree.defaultBranch}</span>
             </div>
           </div>
 
-          {entries.length === 0 ? (
-            <div className="px-4 py-6 text-sm text-muted-foreground">No files found.</div>
-          ) : (
-            <RepoFilesTable owner={owner} name={name} gitRef={ref} entries={entries} />
-          )}
-        </div>
-      </section>
-
-      {readme && "markdown" in readme ? (
-        <RepoReadme owner={owner} name={name} gitRef={ref} readmePath={readme.path} markdown={readme.markdown} />
-      ) : readme && "unavailableReason" in readme ? (
-        <section className="rounded-lg border border-border/60 bg-card">
-          <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
-            <div className="text-sm font-semibold">README</div>
-            <Link
-              className="ui-link text-sm"
-              href={`/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/-/blob/${encodeURIComponent(ref)}/${readme.path
-                .split("/")
-                .map(encodeURIComponent)
-                .join("/")}`}
-            >
-              View file
+          <div className="flex items-center gap-2">
+            {branches.length ? (
+              <BranchSelector owner={owner} name={name} currentRef={ref} branches={branches} target={{ kind: "tree" }} />
+            ) : null}
+            <Link className="ui-btn ui-btn-secondary" href={`/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/-/commits`}>
+              Commits
             </Link>
+            <Link className="ui-btn ui-btn-secondary" href={`/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/-/branches`}>
+              Branches
+            </Link>
+            <a
+              className="ui-btn ui-btn-secondary"
+              href={`/git/${encodeURIComponent(owner)}/${encodeURIComponent(name)}.git`}
+              title="Clone via Git Smart HTTP"
+            >
+              Clone
+            </a>
           </div>
-          <div className="px-4 py-6 text-sm text-muted-foreground">
-            {readme.unavailableReason === "binary"
-              ? "README is binary; view raw/download."
-              : readme.unavailableReason === "too_large"
-                ? "README is too large to render; view file."
-                : "README not found."}
+        </div>
+
+        <section className="min-w-0">
+          <div className="min-w-0 rounded-lg border border-border/60 bg-card">
+            <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
+              <div className="text-sm font-semibold">Files</div>
+              <div className="text-xs text-muted-foreground">
+                ref: <span className="font-mono">{ref}</span>
+              </div>
+            </div>
+
+            {entries.length === 0 ? (
+              <div className="px-4 py-6 text-sm text-muted-foreground">No files found.</div>
+            ) : (
+              <RepoFilesTable owner={owner} name={name} gitRef={ref} entries={entries} />
+            )}
           </div>
         </section>
-      ) : null}
-    </main>
+
+        {readme && "markdown" in readme ? (
+          <RepoReadme owner={owner} name={name} gitRef={ref} readmePath={readme.path} markdown={readme.markdown} />
+        ) : readme && "unavailableReason" in readme ? (
+          <section className="rounded-lg border border-border/60 bg-card">
+            <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
+              <div className="text-sm font-semibold">README</div>
+              <Link
+                className="ui-link text-sm"
+                href={`/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/-/blob/${encodeURIComponent(ref)}/${readme.path
+                  .split("/")
+                  .map(encodeURIComponent)
+                  .join("/")}`}
+              >
+                View file
+              </Link>
+            </div>
+            <div className="px-4 py-6 text-sm text-muted-foreground">
+              {readme.unavailableReason === "binary"
+                ? "README is binary; view raw/download."
+                : readme.unavailableReason === "too_large"
+                  ? "README is too large to render; view file."
+                  : "README not found."}
+            </div>
+          </section>
+        ) : null}
+      </main>
+    </RepoFilesPane>
   );
 }
