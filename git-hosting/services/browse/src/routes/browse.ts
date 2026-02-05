@@ -3,7 +3,24 @@ import { request } from 'undici';
 import { z } from 'zod';
 
 import { normalizeGitPath, repoBarePath, resolveRepoIdFromByName, validateRef } from '../git.js';
-import { listBranches, listCommits, listTags, looksBinary, readBlobMeta, readBlobText, readCommitDetail, readCommitDiff, readTree } from '../gitRead.js';
+import { lastCommitForPath, listBranches, listCommits, listTags, looksBinary, readBlobMeta, readBlobText, readCommitDetail, readCommitDiff, readTree } from '../gitRead.js';
+
+async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T, idx: number) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+
+  const worker = async () => {
+    while (true) {
+      const idx = next++;
+      if (idx >= items.length) return;
+      out[idx] = await fn(items[idx], idx);
+    }
+  };
+
+  const n = Math.max(1, Math.min(limit, items.length));
+  await Promise.all(Array.from({ length: n }, () => worker()));
+  return out;
+}
 
 function headerString(headers: Record<string, any>, key: string): string | null {
   const v = headers[key.toLowerCase()] ?? headers[key];
@@ -340,6 +357,16 @@ export async function registerBrowseRoutes(app: FastifyInstance, opts: { gitProj
 
       const gitDir = repoBarePath(opts.gitProjectRoot, repoId);
       const entries = await readTree({ gitDir, ref, path: normPath });
+
+      const maxEnrich = 200;
+      const slice = entries.slice(0, maxEnrich);
+      const enrichedSlice = await mapLimit(slice, 6, async (e) => {
+        const entryPath = normPath ? `${normPath.replace(/\/+$/, '')}/${e.name}` : e.name;
+        const lastCommit = await lastCommitForPath({ gitDir, ref, path: entryPath });
+        return { ...e, lastCommit };
+      });
+
+      const enriched = enrichedSlice.concat(entries.slice(maxEnrich).map((e) => ({ ...e, lastCommit: null })));
       return reply.send({
         repoId,
         owner: parsed.data.owner,
@@ -348,7 +375,7 @@ export async function registerBrowseRoutes(app: FastifyInstance, opts: { gitProj
         defaultBranch: repo.defaultBranch,
         ref,
         path: normPath,
-        entries
+        entries: enriched
       });
     }
   );

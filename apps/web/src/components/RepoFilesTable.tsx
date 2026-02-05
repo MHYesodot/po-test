@@ -1,6 +1,13 @@
 import Link from "next/link";
 
 import type { TreeEntry } from "@/lib/ghBrowse";
+import { formatTimeAgo, formatUtcYmdHm, toDate } from "@/lib/time";
+
+function shortenCommitSubject(subject: string, maxLen = 72) {
+  const s = subject.trim();
+  if (s.length <= maxLen) return s;
+  return `${s.slice(0, Math.max(0, maxLen - 1)).trimEnd()}…`;
+}
 
 function encodePathSegments(path: string) {
   return path
@@ -53,18 +60,23 @@ export function RepoFilesTable({
   const base = `/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-sm">
+    <div className="w-full overflow-hidden">
+      <table className="w-full table-fixed text-left text-sm">
+        <colgroup>
+          <col />
+          <col className="hidden md:table-column" />
+          <col className="hidden w-32 md:table-column" />
+        </colgroup>
         <thead className="text-xs text-muted-foreground">
           <tr className="border-b border-border/60">
             <th scope="col" className="px-4 py-2 font-medium">
               Name
             </th>
             <th scope="col" className="hidden px-4 py-2 font-medium md:table-cell">
-              Type
+              Last commit
             </th>
-            <th scope="col" className="hidden px-4 py-2 font-medium md:table-cell">
-              Object
+            <th scope="col" className="hidden whitespace-nowrap px-4 py-2 text-right font-medium md:table-cell">
+              Last updated
             </th>
           </tr>
         </thead>
@@ -72,13 +84,17 @@ export function RepoFilesTable({
           {parentHref ? (
             <tr className="hover:bg-muted/40">
               <td className="px-4 py-2">
-                <Link href={parentHref} className="flex min-w-0 items-center gap-2">
-                  <IconFolder className="h-4 w-4 shrink-0 text-muted-foreground" />
-                  <span className="truncate font-medium">..</span>
-                </Link>
+                <div className="min-w-0">
+                  <Link href={parentHref} className="flex min-w-0 items-center gap-2">
+                    <IconFolder className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <span className="truncate font-medium">..</span>
+                  </Link>
+
+                  <div className="mt-1 text-xs text-muted-foreground md:hidden">—</div>
+                </div>
               </td>
-              <td className="hidden px-4 py-2 text-xs text-muted-foreground md:table-cell">directory</td>
-              <td className="hidden px-4 py-2 font-mono text-xs text-muted-foreground md:table-cell">—</td>
+              <td className="hidden px-4 py-2 text-xs text-muted-foreground md:table-cell">—</td>
+              <td className="hidden whitespace-nowrap px-4 py-2 text-right text-xs text-muted-foreground md:table-cell">—</td>
             </tr>
           ) : null}
 
@@ -89,20 +105,63 @@ export function RepoFilesTable({
               ? `${base}/-/tree/${encodeURIComponent(gitRef)}/${encodePathSegments(fullPath)}`
               : `${base}/-/blob/${encodeURIComponent(gitRef)}/${encodePathSegments(fullPath)}`;
 
+            const commit = e.lastCommit ?? null;
+            const commitHref = commit ? `${base}/-/commit/${encodeURIComponent(commit.oid)}` : null;
+            const updatedAt = commit ? toDate(commit.authoredAt) : null;
+            const updatedText = updatedAt ? formatTimeAgo(updatedAt) : "—";
+            const updatedTitle = updatedAt ? formatUtcYmdHm(updatedAt) : "";
+            const commitText = commit?.subject ? shortenCommitSubject(commit.subject) : commit?.oid ? commit.oid.slice(0, 10) : "";
+            const mobileMeta = commit && commitHref && updatedAt ? (
+              <>
+                <Link href={commitHref} className="hover:underline" title={commit.subject}>
+                  {commitText}
+                </Link>
+                <span className="mx-2">•</span>
+                <span title={updatedTitle}>{updatedText}</span>
+              </>
+            ) : commit && commitHref ? (
+              <>
+                <Link href={commitHref} className="hover:underline" title={commit.subject}>
+                  {commitText}
+                </Link>
+              </>
+            ) : updatedAt ? (
+              <span title={updatedTitle}>{updatedText}</span>
+            ) : (
+              <>—</>
+            );
+
             return (
               <tr key={`${e.type}:${e.oid}:${fullPath}`} className="hover:bg-muted/40">
                 <td className="px-4 py-2">
-                  <Link href={href} className="flex min-w-0 items-center gap-2">
-                    {isDir ? (
-                      <IconFolder className="h-4 w-4 shrink-0 text-muted-foreground" />
-                    ) : (
-                      <IconFile className="h-4 w-4 shrink-0 text-muted-foreground" />
-                    )}
-                    <span className="truncate font-medium">{e.name}</span>
-                  </Link>
+                  <div className="min-w-0">
+                    <Link href={href} className="flex min-w-0 items-center gap-2">
+                      {isDir ? (
+                        <IconFolder className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      ) : (
+                        <IconFile className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      )}
+                      <span className="truncate font-medium">{e.name}</span>
+                    </Link>
+
+                    <div className="mt-1 max-w-full truncate text-xs text-muted-foreground md:hidden">{mobileMeta}</div>
+                  </div>
                 </td>
-                <td className="hidden px-4 py-2 text-xs text-muted-foreground md:table-cell">{isDir ? "directory" : "file"}</td>
-                <td className="hidden px-4 py-2 font-mono text-xs text-muted-foreground md:table-cell">{e.oid.slice(0, 10)}</td>
+                <td className="hidden px-4 py-2 text-xs text-muted-foreground md:table-cell">
+                  {commit && commitHref ? (
+                    <Link href={commitHref} className="block max-w-[32rem] truncate hover:underline" title={commit.subject}>
+                      {commitText}
+                    </Link>
+                  ) : (
+                    "—"
+                  )}
+                </td>
+                <td
+                  className="hidden whitespace-nowrap px-4 py-2 text-right text-xs text-muted-foreground md:table-cell"
+                  title={updatedTitle}
+                >
+                  {updatedText}
+                </td>
               </tr>
             );
           })}

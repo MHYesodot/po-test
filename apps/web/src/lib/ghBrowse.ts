@@ -2,11 +2,21 @@ import { z } from "zod";
 
 import { getGitHostingBrowseBaseUrl } from "@/lib/gitHosting";
 
+export const commitItemSchema = z.object({
+  oid: z.string(),
+  authorName: z.string(),
+  authoredAt: z.string(),
+  subject: z.string(),
+});
+
+export type CommitItem = z.infer<typeof commitItemSchema>;
+
 export const treeEntrySchema = z.object({
   mode: z.string(),
   type: z.enum(["blob", "tree", "commit"]),
   oid: z.string(),
   name: z.string(),
+  lastCommit: commitItemSchema.nullable().optional(),
 });
 
 export type TreeEntry = z.infer<typeof treeEntrySchema>;
@@ -81,15 +91,6 @@ export const tagsResponseSchema = z.object({
 });
 
 export type TagsResponse = z.infer<typeof tagsResponseSchema>;
-
-export const commitItemSchema = z.object({
-  oid: z.string(),
-  authorName: z.string(),
-  authoredAt: z.string(),
-  subject: z.string(),
-});
-
-export type CommitItem = z.infer<typeof commitItemSchema>;
 
 export const commitsResponseSchema = z.object({
   repoId: z.string(),

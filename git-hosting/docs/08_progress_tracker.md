@@ -136,6 +136,7 @@ Source: `git-hosting/docs/tickets/180_repo_browsing.md`
 - [x] Commits list + commit detail + diff view
 - [x] Code browsing: tree view + file view + raw download
 - [x] Files list uses GitLab-like rows (table) in repo root + tree pages
+- [x] Folder view columns: “Last commit” + “Last updated”: `git-hosting/services/browse/src/routes/browse.ts`, `apps/web/src/components/RepoFilesTable.tsx`
 - [x] File (blob) viewer shows line numbers + `#L<n>` anchors + highlight-on-target
 - [x] README rendering (Markdown) + safe sanitization + relative links/images
 - [x] Tags list (+ optional lightweight releases)
@@ -232,16 +233,13 @@ Source: `git-hosting/docs/tickets/1000_billing_quotas.md`, `git-hosting/docs/tic
 1) **Run Smart HTTP conformance (public/domain)**
   - `bash git-hosting/scripts/run-smart-http-conformance-public.sh`
 
-2) **Phase 2.5: Repo browsing UI parity**
-  - Folder view columns: “Last commit” + “Last updated”.
-
-3) **Phase 3: Storage hardening**
+2) **Phase 3: Storage hardening**
   - Failure-mode tests + `git fsck` checks
   - Quarantine wiring (`GIT_QUARANTINE_PATH` per request)
   - Git-friendly rejection messages
 
-4) **Optional**
+3) **Optional**
   - Lightweight Releases UI.
 
-5) **Security hygiene (recommended)**
+4) **Security hygiene (recommended)**
   - Revoke/rotate any Cloudflare API tokens that were pasted into terminal/chat during debugging.

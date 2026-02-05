@@ -24,7 +24,7 @@ export default async function RepoLayout({
     <>
       <GitHostingSidebar isAdmin={isAdmin} repoSlug={{ owner, name }} />
       <div className="sm:pl-64">
-        <div className="mx-auto w-full max-w-5xl space-y-6">
+        <div className="mx-auto w-full max-w-6xl space-y-6 px-4 sm:px-6">
           <header className="space-y-3">
             <div>
               <div className="text-sm text-muted-foreground">Repository</div>

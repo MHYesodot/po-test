@@ -274,6 +274,38 @@ export async function readTree(opts: { gitDir: string; ref: string; path: string
   return out;
 }
 
+export async function lastCommitForPath(opts: {
+  gitDir: string;
+  ref: string;
+  path: string;
+}): Promise<CommitItem | null> {
+  const p = opts.path.trim().replace(/^\//, '');
+  if (!p) return null;
+
+  const pretty = '%H\t%an\t%aI\t%s';
+  const args = ['log', opts.ref, '--max-count=1', `--pretty=format:${pretty}`, '--date=iso-strict', '--', p];
+
+  let stdout: Buffer;
+  try {
+    ({ stdout } = await runGit(args, { gitDir: opts.gitDir, timeoutMs: 5000, maxBytes: 200_000 }));
+  } catch (err: any) {
+    const msg = String(err?.message ?? '');
+    if (
+      err?.code === 'GIT_FAILED' &&
+      /does not have any commits yet|unknown revision or path not in the working tree|bad revision|not a valid object name/i.test(msg)
+    ) {
+      return null;
+    }
+    return null;
+  }
+
+  const line = stdout.toString('utf8').trim();
+  if (!line) return null;
+  const [oid, authorName, authoredAt, subject] = line.split('\t');
+  if (!oid || !authorName || !authoredAt) return null;
+  return { oid, authorName, authoredAt, subject: subject ?? '' };
+}
+
 export async function readBlobMeta(opts: { gitDir: string; ref: string; path: string }): Promise<{ oid: string; size: number }> {
   const spec = `${opts.ref}:${opts.path}`;
   const { stdout } = await runGit(['rev-parse', spec], { gitDir: opts.gitDir, timeoutMs: 5000, maxBytes: 200_000 });

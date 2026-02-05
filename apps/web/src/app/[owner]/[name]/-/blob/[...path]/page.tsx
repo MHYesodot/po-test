@@ -11,6 +11,15 @@ function joinPath(parts: string[]) {
   return parts.filter(Boolean).join("/");
 }
 
+function breadcrumbParts(path: string) {
+  const out: Array<{ name: string; path: string }> = [];
+  const parts = path.split("/").filter(Boolean);
+  for (let i = 0; i < parts.length; i++) {
+    out.push({ name: parts[i], path: parts.slice(0, i + 1).join("/") });
+  }
+  return out;
+}
+
 function getErrStatus(err: unknown): number | null {
   if (typeof err === "object" && err && "status" in err) {
     const status = (err as { status?: unknown }).status;
@@ -60,6 +69,8 @@ export default async function RepoBlobPage({
 
   const base = `/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
 
+  const crumbs = breadcrumbParts(blob.path);
+
   return (
     <main className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -97,8 +108,35 @@ export default async function RepoBlobPage({
         </div>
       </div>
 
-      <div className="text-sm text-muted-foreground">
-        <span className="font-mono">{blob.path}</span>
+      <div className="text-sm">
+        <span className="text-muted-foreground">Path: </span>
+        {crumbs.length === 0 ? (
+          <span className="font-mono">/</span>
+        ) : (
+          <span className="font-mono">
+            /{" "}
+            {crumbs.map((c, idx) => {
+              const isLast = idx === crumbs.length - 1;
+              const href = `${base}/-/tree/${encodeURIComponent(blob.ref)}/${c.path
+                .split("/")
+                .map(encodeURIComponent)
+                .join("/")}`;
+
+              return (
+                <span key={c.path}>
+                  {isLast ? (
+                    <span>{c.name}</span>
+                  ) : (
+                    <Link href={href} className="hover:underline">
+                      {c.name}
+                    </Link>
+                  )}
+                  {idx < crumbs.length - 1 ? " / " : null}
+                </span>
+              );
+            })}
+          </span>
+        )}
       </div>
 
       <div className="rounded-lg border border-border/60 bg-card">
