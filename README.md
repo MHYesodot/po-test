@@ -83,21 +83,21 @@ bash scripts/status.sh
 
 ```mermaid
 flowchart LR
-  Dev[Developer] -->|browser| Web[apps/web (Next.js)]
-  Web -->|HTTP| RT[apps/realtime]
-  Web -->|SQL| PG[(Postgres)]
-  Web -->|S3 API| MinIO[(MinIO)]
-  Web -->|Graph (Bolt)| Neo4j[(Neo4j)]
+  Dev[Developer] --> Web[apps/web Next.js]
+  Web --> RT[apps/realtime]
+  Web --> PG[(Postgres)]
+  Web --> MinIO[(MinIO)]
+  Web --> Neo4j[(Neo4j)]
 
-  Web -->|HTTP| GH_UI["/git-hosting/* (UI routes)"]
+  Web --> GH_UI[git hosting UI routes]
 
-  subgraph GitHosting[git-hosting blueprint]
-    GH_UI -->|HTTP| GH_Meta[metadata :7101]
-    GH_UI -->|HTTP| GH_Auth[auth :7102]
-    GH_UI -->|HTTP| GH_Router[router :7103]
-    GH_UI -->|HTTP| GH_Storage[storage :7104]
-    GH_UI -->|HTTP| GH_Browse[browse :7105]
-    GH_Meta -->|pub/sub| NATS[(NATS JetStream)]
+  subgraph GitHosting["git hosting blueprint"]
+    GH_UI --> GH_Meta[metadata 7101]
+    GH_UI --> GH_Auth[auth 7102]
+    GH_UI --> GH_Router[router 7103]
+    GH_UI --> GH_Storage[storage 7104]
+    GH_UI --> GH_Browse[browse 7105]
+    GH_Meta --> NATS[(NATS JetStream)]
     GH_Auth --> GH_PG[(gh Postgres)]
     GH_Meta --> GH_PG
     GH_Storage --> GH_MinIO[(gh MinIO)]
@@ -118,15 +118,15 @@ sequenceDiagram
   participant Prisma as Prisma
   participant Next as Next.js dev
 
-  Note over GHInfra: docker compose up -d (git-hosting)
-  Note over GHServices: npm install + migrate + dev (7101-7105)
-  Note over WebInfra: docker compose up -d (db/minio/neo4j/realtime)
+  Note over GHInfra: docker compose up -d
+  Note over GHServices: npm install then migrate then dev
+  Note over WebInfra: docker compose up -d
 
   Dev->>DevSh: bash scripts/dev.sh
   DevSh->>Pre: validate env (skip connectivity by default)
   DevSh->>GHInfra: docker compose up -d
-  DevSh->>GHServices: npm install + migrate + dev (7101-7105)
-  DevSh->>WebInfra: npm run infra:up (db/minio/neo4j/realtime)
+  DevSh->>GHServices: npm install then migrate then dev
+  DevSh->>WebInfra: npm run infra:up
   DevSh->>Prisma: migrate dev + generate
   DevSh->>Next: npm run dev
 ```
@@ -135,13 +135,13 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-  U[User] -->|compose| UI[Next.js UI]
-  UI -->|request upload| API[Next.js API routes]
-  API -->|put object| S3[(MinIO S3)]
-  UI -->|submit post| API
-  API -->|persist| DB[(Postgres)]
-  API -->|emit event| RT[Realtime service]
-  RT -->|push refresh| Others[Other clients]
+  U[User] --> UI[Next.js UI]
+  UI --> API[Next.js API routes]
+  API --> S3[(MinIO S3)]
+  UI --> API
+  API --> DB[(Postgres)]
+  API --> RT[Realtime service]
+  RT --> Others[Other clients]
 ```
 
 ### Feed query (why Neo4j exists)
@@ -151,10 +151,10 @@ Neo4j is used as a graph layer to answer questions like “who do I follow?” /
 ```mermaid
 flowchart LR
   Client[Client] --> Web[Next.js]
-  Web -->|graph query| Neo4j[(Neo4j)]
-  Web -->|fetch posts| PG[(Postgres)]
-  Neo4j -->|ids| Web
-  PG -->|posts| Web
+  Web --> Neo4j[(Neo4j)]
+  Web --> PG[(Postgres)]
+  Neo4j --> Web
+  PG --> Web
   Web --> Client
 ```
 
@@ -162,12 +162,12 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  A[Actor] -->|likes/comments/DM| Web[Next.js]
+  A[Actor] --> Web[Next.js]
   Web --> DB[(Postgres)]
   Web --> RT[Realtime]
   Web --> WP[Web Push (optional)]
-  RT -->|refresh signals| Clients[Clients]
-  WP -->|device notification| Devices[Browsers]
+  RT --> Clients[Clients]
+  WP --> Devices[Browsers]
 ```
 
 ### Simplified data model
