@@ -37,8 +37,7 @@ function getRepoContext(pathname: string): { repoId: string; base: string } | nu
   return { repoId, base: `/git-hosting/repos/${repoId}` };
 }
 
-function buildSections(pathname: string): NavSection[] {
-  const repo = getRepoContext(pathname);
+function buildSections(pathname: string, repo: { repoId: string } | null): NavSection[] {
 
   const sections: NavSection[] = [
     {
@@ -63,12 +62,13 @@ function buildSections(pathname: string): NavSection[] {
   ];
 
   if (repo) {
+    const base = `/git-hosting/repos/${repo.repoId}`;
     sections.splice(1, 0, {
       title: "Repo",
       items: [
-        { href: repo.base, label: "Overview" },
-        { href: `${repo.base}/members`, label: "Members" },
-        { href: `${repo.base}/settings`, label: "Settings" },
+        { href: base, label: "Overview" },
+        { href: `${base}/members`, label: "Members" },
+        { href: `${base}/settings`, label: "Settings" },
       ],
     });
   }
@@ -208,39 +208,84 @@ function MobileGitMenu({
   );
 }
 
-export function GitHostingSidebar({ isAdmin = false }: { isAdmin?: boolean }) {
+export function GitHostingSidebar({
+  isAdmin = false,
+  repoSlug,
+}: {
+  isAdmin?: boolean;
+  repoSlug?: { owner: string; name: string };
+}) {
   const pathname = usePathname();
-  const sections = useMemo(() => buildSections(pathname), [pathname]);
+  const repoCtxFromPath = useMemo(() => getRepoContext(pathname), [pathname]);
 
-  const repoCtx = useMemo(() => getRepoContext(pathname), [pathname]);
+  const [resolvedRepoId, setResolvedRepoId] = useState<string | null>(null);
+  const repoId = repoCtxFromPath?.repoId ?? resolvedRepoId;
+
+  const sections = useMemo(() => buildSections(pathname, repoId ? { repoId } : null), [pathname, repoId]);
   const [repoInfo, setRepoInfo] = useState<RepoInfo | null>(null);
 
   useEffect(() => {
     let cancelled = false;
 
     async function load() {
-      if (!repoCtx?.repoId) {
-        setRepoInfo(null);
-        return;
-      }
-
       try {
-        const res = await fetch(`/api/git-hosting/repos/${encodeURIComponent(repoCtx.repoId)}`, {
-          headers: { accept: "application/json" },
-          cache: "no-store",
-        });
-        if (!res.ok) {
-          if (!cancelled) setRepoInfo(null);
+        if (repoCtxFromPath?.repoId) {
+          setResolvedRepoId(null);
+
+          const res = await fetch(`/api/git-hosting/repos/${encodeURIComponent(repoCtxFromPath.repoId)}`, {
+            headers: { accept: "application/json" },
+            cache: "no-store",
+          });
+          if (!res.ok) {
+            if (!cancelled) setRepoInfo(null);
+            return;
+          }
+
+          const data = (await res.json()) as { repo?: RepoInfo };
+          const repo = data?.repo;
+          if (!cancelled && repo && typeof repo.name === "string") {
+            setRepoInfo(repo);
+          }
           return;
         }
 
-        const data = (await res.json()) as { repo?: RepoInfo };
-        const repo = data?.repo;
-        if (!cancelled && repo && typeof repo.name === "string") {
-          setRepoInfo(repo);
+        if (repoSlug?.owner && repoSlug?.name) {
+          const url = new URL("/api/git-hosting/repos/resolve", window.location.origin);
+          url.searchParams.set("owner", repoSlug.owner);
+          url.searchParams.set("name", repoSlug.name);
+
+          const res = await fetch(url.toString(), {
+            headers: { accept: "application/json" },
+            cache: "no-store",
+          });
+          if (!res.ok) {
+            if (!cancelled) {
+              setResolvedRepoId(null);
+              setRepoInfo(null);
+            }
+            return;
+          }
+
+          const data = (await res.json()) as {
+            repo?: { id?: string; name?: string; visibility?: RepoInfo["visibility"] };
+          };
+          const repo = data?.repo;
+          if (!cancelled && repo?.id && repo?.name && repo?.visibility) {
+            setResolvedRepoId(repo.id);
+            setRepoInfo({ id: repo.id, name: repo.name, visibility: repo.visibility });
+          }
+          return;
+        }
+
+        if (!cancelled) {
+          setResolvedRepoId(null);
+          setRepoInfo(null);
         }
       } catch {
-        if (!cancelled) setRepoInfo(null);
+        if (!cancelled) {
+          setResolvedRepoId(null);
+          setRepoInfo(null);
+        }
       }
     }
 
@@ -248,7 +293,7 @@ export function GitHostingSidebar({ isAdmin = false }: { isAdmin?: boolean }) {
     return () => {
       cancelled = true;
     };
-  }, [repoCtx?.repoId]);
+  }, [repoCtxFromPath?.repoId, repoSlug?.owner, repoSlug?.name]);
 
   return (
     <>
