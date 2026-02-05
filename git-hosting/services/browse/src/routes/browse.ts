@@ -3,7 +3,7 @@ import { request } from 'undici';
 import { z } from 'zod';
 
 import { normalizeGitPath, repoBarePath, resolveRepoIdFromByName, validateRef } from '../git.js';
-import { listBranches, listCommits, looksBinary, readBlobMeta, readBlobText, readCommitDetail, readCommitDiff, readTree } from '../gitRead.js';
+import { listBranches, listCommits, listTags, looksBinary, readBlobMeta, readBlobText, readCommitDetail, readCommitDiff, readTree } from '../gitRead.js';
 
 function headerString(headers: Record<string, any>, key: string): string | null {
   const v = headers[key.toLowerCase()] ?? headers[key];
@@ -166,6 +166,46 @@ export async function registerBrowseRoutes(app: FastifyInstance, opts: { gitProj
         visibility: repo.visibility,
         defaultBranch: repo.defaultBranch,
         branches: page,
+        nextCursor
+      });
+    }
+  );
+
+  app.get<{ Params: { owner: string; name: string }; Querystring: { limit?: string; cursor?: string } }>(
+    '/by-name/:owner/:name/tags',
+    async (req, reply) => {
+      const parsed = ownerNameParams.safeParse(req.params);
+      if (!parsed.success) return reply.code(400).send({ error: 'invalid_request' });
+
+      const q = limitQuery.safeParse(req.query);
+      if (!q.success) return reply.code(400).send({ error: 'invalid_request' });
+
+      const repoId = await resolveRepoIdFromByName(opts.gitProjectRoot, parsed.data.owner, parsed.data.name);
+      if (!repoId) return reply.code(404).send({ error: 'not_found' });
+
+      const repo = await authorizeReadOrThrow(app, { authBaseUrl: opts.authBaseUrl, internalApiKey: opts.internalApiKey, repoId, reqHeaders: req.headers as any });
+      const gitDir = repoBarePath(opts.gitProjectRoot, repoId);
+      const all = await listTags({ gitDir });
+
+      const limit = q.data.limit ?? 50;
+      const cursor = (q.data.cursor ?? '').trim();
+
+      let startIdx = 0;
+      if (cursor) {
+        const idx = all.findIndex((t) => t.name === cursor);
+        startIdx = idx >= 0 ? idx + 1 : 0;
+      }
+
+      const page = all.slice(startIdx, startIdx + limit);
+      const nextCursor = startIdx + limit < all.length ? page[page.length - 1]?.name ?? null : null;
+
+      return reply.send({
+        repoId,
+        owner: parsed.data.owner,
+        name: parsed.data.name,
+        visibility: repo.visibility,
+        defaultBranch: repo.defaultBranch,
+        tags: page,
         nextCursor
       });
     }

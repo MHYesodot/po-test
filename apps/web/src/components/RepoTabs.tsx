@@ -17,6 +17,7 @@ export function RepoTabs({ owner, name }: { owner: string; name: string }) {
   // ["-", "commits", ...]
   // ["-", "commit", ...]
   // ["-", "branches"]
+  // ["-", "tags"]
   const sub = segments[0] === "-" ? segments[1] ?? "" : "";
 
   const base = `/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
@@ -25,6 +26,7 @@ export function RepoTabs({ owner, name }: { owner: string; name: string }) {
     { key: "code", label: "Code", href: base },
     { key: "commits", label: "Commits", href: `${base}/-/commits` },
     { key: "branches", label: "Branches", href: `${base}/-/branches` },
+    { key: "tags", label: "Tags", href: `${base}/-/tags` },
   ] as const;
 
   const activeKey = (() => {
@@ -32,6 +34,7 @@ export function RepoTabs({ owner, name }: { owner: string; name: string }) {
     if (sub === "tree" || sub === "blob" || sub === "raw") return "code";
     if (sub === "commits" || sub === "commit") return "commits";
     if (sub === "branches") return "branches";
+    if (sub === "tags") return "tags";
     return "code";
   })();
 

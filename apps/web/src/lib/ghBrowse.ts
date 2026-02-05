@@ -55,6 +55,9 @@ export type BlobResponse = z.infer<typeof blobResponseSchema>;
 export const branchItemSchema = z.object({ name: z.string(), oid: z.string() });
 export type BranchItem = z.infer<typeof branchItemSchema>;
 
+export const tagItemSchema = z.object({ name: z.string(), oid: z.string(), targetOid: z.string() });
+export type TagItem = z.infer<typeof tagItemSchema>;
+
 export const branchesResponseSchema = z.object({
   repoId: z.string(),
   owner: z.string(),
@@ -66,6 +69,18 @@ export const branchesResponseSchema = z.object({
 });
 
 export type BranchesResponse = z.infer<typeof branchesResponseSchema>;
+
+export const tagsResponseSchema = z.object({
+  repoId: z.string(),
+  owner: z.string(),
+  name: z.string(),
+  visibility: z.enum(["PUBLIC", "INTERNAL", "PRIVATE"]),
+  defaultBranch: z.string(),
+  tags: z.array(tagItemSchema),
+  nextCursor: z.string().nullable(),
+});
+
+export type TagsResponse = z.infer<typeof tagsResponseSchema>;
 
 export const commitItemSchema = z.object({
   oid: z.string(),
@@ -197,6 +212,23 @@ export async function browseBranches(opts: { owner: string; name: string; limit?
   });
 
   return branchesResponseSchema.parse(data);
+}
+
+export async function browseTags(opts: { owner: string; name: string; limit?: number; cursor?: string; internalUserId?: string | null }) {
+  const baseUrl = getGitHostingBrowseBaseUrl();
+  const url = new URL(`/by-name/${encodeURIComponent(opts.owner)}/${encodeURIComponent(opts.name)}/tags`, baseUrl);
+  if (opts.limit) url.searchParams.set("limit", String(opts.limit));
+  if (opts.cursor) url.searchParams.set("cursor", opts.cursor);
+
+  const data = await fetchJson(url, {
+    method: "GET",
+    headers: {
+      accept: "application/json",
+      ...(opts.internalUserId ? { "x-internal-user-id": opts.internalUserId } : {}),
+    },
+  });
+
+  return tagsResponseSchema.parse(data);
 }
 
 export async function browseCommits(opts: {

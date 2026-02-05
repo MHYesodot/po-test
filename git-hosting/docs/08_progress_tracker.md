@@ -137,7 +137,7 @@ Source: `git-hosting/docs/tickets/180_repo_browsing.md`
 - [x] Files list uses GitLab-like rows (table) in repo root + tree pages
 - [x] File (blob) viewer shows line numbers + `#L<n>` anchors + highlight-on-target
 - [x] README rendering (Markdown) + safe sanitization + relative links/images
-- [ ] Tags list (+ optional lightweight releases)
+- [x] Tags list (+ optional lightweight releases)
 
 ---
 

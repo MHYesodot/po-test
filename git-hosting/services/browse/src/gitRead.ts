@@ -68,6 +68,12 @@ export type BranchItem = {
   oid: string;
 };
 
+export type TagItem = {
+  name: string;
+  oid: string; // tag object id for annotated tags, commit id for lightweight
+  targetOid: string; // peeled commit id when available; otherwise oid
+};
+
 export type CommitItem = {
   oid: string;
   authorName: string;
@@ -99,6 +105,49 @@ export async function listBranches(opts: { gitDir: string }): Promise<BranchItem
   return out;
 }
 
+export async function listTags(opts: { gitDir: string }): Promise<TagItem[]> {
+  // `git for-each-ref` doesn't support a stable "peeled" field across all Git versions.
+  // `git show-ref --tags -d` is widely supported and emits peeled refs as `refs/tags/<t>^{}`.
+  let text = '';
+  try {
+    const res = await runGit(['show-ref', '--tags', '-d'], { gitDir: opts.gitDir, timeoutMs: 5000, maxBytes: 2_000_000 });
+    text = res.stdout.toString('utf8');
+  } catch (err: any) {
+    // When there are no tags, `show-ref --tags` commonly exits non-zero with no output.
+    if (err?.code === 'GIT_FAILED' && /git_failed:1\b/i.test(String(err?.message ?? ''))) return [];
+    throw err;
+  }
+
+  if (!text.trim()) return [];
+
+  const byName = new Map<string, { oid?: string; targetOid?: string }>();
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const [oid, refName] = line.trim().split(/\s+/);
+    if (!oid || !refName) continue;
+    if (!refName.startsWith('refs/tags/')) continue;
+
+    const name = refName.slice('refs/tags/'.length).replace(/\^\{\}$/, '');
+    if (!name) continue;
+
+    const entry = byName.get(name) ?? {};
+    if (refName.endsWith('^{}')) entry.targetOid = oid;
+    else entry.oid = oid;
+    byName.set(name, entry);
+  }
+
+  const out: TagItem[] = [];
+  for (const [name, v] of byName.entries()) {
+    const oid = v.oid ?? v.targetOid;
+    const targetOid = v.targetOid ?? v.oid;
+    if (!oid || !targetOid) continue;
+    out.push({ name, oid, targetOid });
+  }
+
+  out.sort((a, b) => a.name.localeCompare(b.name));
+  return out;
+}
+
 export async function listCommits(opts: {
   gitDir: string;
   ref: string;
@@ -116,7 +165,21 @@ export async function listCommits(opts: {
     args.push(opts.path);
   }
 
-  const { stdout } = await runGit(args, { gitDir: opts.gitDir, timeoutMs: 7000, maxBytes: 4_000_000 });
+  let stdout: Buffer;
+  try {
+    ({ stdout } = await runGit(args, { gitDir: opts.gitDir, timeoutMs: 7000, maxBytes: 4_000_000 }));
+  } catch (err: any) {
+    const msg = String(err?.message ?? '');
+    // Empty repo / unborn branch cases should not be treated as errors.
+    if (
+      err?.code === 'GIT_FAILED' &&
+      /does not have any commits yet|unknown revision or path not in the working tree|bad revision|not a valid object name/i.test(msg)
+    ) {
+      return { commits: [], hasMore: false };
+    }
+    throw err;
+  }
+
   const lines = stdout
     .toString('utf8')
     .split(/\r?\n/)
@@ -178,7 +241,20 @@ export async function readCommitDetail(opts: { gitDir: string; oid: string }): P
 
 export async function readTree(opts: { gitDir: string; ref: string; path: string }): Promise<TreeEntry[]> {
   const spec = opts.path ? `${opts.ref}:${opts.path}` : opts.ref;
-  const { stdout } = await runGit(['ls-tree', spec], { gitDir: opts.gitDir, timeoutMs: 5000, maxBytes: 2_000_000 });
+  let stdout: Buffer;
+  try {
+    ({ stdout } = await runGit(['ls-tree', spec], { gitDir: opts.gitDir, timeoutMs: 5000, maxBytes: 2_000_000 }));
+  } catch (err: any) {
+    const msg = String(err?.message ?? '');
+    // Empty repo / unborn branch: treat as empty directory listing.
+    if (
+      err?.code === 'GIT_FAILED' &&
+      /unknown revision or path not in the working tree|bad revision|not a valid object name/i.test(msg)
+    ) {
+      return [];
+    }
+    throw err;
+  }
   const text = stdout.toString('utf8');
   if (!text.trim()) return [];
 
