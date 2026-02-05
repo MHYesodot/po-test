@@ -60,6 +60,8 @@ Because the main app already uses top-level routes (e.g. `/u/*`, `/settings/*`, 
   - breadcrumbs
   - file/folder icon list
   - branch selector persists via query `?ref=`
+  - responsive files list: desktop columns; on mobile show commit+updated meta under filename
+  - long commit subjects shortened with ellipsis (full text on hover)
 
 ### CZGIT-181-S3 (UX) — File viewer
 - **Route**: `apps/web/src/app/[owner]/[name]/-/blob/[...path]/page.tsx`
@@ -67,6 +69,7 @@ Because the main app already uses top-level routes (e.g. `/u/*`, `/settings/*`, 
   - syntax highlighting (server-side or client-side)
   - line numbers + “copy lines”
   - raw download link
+  - interactive breadcrumbs (folder segments link to the correct tree path)
 
 ### CZGIT-181-S4 (UX) — Commits pages
 - **Routes**:

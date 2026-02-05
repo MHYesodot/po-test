@@ -6,6 +6,7 @@
 - כל סעיף הוא checklist. מסמנים `[x]` כשזה *רץ מקומית* + יש DoD (בדיקה/תיעוד קצר).
 - אם משהו “קיים בקוד” אבל לא ואלידציה E2E — משאירים `[ ]` ומוסיפים הערה תחת “Blockers/Notes”.
 - “Next task” מוגדר בסוף, ומעודכן לפי מה שלא מסומן.
+- כלל עבודה: אם מתווספת פיצ’ר/התנהגות חדשה (או שינוי ביחס למה שמתואר כאן/בטיקטים) — מעדכנים **גם** את ה־tracker **וגם** את הטיקט הרלוונטי.
 
 ---
 
@@ -137,6 +138,8 @@ Source: `git-hosting/docs/tickets/180_repo_browsing.md`
 - [x] Code browsing: tree view + file view + raw download
 - [x] Files list uses GitLab-like rows (table) in repo root + tree pages
 - [x] Folder view columns: “Last commit” + “Last updated”: `git-hosting/services/browse/src/routes/browse.ts`, `apps/web/src/components/RepoFilesTable.tsx`
+- [x] Files list UX polish (responsive + overflow safe): 3 columns only (Name/Last commit/Last updated), mobile collapses meta under filename, commit subject shortened with ellipsis, table constrained to card
+- [x] Blob breadcrumbs are interactive + correct (clicking a folder goes to that folder, not the grandparent): `apps/web/src/app/[owner]/[name]/-/blob/[...path]/page.tsx`
 - [x] File (blob) viewer shows line numbers + `#L<n>` anchors + highlight-on-target
 - [x] README rendering (Markdown) + safe sanitization + relative links/images
 - [x] Tags list (+ optional lightweight releases)
