@@ -73,6 +73,7 @@ bash scripts/status.sh
 
 - `apps/web` — Next.js (App Router) + Prisma + NextAuth; also hosts `/git-hosting/*` UI pages
 - `apps/realtime` — node service used by the web app (health: `/health`)
+- Neo4j (Docker) — used as a graph layer for social graph / follow relationships and feed queries
 - `git-hosting/` — backend platform work (services + infra + docs)
 - `scripts/` — repo-level dev helpers (`dev.sh`, `preflight.sh`, etc.)
 
@@ -82,116 +83,156 @@ bash scripts/status.sh
 
 ```mermaid
 flowchart LR
-	Dev[Developer] -->|browser| Web[apps/web (Next.js)]
-	Web -->|HTTP| RT[apps/realtime]
-	Web -->|SQL| PG[(Postgres)]
-	Web -->|S3 API| MinIO[(MinIO)]
-	Web -->|Bolt| Neo4j[(Neo4j)]
+  Dev[Developer] -->|browser| Web[apps/web (Next.js)]
+  Web -->|HTTP| RT[apps/realtime]
+  Web -->|SQL| PG[(Postgres)]
+  Web -->|S3 API| MinIO[(MinIO)]
+  Web -->|Graph (Bolt)| Neo4j[(Neo4j)]
 
-	Web -->|HTTP| GH_UI[/git-hosting UI routes/]
+  Web -->|HTTP| GH_UI["/git-hosting/* (UI routes)"]
 
-	subgraph GitHosting[git-hosting blueprint]
-		GH_UI -->|HTTP| GH_Meta[metadata :7101]
-		GH_UI -->|HTTP| GH_Auth[auth :7102]
-		GH_UI -->|HTTP| GH_Router[router :7103]
-		GH_UI -->|HTTP| GH_Storage[storage :7104]
-		GH_UI -->|HTTP| GH_Browse[browse :7105]
-		GH_Meta -->|pub/sub| NATS[(NATS JetStream)]
-		GH_Auth --> GH_PG[(gh Postgres)]
-		GH_Meta --> GH_PG
-		GH_Storage --> GH_MinIO[(gh MinIO)]
-	end
+  subgraph GitHosting[git-hosting blueprint]
+    GH_UI -->|HTTP| GH_Meta[metadata :7101]
+    GH_UI -->|HTTP| GH_Auth[auth :7102]
+    GH_UI -->|HTTP| GH_Router[router :7103]
+    GH_UI -->|HTTP| GH_Storage[storage :7104]
+    GH_UI -->|HTTP| GH_Browse[browse :7105]
+    GH_Meta -->|pub/sub| NATS[(NATS JetStream)]
+    GH_Auth --> GH_PG[(gh Postgres)]
+    GH_Meta --> GH_PG
+    GH_Storage --> GH_MinIO[(gh MinIO)]
+  end
 ```
 
 ### Dev startup sequence
 
 ```mermaid
 sequenceDiagram
-	autonumber
-	actor Dev as Developer
-	participant DevSh as scripts/dev.sh
-	participant Pre as scripts/preflight.sh
-	participant GHInfra as git-hosting infra (docker)
-	participant GHServices as git-hosting services (npm dev)
-	participant WebInfra as web infra (docker)
-	participant Prisma as Prisma
-	participant Next as Next.js dev
+  autonumber
+  actor Dev as Developer
+  participant DevSh as scripts/dev.sh
+  participant Pre as scripts/preflight.sh
+  participant GHInfra as git-hosting infra
+  participant GHServices as git-hosting services
+  participant WebInfra as web infra
+  participant Prisma as Prisma
+  participant Next as Next.js dev
 
-	Dev->>DevSh: bash scripts/dev.sh
-	DevSh->>Pre: validate env (skip connectivity by default)
-	DevSh->>GHInfra: docker compose up -d
-	DevSh->>GHServices: npm install + migrate + dev (7101-7105)
-	DevSh->>WebInfra: npm run infra:up (db/minio/neo4j/realtime)
-	DevSh->>Prisma: migrate dev + generate
-	DevSh->>Next: npm run dev
+  Note over GHInfra: docker compose up -d (git-hosting)
+  Note over GHServices: npm install + migrate + dev (7101-7105)
+  Note over WebInfra: docker compose up -d (db/minio/neo4j/realtime)
+
+  Dev->>DevSh: bash scripts/dev.sh
+  DevSh->>Pre: validate env (skip connectivity by default)
+  DevSh->>GHInfra: docker compose up -d
+  DevSh->>GHServices: npm install + migrate + dev (7101-7105)
+  DevSh->>WebInfra: npm run infra:up (db/minio/neo4j/realtime)
+  DevSh->>Prisma: migrate dev + generate
+  DevSh->>Next: npm run dev
 ```
 
 ### Create a post with media
 
 ```mermaid
 flowchart LR
-	U[User] -->|compose| UI[Next.js UI]
-	UI -->|request upload| API[Next.js API routes]
-	API -->|put object| S3[(MinIO S3)]
-	UI -->|submit post| API
-	API -->|persist| DB[(Postgres)]
-	API -->|emit event| RT[Realtime service]
-	RT -->|push refresh| Others[Other clients]
+  U[User] -->|compose| UI[Next.js UI]
+  UI -->|request upload| API[Next.js API routes]
+  API -->|put object| S3[(MinIO S3)]
+  UI -->|submit post| API
+  API -->|persist| DB[(Postgres)]
+  API -->|emit event| RT[Realtime service]
+  RT -->|push refresh| Others[Other clients]
+```
+
+### Feed query (why Neo4j exists)
+
+Neo4j is used as a graph layer to answer questions like “who do I follow?” / “who are my friends?” efficiently.
+
+```mermaid
+flowchart LR
+  Client[Client] --> Web[Next.js]
+  Web -->|graph query| Neo4j[(Neo4j)]
+  Web -->|fetch posts| PG[(Postgres)]
+  Neo4j -->|ids| Web
+  PG -->|posts| Web
+  Web --> Client
 ```
 
 ### Notifications + DMs
 
 ```mermaid
 flowchart LR
-	A[Actor] -->|likes/comments/DM| Web[Next.js]
-	Web --> DB[(Postgres)]
-	Web --> RT[Realtime]
-	Web --> WP[Web Push (optional)]
-	RT -->|refresh signals| Clients[Clients]
-	WP -->|device notification| Devices[Browsers]
+  A[Actor] -->|likes/comments/DM| Web[Next.js]
+  Web --> DB[(Postgres)]
+  Web --> RT[Realtime]
+  Web --> WP[Web Push (optional)]
+  RT -->|refresh signals| Clients[Clients]
+  WP -->|device notification| Devices[Browsers]
 ```
 
 ### Simplified data model
 
-This is intentionally simplified. For the full schema, see `apps/web/prisma/schema.prisma`.
+This is intentionally simplified. For the full schema, see [apps/web/prisma/schema.prisma](apps/web/prisma/schema.prisma).
 
 ```mermaid
 erDiagram
-	USER ||--o{ PROJECT : owns
-	USER ||--o{ POST : authors
-	PROJECT ||--o{ POST : attaches
-	POST ||--o{ POST_COMMENT : has
-	USER ||--o{ POST_COMMENT : writes
-	POST ||--o{ POST_LIKE : receives
-	USER ||--o{ POST_LIKE : gives
-	USER ||--o{ DIRECT_MESSAGE : sends
-	USER ||--o{ DIRECT_MESSAGE : receives
-	USER ||--o{ NOTIFICATION : has
-	USER ||--o{ FRIENDSHIP : requester
-	USER ||--o{ FRIENDSHIP : addressee
+  USER ||--o{ PROJECT : owns
+  USER ||--o{ POST : authors
+  PROJECT ||--o{ POST : attaches
+  POST ||--o{ POST_COMMENT : has
+  USER ||--o{ POST_COMMENT : writes
+  POST ||--o{ POST_LIKE : receives
+  USER ||--o{ POST_LIKE : gives
+  USER ||--o{ DIRECT_MESSAGE : messages
+  USER ||--o{ NOTIFICATION : has
+  USER ||--o{ FRIENDSHIP : relationships
 
-	USER {
-		string id
-		string email
-		string username
-	}
-	PROJECT {
-		string id
-		string ownerId
-		string title
-		string visibility
-	}
-	POST {
-		string id
-		string authorId
-		string projectId
-		string visibility
-	}
-	DIRECT_MESSAGE {
-		string id
-		string senderId
-		string recipientId
-	}
+  USER {
+    string id
+    string email
+    string username
+  }
+  PROJECT {
+    string id
+    string ownerId
+    string title
+    string visibility
+  }
+  POST {
+    string id
+    string authorId
+    string projectId
+    string visibility
+  }
+  DIRECT_MESSAGE {
+    string id
+    string senderId
+    string recipientId
+  }
+  POST_COMMENT {
+    string id
+    string postId
+    string authorId
+    string parentId
+  }
+  POST_LIKE {
+    string id
+    string postId
+    string userId
+    string reaction
+  }
+  FRIENDSHIP {
+    string id
+    string requesterId
+    string addresseeId
+    string status
+  }
+  NOTIFICATION {
+    string id
+    string userId
+    string type
+    string href
+  }
 ```
 
 ### How `bash scripts/dev.sh` behaves
@@ -323,24 +364,26 @@ npm run prisma:studio
 These links are meant to act like a “dynamic navigation sidebar” for the repo.
 
 - Root docs
-	- `DEPLOY.md`
-	- `docker-compose.yml` (infra entry point)
+  - [DEPLOY.md](DEPLOY.md)
+  - [docker-compose.yml](docker-compose.yml) (infra entry point)
 - Dev scripts (start here)
-	- `scripts/dev.sh` (boot everything)
-	- `scripts/stop.sh` (stop everything)
-	- `scripts/preflight.sh` (env validation)
-	- `scripts/urls.sh` (prints ports/URLs)
-	- `scripts/status.sh` (health checks)
+  - [scripts/dev.sh](scripts/dev.sh) (boot everything)
+  - [scripts/stop.sh](scripts/stop.sh) (stop everything)
+  - [scripts/preflight.sh](scripts/preflight.sh) (env validation)
+  - [scripts/urls.sh](scripts/urls.sh) (prints ports/URLs)
+  - [scripts/status.sh](scripts/status.sh) (health checks)
 - Web app
-	- `apps/web/README.md`
-	- `apps/web/.env.example`
-	- `apps/web/prisma/schema.prisma`
-	- `apps/web/src/app` (routes)
-	- `apps/web/src/components` (UI)
+  - [apps/web/README.md](apps/web/README.md)
+  - [apps/web/.env.example](apps/web/.env.example)
+  - [apps/web/prisma/schema.prisma](apps/web/prisma/schema.prisma)
+  - [apps/web/src/app](apps/web/src/app) (routes)
+  - [apps/web/src/components](apps/web/src/components) (UI)
 - Realtime
-	- `apps/realtime/src/server.ts`
+  - [apps/realtime/src/server.ts](apps/realtime/src/server.ts)
 - git-hosting blueprint
-	- `git-hosting/README.md`
+  - [git-hosting/README.md](git-hosting/README.md)
+  - [git-hosting/infra/docker-compose.yml](git-hosting/infra/docker-compose.yml)
+  - [git-hosting/docs/08_progress_tracker.md](git-hosting/docs/08_progress_tracker.md)
 	- `git-hosting/infra/docker-compose.yml`
 	- `git-hosting/docs/08_progress_tracker.md`
 
