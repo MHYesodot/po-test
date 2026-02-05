@@ -160,12 +160,12 @@ graph LR
 
 ```mermaid
 graph LR
-  Actor[Actor] --> App[Nextjs]
-  App --> Postgres[Postgres]
-  App --> Realtime[Realtime]
-  App --> WebPush[WebPush]
-  Realtime --> Clients[Clients]
-  WebPush --> Devices[Browsers]
+Actor-->App
+App-->Postgres
+App-->Realtime
+App-->WebPush
+Realtime-->Clients
+WebPush-->Devices
 ```
 
 ### Simplified data model
