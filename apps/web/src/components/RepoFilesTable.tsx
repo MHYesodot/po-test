@@ -68,7 +68,7 @@ export function RepoFilesTable({
           <col className="hidden w-32 md:table-column" />
         </colgroup>
         <thead className="text-xs text-muted-foreground">
-          <tr>
+          <tr className="border-b border-border/60">
             <th scope="col" className="px-4 py-2 font-medium">
               Name
             </th>
@@ -80,7 +80,7 @@ export function RepoFilesTable({
             </th>
           </tr>
         </thead>
-        <tbody>
+        <tbody className="divide-y divide-border/60">
           {parentHref ? (
             <tr className="hover:bg-muted/40">
               <td className="px-4 py-2">

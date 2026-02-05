@@ -81,6 +81,8 @@ Because the main app already uses top-level routes (e.g. `/u/*`, `/settings/*`, 
 - **Features**:
   - syntax highlighting (GitLab-like)
   - line numbers + “copy lines”
+  - clicking a line number toggles row highlight; click+drag selects a range; click again or outside clears; no scroll jump; Ctrl/Cmd+C copies selected lines (HTML formatted + plain text)
+  - no per-line separator borders inside the code view
   - raw download link
   - interactive breadcrumbs (folder segments link to the correct tree path)
   - desktop: files sidebar overlay includes a chevron button to collapse/expand

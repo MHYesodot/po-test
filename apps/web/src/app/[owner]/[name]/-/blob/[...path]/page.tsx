@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 
 import { BranchSelector } from "@/components/BranchSelector";
+import { BlobCodeViewer } from "@/components/BlobCodeViewer";
 import { RepoFilesSidebar } from "@/components/RepoFilesSidebar";
 import { RepoFilesPane } from "@/components/RepoFilesPane";
 import { browseBlob, browseBranches } from "@/lib/ghBrowse";
@@ -183,42 +184,7 @@ export default async function RepoBlobPage({
           ) : blob.content == null ? (
             <div className="px-4 py-6 text-sm text-muted-foreground">File too large to display. Use “Download raw”.</div>
           ) : (
-            <div className="overflow-auto">
-              <table className="w-full border-collapse font-mono text-sm leading-6">
-                <tbody>
-                  {(rawLines ?? [])
-                    .map((line, idx) => {
-                      const n = idx + 1;
-                      const anchor = `L${n}`;
-                      const tokens = tokensByLine && tokensByLine[idx] ? tokensByLine[idx] : null;
-                      return (
-                        <tr key={anchor} className="hover:bg-muted/20">
-                          <td className="sticky left-0 w-14 select-none bg-muted/40 px-3 py-0.5 text-right align-top text-xs text-muted-foreground">
-                            <a id={anchor} href={`#${anchor}`} className="block tabular-nums hover:underline">
-                              {n}
-                            </a>
-                          </td>
-                          <td className="px-4 py-0.5 align-top">
-                            {tokens ? (
-                              <span className="whitespace-pre">
-                                {tokens.length
-                                  ? tokens.map((t, i) => (
-                                      <span key={i} style={{ color: t.color || "inherit" }}>
-                                        {t.content}
-                                      </span>
-                                    ))
-                                  : "\u00A0"}
-                              </span>
-                            ) : (
-                              <span className="whitespace-pre">{line.length ? line : "\u00A0"}</span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                </tbody>
-              </table>
-            </div>
+            <BlobCodeViewer rawLines={rawLines ?? []} tokensByLine={tokensByLine} />
           )}
         </div>
       </div>
