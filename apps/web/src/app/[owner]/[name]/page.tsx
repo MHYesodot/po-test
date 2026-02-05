@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 
 import { browseBlob, browseBranches, browseTree, type TreeEntry } from "@/lib/ghBrowse";
 import { BranchSelector } from "@/components/BranchSelector";
+import { RepoFilesSidebar } from "@/components/RepoFilesSidebar";
+import { RepoFilesSidebarOverlay } from "@/components/RepoFilesSidebarOverlay";
 import { getInternalUserIdFromSession } from "@/lib/internalUser";
 import { RepoReadme } from "@/components/RepoReadme";
 import { RepoFilesTable } from "@/components/RepoFilesTable";
@@ -110,19 +112,32 @@ export default async function RepoHomePage({ params }: { params: Promise<{ owner
         </div>
       </div>
 
-      <section className="rounded-lg border border-border/60 bg-card">
-        <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
-          <div className="text-sm font-semibold">Files</div>
-          <div className="text-xs text-muted-foreground">
-            ref: <span className="font-mono">{ref}</span>
-          </div>
-        </div>
+      <section className="relative min-w-0">
+        <RepoFilesSidebarOverlay>
+          <RepoFilesSidebar
+            owner={owner}
+            name={name}
+            gitRef={ref}
+            expandedDirPath={""}
+            internalUserId={internalUserId}
+            className="shadow-sm"
+          />
+        </RepoFilesSidebarOverlay>
 
-        {entries.length === 0 ? (
-          <div className="px-4 py-6 text-sm text-muted-foreground">No files found.</div>
-        ) : (
-          <RepoFilesTable owner={owner} name={name} gitRef={ref} entries={entries} />
-        )}
+        <div className="min-w-0 rounded-lg border border-border/60 bg-card">
+          <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
+            <div className="text-sm font-semibold">Files</div>
+            <div className="text-xs text-muted-foreground">
+              ref: <span className="font-mono">{ref}</span>
+            </div>
+          </div>
+
+          {entries.length === 0 ? (
+            <div className="px-4 py-6 text-sm text-muted-foreground">No files found.</div>
+          ) : (
+            <RepoFilesTable owner={owner} name={name} gitRef={ref} entries={entries} />
+          )}
+        </div>
       </section>
 
       {readme && "markdown" in readme ? (

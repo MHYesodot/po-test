@@ -139,8 +139,13 @@ Source: `git-hosting/docs/tickets/180_repo_browsing.md`
 - [x] Files list uses GitLab-like rows (table) in repo root + tree pages
 - [x] Folder view columns: “Last commit” + “Last updated”: `git-hosting/services/browse/src/routes/browse.ts`, `apps/web/src/components/RepoFilesTable.tsx`
 - [x] Files list UX polish (responsive + overflow safe): 3 columns only (Name/Last commit/Last updated), mobile collapses meta under filename, commit subject shortened with ellipsis, table constrained to card
+- [x] GitLab-like “Files” sidebar (tree) + dynamic icon coloring + row highlight on selection: `apps/web/src/components/RepoFilesSidebar.tsx`
+- [x] Sidebar no longer consumes main width: shown as a fixed overlay on desktop + collapsible chevron toggle (persisted): `apps/web/src/components/RepoFilesSidebarOverlay.tsx`
+- [x] Sidebar folders can be expanded/collapsed via chevron without navigating away (closes gaps like GitLab) — works for any folder via lazy-load: `apps/web/src/components/RepoFilesSidebarClient.tsx`, `apps/web/src/app/api/git-hosting/browse/tree/route.ts`
+- [x] Sidebar uses real, more accurate file-type icons (name + extension mapping): `apps/web/src/components/RepoFilesSidebarClient.tsx`
 - [x] Blob breadcrumbs are interactive + correct (clicking a folder goes to that folder, not the grandparent): `apps/web/src/app/[owner]/[name]/-/blob/[...path]/page.tsx`
 - [x] File (blob) viewer shows line numbers + `#L<n>` anchors + highlight-on-target
+- [x] File (blob) viewer renders syntax-highlighted code (GitLab-like): `apps/web/src/lib/codeHighlight.ts`, `apps/web/src/app/[owner]/[name]/-/blob/[...path]/page.tsx`
 - [x] README rendering (Markdown) + safe sanitization + relative links/images
 - [x] Tags list (+ optional lightweight releases)
 

@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { BranchSelector } from "@/components/BranchSelector";
+import { RepoFilesSidebar } from "@/components/RepoFilesSidebar";
+import { RepoFilesSidebarOverlay } from "@/components/RepoFilesSidebarOverlay";
 import { RepoFilesTable } from "@/components/RepoFilesTable";
 import { browseBranches, browseTree, type TreeEntry } from "@/lib/ghBrowse";
 import { getInternalUserIdFromSession } from "@/lib/internalUser";
@@ -136,24 +138,37 @@ export default async function RepoTreePage({
         )}
       </div>
 
-      <div className="rounded-lg border border-border/60 bg-card">
-        <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
-          <div className="text-sm font-semibold">Files</div>
-          <div className="text-xs text-muted-foreground">{entries.length}</div>
-        </div>
-
-        {entries.length === 0 ? (
-          <div className="px-4 py-6 text-sm text-muted-foreground">Empty directory.</div>
-        ) : (
-          <RepoFilesTable
+      <div className="relative min-w-0">
+        <RepoFilesSidebarOverlay>
+          <RepoFilesSidebar
             owner={owner}
             name={name}
             gitRef={tree.ref}
-            entries={entries}
-            basePath={treePath}
-            parentHref={parentHref}
+            expandedDirPath={treePath}
+            internalUserId={internalUserId}
+            className="shadow-sm"
           />
-        )}
+        </RepoFilesSidebarOverlay>
+
+        <div className="min-w-0 rounded-lg border border-border/60 bg-card">
+          <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
+            <div className="text-sm font-semibold">Files</div>
+            <div className="text-xs text-muted-foreground">{entries.length}</div>
+          </div>
+
+          {entries.length === 0 ? (
+            <div className="px-4 py-6 text-sm text-muted-foreground">Empty directory.</div>
+          ) : (
+            <RepoFilesTable
+              owner={owner}
+              name={name}
+              gitRef={tree.ref}
+              entries={entries}
+              basePath={treePath}
+              parentHref={parentHref}
+            />
+          )}
+        </div>
       </div>
 
       <div className="text-sm text-muted-foreground">

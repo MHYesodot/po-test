@@ -355,8 +355,26 @@ export async function registerBrowseRoutes(app: FastifyInstance, opts: { gitProj
       }
       const normPath = normalizeGitPath(req.query.path);
 
+      const withLastCommitRaw = String((req.query as any).withLastCommit ?? '').trim().toLowerCase();
+      const withLastCommit = withLastCommitRaw
+        ? !(withLastCommitRaw === '0' || withLastCommitRaw === 'false' || withLastCommitRaw === 'no')
+        : true;
+
       const gitDir = repoBarePath(opts.gitProjectRoot, repoId);
       const entries = await readTree({ gitDir, ref, path: normPath });
+
+      if (!withLastCommit) {
+        return reply.send({
+          repoId,
+          owner: parsed.data.owner,
+          name: parsed.data.name,
+          visibility: repo.visibility,
+          defaultBranch: repo.defaultBranch,
+          ref,
+          path: normPath,
+          entries
+        });
+      }
 
       const maxEnrich = 200;
       const slice = entries.slice(0, maxEnrich);

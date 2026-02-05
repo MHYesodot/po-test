@@ -62,14 +62,24 @@ Because the main app already uses top-level routes (e.g. `/u/*`, `/settings/*`, 
   - branch selector persists via query `?ref=`
   - responsive files list: desktop columns; on mobile show commit+updated meta under filename
   - long commit subjects shortened with ellipsis (full text on hover)
+  - GitLab-style “Files” sidebar (folder tree) on desktop that:
+    - expands along the current path
+    - highlights the selected file
+    - uses dynamic icon coloring by file type
+    - is rendered as an overlay on the side (does not reduce the main content width)
+    - includes a small chevron button to collapse/expand the sidebar (persisted)
+    - supports per-folder chevron expand/collapse without navigation (to close/open gaps)
+    - chevrons work for any folder via on-demand loading (not only pre-expanded paths)
+    - uses real file-type icons based on name + extension mapping
 
 ### CZGIT-181-S3 (UX) — File viewer
 - **Route**: `apps/web/src/app/[owner]/[name]/-/blob/[...path]/page.tsx`
 - **Features**:
-  - syntax highlighting (server-side or client-side)
+  - syntax highlighting (GitLab-like)
   - line numbers + “copy lines”
   - raw download link
   - interactive breadcrumbs (folder segments link to the correct tree path)
+  - desktop: files sidebar overlay includes a chevron button to collapse/expand
 
 ### CZGIT-181-S4 (UX) — Commits pages
 - **Routes**:
@@ -122,6 +132,10 @@ Decision: expose a **read-only HTTP API** that the web app uses, rather than rea
   - diff max size (e.g. 1–2MB). Larger => truncated with warning.
 - Pagination:
   - branches/tags/commits must paginate.
+
+Sidebar performance note:
+- Tree endpoint should support an optional flag to skip expensive enrichment used only for table columns.
+- Implemented as `withLastCommit=0` on `GET /by-name/:owner/:name/tree`.
 
 ### CZGIT-182-S5 (FS) — Tests
 - Unit tests for:

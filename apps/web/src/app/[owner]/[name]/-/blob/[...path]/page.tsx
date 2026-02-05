@@ -2,7 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { BranchSelector } from "@/components/BranchSelector";
+import { RepoFilesSidebar } from "@/components/RepoFilesSidebar";
+import { RepoFilesSidebarOverlay } from "@/components/RepoFilesSidebarOverlay";
 import { browseBlob, browseBranches } from "@/lib/ghBrowse";
+import { highlightToTokensByLine, languageFromPath } from "@/lib/codeHighlight";
 import { getInternalUserIdFromSession } from "@/lib/internalUser";
 
 export const runtime = "nodejs";
@@ -70,6 +73,13 @@ export default async function RepoBlobPage({
   const base = `/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
 
   const crumbs = breadcrumbParts(blob.path);
+
+  const code = !blob.isBinary && blob.content != null ? blob.content.replace(/\r\n/g, "\n") : null;
+  const tokensByLine =
+    code != null
+      ? await highlightToTokensByLine({ code, lang: languageFromPath(blob.path) })
+      : null;
+  const rawLines = code != null ? code.split("\n") : null;
 
   return (
     <main className="space-y-6">
@@ -139,47 +149,70 @@ export default async function RepoBlobPage({
         )}
       </div>
 
-      <div className="rounded-lg border border-border/60 bg-card">
-        <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
-          <div className="text-sm font-semibold">File</div>
-          <div className="text-xs text-muted-foreground">
-            {blob.size.toLocaleString()} bytes • {blob.oid.slice(0, 10)}
-          </div>
-        </div>
+      <div className="relative min-w-0">
+        <RepoFilesSidebarOverlay>
+          <RepoFilesSidebar
+            owner={owner}
+            name={name}
+            gitRef={blob.ref}
+            expandedDirPath={parentPath}
+            selectedPath={blob.path}
+            internalUserId={internalUserId}
+            className="shadow-sm"
+          />
+        </RepoFilesSidebarOverlay>
 
-        {blob.isBinary ? (
-          <div className="px-4 py-6 text-sm text-muted-foreground">Binary file. Use “Download raw”.</div>
-        ) : blob.content == null ? (
-          <div className="px-4 py-6 text-sm text-muted-foreground">File too large to display. Use “Download raw”.</div>
-        ) : (
-          <div className="overflow-auto">
-            <table className="w-full border-collapse font-mono text-sm leading-6">
-              <tbody>
-                {blob.content
-                  .replace(/\r\n/g, "\n")
-                  .split("\n")
-                  .map((line, idx) => {
-                    const n = idx + 1;
-                    const anchor = `L${n}`;
-                    return (
-                      <tr key={anchor} className="border-b border-border/40 last:border-0">
-                        <td
-                          className="sticky left-0 w-14 select-none bg-muted/40 px-3 py-0.5 text-right align-top text-xs text-muted-foreground"
-                        >
-                          <a id={anchor} href={`#${anchor}`} className="block tabular-nums hover:underline">
-                            {n}
-                          </a>
-                        </td>
-                        <td className="px-4 py-0.5 align-top">
-                          <span className="whitespace-pre">{line.length ? line : "\u00A0"}</span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-              </tbody>
-            </table>
+        <div className="min-w-0 rounded-lg border border-border/60 bg-card">
+          <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
+            <div className="text-sm font-semibold">File</div>
+            <div className="text-xs text-muted-foreground">
+              {blob.size.toLocaleString()} bytes • {blob.oid.slice(0, 10)}
+            </div>
           </div>
-        )}
+
+          {blob.isBinary ? (
+            <div className="px-4 py-6 text-sm text-muted-foreground">Binary file. Use “Download raw”.</div>
+          ) : blob.content == null ? (
+            <div className="px-4 py-6 text-sm text-muted-foreground">File too large to display. Use “Download raw”.</div>
+          ) : (
+            <div className="overflow-auto">
+              <table className="w-full border-collapse font-mono text-sm leading-6">
+                <tbody>
+                  {(rawLines ?? [])
+                    .map((line, idx) => {
+                      const n = idx + 1;
+                      const anchor = `L${n}`;
+                      const tokens = tokensByLine && tokensByLine[idx] ? tokensByLine[idx] : null;
+                      return (
+                        <tr key={anchor} className="border-b border-border/40 last:border-0">
+                          <td className="sticky left-0 w-14 select-none bg-muted/40 px-3 py-0.5 text-right align-top text-xs text-muted-foreground">
+                            <a id={anchor} href={`#${anchor}`} className="block tabular-nums hover:underline">
+                              {n}
+                            </a>
+                          </td>
+                          <td className="px-4 py-0.5 align-top">
+                            {tokens ? (
+                              <span className="whitespace-pre">
+                                {tokens.length
+                                  ? tokens.map((t, i) => (
+                                      <span key={i} style={{ color: t.color || "inherit" }}>
+                                        {t.content}
+                                      </span>
+                                    ))
+                                  : "\u00A0"}
+                              </span>
+                            ) : (
+                              <span className="whitespace-pre">{line.length ? line : "\u00A0"}</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="text-xs text-muted-foreground">

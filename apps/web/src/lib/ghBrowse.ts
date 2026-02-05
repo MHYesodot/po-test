@@ -164,11 +164,19 @@ export async function browseLookupByName(opts: { owner: string; name: string; in
   return repoLookupSchema.parse(data);
 }
 
-export async function browseTree(opts: { owner: string; name: string; ref?: string; path?: string; internalUserId?: string | null }) {
+export async function browseTree(opts: {
+  owner: string;
+  name: string;
+  ref?: string;
+  path?: string;
+  withLastCommit?: boolean;
+  internalUserId?: string | null;
+}) {
   const baseUrl = getGitHostingBrowseBaseUrl();
   const url = new URL(`/by-name/${encodeURIComponent(opts.owner)}/${encodeURIComponent(opts.name)}/tree`, baseUrl);
   if (opts.ref) url.searchParams.set("ref", opts.ref);
   if (opts.path) url.searchParams.set("path", opts.path);
+  if (opts.withLastCommit === false) url.searchParams.set("withLastCommit", "0");
 
   const data = await fetchJson(url, {
     method: "GET",
