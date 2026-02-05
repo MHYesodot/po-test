@@ -82,7 +82,7 @@ bash scripts/status.sh
 ### Dev stack at a glance
 
 ```mermaid
-flowchart LR
+graph LR
   Dev[Developer] --> Web[apps/web Next.js]
   Web --> RT[apps/realtime]
   Web --> PG[(Postgres)]
@@ -91,17 +91,15 @@ flowchart LR
 
   Web --> GH_UI[git hosting UI routes]
 
-  subgraph GitHosting["git hosting blueprint"]
-    GH_UI --> GH_Meta[metadata 7101]
-    GH_UI --> GH_Auth[auth 7102]
-    GH_UI --> GH_Router[router 7103]
-    GH_UI --> GH_Storage[storage 7104]
-    GH_UI --> GH_Browse[browse 7105]
-    GH_Meta --> NATS[(NATS JetStream)]
-    GH_Auth --> GH_PG[(gh Postgres)]
-    GH_Meta --> GH_PG
-    GH_Storage --> GH_MinIO[(gh MinIO)]
-  end
+  GH_UI --> GH_Meta[metadata 7101]
+  GH_UI --> GH_Auth[auth 7102]
+  GH_UI --> GH_Router[router 7103]
+  GH_UI --> GH_Storage[storage 7104]
+  GH_UI --> GH_Browse[browse 7105]
+  GH_Meta --> NATS[(NATS JetStream)]
+  GH_Auth --> GH_PG[(gh Postgres)]
+  GH_Meta --> GH_PG
+  GH_Storage --> GH_MinIO[(gh MinIO)]
 ```
 
 ### Dev startup sequence
@@ -110,8 +108,8 @@ flowchart LR
 sequenceDiagram
   autonumber
   actor Dev as Developer
-  participant DevSh as scripts/dev.sh
-  participant Pre as scripts/preflight.sh
+  participant DevSh as dev sh
+  participant Pre as preflight sh
   participant GHInfra as git-hosting infra
   participant GHServices as git-hosting services
   participant WebInfra as web infra
@@ -122,7 +120,7 @@ sequenceDiagram
   Note over GHServices: npm install then migrate then dev
   Note over WebInfra: docker compose up -d
 
-  Dev->>DevSh: bash scripts/dev.sh
+  Dev->>DevSh: bash dev.sh
   DevSh->>Pre: validate env (skip connectivity by default)
   DevSh->>GHInfra: docker compose up -d
   DevSh->>GHServices: npm install then migrate then dev
@@ -134,7 +132,7 @@ sequenceDiagram
 ### Create a post with media
 
 ```mermaid
-flowchart LR
+graph LR
   U[User] --> UI[Next.js UI]
   UI --> API[Next.js API routes]
   API --> S3[(MinIO S3)]
@@ -149,7 +147,7 @@ flowchart LR
 Neo4j is used as a graph layer to answer questions like “who do I follow?” / “who are my friends?” efficiently.
 
 ```mermaid
-flowchart LR
+graph LR
   Client[Client] --> Web[Next.js]
   Web --> Neo4j[(Neo4j)]
   Web --> PG[(Postgres)]
@@ -161,7 +159,7 @@ flowchart LR
 ### Notifications + DMs
 
 ```mermaid
-flowchart LR
+graph LR
   A[Actor] --> Web[Next.js]
   Web --> DB[(Postgres)]
   Web --> RT[Realtime]
@@ -186,53 +184,6 @@ erDiagram
   USER ||--o{ DIRECT_MESSAGE : messages
   USER ||--o{ NOTIFICATION : has
   USER ||--o{ FRIENDSHIP : relationships
-
-  USER {
-    string id
-    string email
-    string username
-  }
-  PROJECT {
-    string id
-    string ownerId
-    string title
-    string visibility
-  }
-  POST {
-    string id
-    string authorId
-    string projectId
-    string visibility
-  }
-  DIRECT_MESSAGE {
-    string id
-    string senderId
-    string recipientId
-  }
-  POST_COMMENT {
-    string id
-    string postId
-    string authorId
-    string parentId
-  }
-  POST_LIKE {
-    string id
-    string postId
-    string userId
-    string reaction
-  }
-  FRIENDSHIP {
-    string id
-    string requesterId
-    string addresseeId
-    string status
-  }
-  NOTIFICATION {
-    string id
-    string userId
-    string type
-    string href
-  }
 ```
 
 ### How `bash scripts/dev.sh` behaves
