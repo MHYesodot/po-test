@@ -11,6 +11,9 @@ function safeCallbackUrl(raw: string | null): string {
   const trimmed = raw.trim();
   if (!trimmed) return fallback;
 
+  // Allow safe relative paths.
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return trimmed;
+
   try {
     const target = new URL(trimmed, window.location.origin);
     if (target.origin !== window.location.origin) return fallback;

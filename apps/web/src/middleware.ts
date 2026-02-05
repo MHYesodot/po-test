@@ -73,15 +73,13 @@ export async function middleware(req: NextRequest) {
   const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
   if (token) return NextResponse.next();
 
-  const forwardedHost = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
-  const forwardedProto = req.headers.get("x-forwarded-proto");
-  const publicUrl = forwardedHost
-    ? `${forwardedProto ?? req.nextUrl.protocol.replace(":", "")}://${forwardedHost}${req.nextUrl.pathname}${req.nextUrl.search}`
-    : req.nextUrl.href;
+  // Use a relative callbackUrl so we don't accidentally drop it due to origin mismatches
+  // (e.g. user visits via 127.0.0.1 but proxy reports localhost).
+  const callbackUrl = `${req.nextUrl.pathname}${req.nextUrl.search}`;
 
   const url = req.nextUrl.clone();
   url.pathname = AUTH_ROUTE;
-  url.searchParams.set("callbackUrl", publicUrl);
+  url.searchParams.set("callbackUrl", callbackUrl);
   return NextResponse.redirect(url);
 }
 
