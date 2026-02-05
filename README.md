@@ -9,17 +9,31 @@ It contains:
 - A realtime service in `apps/realtime`
 - A WIP “git-hosting” platform blueprint (services + docs) in `git-hosting/`
 
+## Quick navigation
+
+- Start here: [TL;DR](#tldr-local-dev) → `bash scripts/dev.sh`
+- “What’s running?”: [Dynamic quick reference](#dynamic-quick-reference)
+- “How does it fit?”: [Architecture](#architecture-visual)
+- “Where is that file?”: [Key files](#key-files)
+- “I’m stuck”: [Troubleshooting](#troubleshooting)
+
 ## Table of contents
 
-- TL;DR (local dev)
-- Dynamic quick reference (URLs + status)
-- Repo layout
-- Architecture (visual)
-- Local URLs & ports
-- Environment configuration
-- Common workflows
-- Troubleshooting
-- Where to read next
+- [TL;DR (local dev)](#tldr-local-dev)
+- [Dynamic quick reference](#dynamic-quick-reference)
+- [Repo layout](#repo-layout)
+- [Architecture (visual)](#architecture-visual)
+	- [Dev stack at a glance](#dev-stack-at-a-glance)
+	- [Dev startup sequence](#dev-startup-sequence)
+	- [Create a post with media](#create-a-post-with-media)
+	- [Notifications + DMs](#notifications--dms)
+	- [Simplified data model](#simplified-data-model)
+- [Local URLs & ports](#local-urls--ports)
+- [Environment configuration](#environment-configuration)
+- [Common workflows](#common-workflows)
+- [Troubleshooting](#troubleshooting)
+- [Key files](#key-files)
+- [Where to read next](#where-to-read-next)
 
 ## TL;DR (local dev)
 
@@ -87,6 +101,97 @@ flowchart LR
 		GH_Meta --> GH_PG
 		GH_Storage --> GH_MinIO[(gh MinIO)]
 	end
+```
+
+### Dev startup sequence
+
+```mermaid
+sequenceDiagram
+	autonumber
+	actor Dev as Developer
+	participant DevSh as scripts/dev.sh
+	participant Pre as scripts/preflight.sh
+	participant GHInfra as git-hosting infra (docker)
+	participant GHServices as git-hosting services (npm dev)
+	participant WebInfra as web infra (docker)
+	participant Prisma as Prisma
+	participant Next as Next.js dev
+
+	Dev->>DevSh: bash scripts/dev.sh
+	DevSh->>Pre: validate env (skip connectivity by default)
+	DevSh->>GHInfra: docker compose up -d
+	DevSh->>GHServices: npm install + migrate + dev (7101-7105)
+	DevSh->>WebInfra: npm run infra:up (db/minio/neo4j/realtime)
+	DevSh->>Prisma: migrate dev + generate
+	DevSh->>Next: npm run dev
+```
+
+### Create a post with media
+
+```mermaid
+flowchart LR
+	U[User] -->|compose| UI[Next.js UI]
+	UI -->|request upload| API[Next.js API routes]
+	API -->|put object| S3[(MinIO S3)]
+	UI -->|submit post| API
+	API -->|persist| DB[(Postgres)]
+	API -->|emit event| RT[Realtime service]
+	RT -->|push refresh| Others[Other clients]
+```
+
+### Notifications + DMs
+
+```mermaid
+flowchart LR
+	A[Actor] -->|likes/comments/DM| Web[Next.js]
+	Web --> DB[(Postgres)]
+	Web --> RT[Realtime]
+	Web --> WP[Web Push (optional)]
+	RT -->|refresh signals| Clients[Clients]
+	WP -->|device notification| Devices[Browsers]
+```
+
+### Simplified data model
+
+This is intentionally simplified. For the full schema, see `apps/web/prisma/schema.prisma`.
+
+```mermaid
+erDiagram
+	USER ||--o{ PROJECT : owns
+	USER ||--o{ POST : authors
+	PROJECT ||--o{ POST : attaches
+	POST ||--o{ POST_COMMENT : has
+	USER ||--o{ POST_COMMENT : writes
+	POST ||--o{ POST_LIKE : receives
+	USER ||--o{ POST_LIKE : gives
+	USER ||--o{ DIRECT_MESSAGE : sends
+	USER ||--o{ DIRECT_MESSAGE : receives
+	USER ||--o{ NOTIFICATION : has
+	USER ||--o{ FRIENDSHIP : requester
+	USER ||--o{ FRIENDSHIP : addressee
+
+	USER {
+		string id
+		string email
+		string username
+	}
+	PROJECT {
+		string id
+		string ownerId
+		string title
+		string visibility
+	}
+	POST {
+		string id
+		string authorId
+		string projectId
+		string visibility
+	}
+	DIRECT_MESSAGE {
+		string id
+		string senderId
+		string recipientId
+	}
 ```
 
 ### How `bash scripts/dev.sh` behaves
@@ -212,6 +317,32 @@ npm run prisma:studio
 - Port conflicts: override ports via env vars (examples: `POSTGRES_PORT`, `NEO4J_HTTP_PORT`, `NEO4J_BOLT_PORT`, `GH_POSTGRES_PORT`).
 - Next dev lock: if `apps/web/.next/dev/lock` exists, another `next dev` is likely running.
 - Hard reset (data loss): bring infra down and remove Docker volumes.
+
+## Key files
+
+These links are meant to act like a “dynamic navigation sidebar” for the repo.
+
+- Root docs
+	- `DEPLOY.md`
+	- `docker-compose.yml` (infra entry point)
+- Dev scripts (start here)
+	- `scripts/dev.sh` (boot everything)
+	- `scripts/stop.sh` (stop everything)
+	- `scripts/preflight.sh` (env validation)
+	- `scripts/urls.sh` (prints ports/URLs)
+	- `scripts/status.sh` (health checks)
+- Web app
+	- `apps/web/README.md`
+	- `apps/web/.env.example`
+	- `apps/web/prisma/schema.prisma`
+	- `apps/web/src/app` (routes)
+	- `apps/web/src/components` (UI)
+- Realtime
+	- `apps/realtime/src/server.ts`
+- git-hosting blueprint
+	- `git-hosting/README.md`
+	- `git-hosting/infra/docker-compose.yml`
+	- `git-hosting/docs/08_progress_tracker.md`
 
 ## Where to read next
 
