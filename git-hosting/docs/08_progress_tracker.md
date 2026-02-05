@@ -138,7 +138,7 @@ Source: `git-hosting/docs/tickets/180_repo_browsing.md`
 - [x] Code browsing: tree view + file view + raw download
 - [x] Files list uses GitLab-like rows (table) in repo root + tree pages
 - [x] Folder view columns: “Last commit” + “Last updated”: `git-hosting/services/browse/src/routes/browse.ts`, `apps/web/src/components/RepoFilesTable.tsx`
-- [x] Files list UX polish (responsive + overflow safe): 3 columns only (Name/Last commit/Last updated), mobile collapses meta under filename, commit subject shortened with ellipsis, table constrained to card
+- [x] Files list UX polish (responsive + overflow safe): 3 columns only (Name/Last commit/Last updated), mobile collapses meta under filename, commit subject shortened with ellipsis, no per-row separator lines, table constrained to card
 - [x] Repo browsing main content area widened for large screens (closer to GitLab density; `max-w-screen-2xl`) and breaks out of global root container width: `apps/web/src/app/[owner]/[name]/layout.tsx`
 - [x] GitLab-like “Files” sidebar (tree) + dynamic icon coloring + row highlight on selection: `apps/web/src/components/RepoFilesSidebar.tsx`
 - [x] Files sidebar behaves like GitLab: fixed on the side, content area never sits under it (auto padding), and has a collapsible chevron toggle (persisted): `apps/web/src/components/RepoFilesPane.tsx`

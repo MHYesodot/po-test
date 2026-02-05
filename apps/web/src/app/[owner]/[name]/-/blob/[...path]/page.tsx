@@ -192,7 +192,7 @@ export default async function RepoBlobPage({
                       const anchor = `L${n}`;
                       const tokens = tokensByLine && tokensByLine[idx] ? tokensByLine[idx] : null;
                       return (
-                        <tr key={anchor} className="border-b border-border/40 last:border-0">
+                        <tr key={anchor} className="hover:bg-muted/20">
                           <td className="sticky left-0 w-14 select-none bg-muted/40 px-3 py-0.5 text-right align-top text-xs text-muted-foreground">
                             <a id={anchor} href={`#${anchor}`} className="block tabular-nums hover:underline">
                               {n}

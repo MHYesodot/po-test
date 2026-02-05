@@ -62,6 +62,7 @@ Because the main app already uses top-level routes (e.g. `/u/*`, `/settings/*`, 
   - branch selector persists via query `?ref=`
   - responsive files list: desktop columns; on mobile show commit+updated meta under filename
   - long commit subjects shortened with ellipsis (full text on hover)
+  - no per-row separator lines in the files list (cleaner look)
   - GitLab-style “Files” sidebar (folder tree) on desktop that:
     - expands along the current path
     - highlights the selected file
