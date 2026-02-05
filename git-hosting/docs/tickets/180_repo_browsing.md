@@ -70,7 +70,7 @@ Because the main app already uses top-level routes (e.g. `/u/*`, `/settings/*`, 
     - includes a small chevron button to collapse/expand the sidebar (persisted)
     - main content should never render under the sidebar (auto padding when open)
     - padding applies to the full page (top header/controls + content), not just the table/blob card
-    - no first-paint overlap/jump (sidebar offset applied before hydration)
+    - no first-paint overlap/jump (SSR uses cookie for initial open/closed padding; client keeps cookie/localStorage in sync)
     - supports per-folder chevron expand/collapse without navigation (to close/open gaps)
     - chevrons work for any folder via on-demand loading (not only pre-expanded paths)
     - uses real file-type icons based on name + extension mapping

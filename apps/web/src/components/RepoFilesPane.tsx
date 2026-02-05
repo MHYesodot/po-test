@@ -2,6 +2,18 @@
 
 import * as React from "react";
 
+const REPO_FILES_PANE_SHELL_ID = "repo-files-pane-shell";
+
+function getCookieValue(name: string): string | null {
+  if (typeof document === "undefined") return null;
+  const parts = document.cookie.split(";");
+  for (const p of parts) {
+    const [k, ...rest] = p.trim().split("=");
+    if (k === name) return decodeURIComponent(rest.join("="));
+  }
+  return null;
+}
+
 function IconChevronLeft({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
@@ -38,12 +50,16 @@ export function RepoFilesPane({
 
   React.useEffect(() => {
     setHydrated(true);
-    try {
-      const v = window.localStorage.getItem(storageKey);
-      if (v === "0") setOpen(false);
-      if (v === "1") setOpen(true);
-    } catch {
-      // ignore
+
+    // Prefer cookie (SSR-visible) for initial open state.
+    const cookie = getCookieValue(storageKey);
+    if (cookie === "0") {
+      setOpen(false);
+      return;
+    }
+    if (cookie === "1") {
+      setOpen(true);
+      return;
     }
   }, [storageKey]);
 
@@ -54,22 +70,25 @@ export function RepoFilesPane({
     } catch {
       // ignore
     }
+
+    // Keep an SSR-visible cookie in sync so the initial server render can
+    // allocate padding immediately (no first-paint overlap).
+    try {
+      const year = 60 * 60 * 24 * 365;
+      document.cookie = `${encodeURIComponent(storageKey)}=${open ? "1" : "0"}; Path=/; Max-Age=${year}; SameSite=Lax`;
+    } catch {
+      // ignore
+    }
   }, [hydrated, open, storageKey]);
 
   React.useEffect(() => {
-    // Expose the current sidebar offset to the repo layout header/container.
-    // We set a CSS variable on the document root so server components can
-    // reference it via CSS without needing to know client state.
+    // Update padding on the repo layout shell so header + content shift together.
     if (typeof document === "undefined") return;
 
-    const el = document.documentElement;
+    const el = document.getElementById(REPO_FILES_PANE_SHELL_ID);
+    if (!el) return;
     const px = open ? `${sidebarWidthPx + gapPx}px` : "0px";
     el.style.setProperty("--repo-files-pane-left-pad", px);
-
-    return () => {
-      // Reset on unmount to avoid leaking padding onto other pages.
-      el.style.setProperty("--repo-files-pane-left-pad", "0px");
-    };
   }, [gapPx, open, sidebarWidthPx]);
 
   return (

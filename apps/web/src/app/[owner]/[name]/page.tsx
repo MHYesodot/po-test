@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 
 import { browseBlob, browseBranches, browseTree, type TreeEntry } from "@/lib/ghBrowse";
@@ -30,6 +31,10 @@ function sortEntries(entries: TreeEntry[]) {
 
 export default async function RepoHomePage({ params }: { params: Promise<{ owner: string; name: string }> }) {
   const { owner, name } = await params;
+
+  const cookieStore = await cookies();
+  const cookieVal = cookieStore.get("repo-files-sidebar-open")?.value;
+  const defaultSidebarOpen = cookieVal === "0" ? false : true;
 
   const internalUserId = await getInternalUserIdFromSession();
 
@@ -82,6 +87,8 @@ export default async function RepoHomePage({ params }: { params: Promise<{ owner
 
   return (
     <RepoFilesPane
+      storageKey="repo-files-sidebar-open"
+      defaultOpen={defaultSidebarOpen}
       sidebar={
         <RepoFilesSidebar
           owner={owner}

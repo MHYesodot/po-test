@@ -143,7 +143,7 @@ Source: `git-hosting/docs/tickets/180_repo_browsing.md`
 - [x] GitLab-like “Files” sidebar (tree) + dynamic icon coloring + row highlight on selection: `apps/web/src/components/RepoFilesSidebar.tsx`
 - [x] Files sidebar behaves like GitLab: fixed on the side, content area never sits under it (auto padding), and has a collapsible chevron toggle (persisted): `apps/web/src/components/RepoFilesPane.tsx`
 - [x] Sidebar padding applies to the full page (including the top header/controls), not just the file list/code card: `apps/web/src/app/[owner]/[name]/page.tsx`, `apps/web/src/app/[owner]/[name]/-/tree/[...path]/page.tsx`, `apps/web/src/app/[owner]/[name]/-/blob/[...path]/page.tsx`
-- [x] No first-paint overlap/jump: set sidebar offset before hydration (prevents “sidebar covers content for a second”): `apps/web/src/components/RepoFilesPaneInit.tsx`
+- [x] No first-paint overlap/jump: server renders initial sidebar padding from cookie, and client keeps cookie/localStorage in sync: `apps/web/src/app/[owner]/[name]/layout.tsx`, `apps/web/src/components/RepoFilesPane.tsx`
 - [x] Sidebar folders can be expanded/collapsed via chevron without navigating away (closes gaps like GitLab) — works for any folder via lazy-load: `apps/web/src/components/RepoFilesSidebarClient.tsx`, `apps/web/src/app/api/git-hosting/browse/tree/route.ts`
 - [x] Sidebar uses real, more accurate file-type icons (name + extension mapping): `apps/web/src/components/RepoFilesSidebarClient.tsx`
 - [x] Blob breadcrumbs are interactive + correct (clicking a folder goes to that folder, not the grandparent): `apps/web/src/app/[owner]/[name]/-/blob/[...path]/page.tsx`

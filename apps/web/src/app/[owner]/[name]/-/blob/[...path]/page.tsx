@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 
 import { BranchSelector } from "@/components/BranchSelector";
@@ -37,6 +38,10 @@ export default async function RepoBlobPage({
   params: Promise<{ owner: string; name: string; path: string[] }>;
 }) {
   const { owner, name, path } = await params;
+
+  const cookieStore = await cookies();
+  const cookieVal = cookieStore.get("repo-files-sidebar-open")?.value;
+  const defaultSidebarOpen = cookieVal === "0" ? false : true;
 
   const [ref, ...rest] = path;
   const filePath = joinPath(rest);
@@ -83,6 +88,8 @@ export default async function RepoBlobPage({
 
   return (
     <RepoFilesPane
+      storageKey="repo-files-sidebar-open"
+      defaultOpen={defaultSidebarOpen}
       sidebar={
         <RepoFilesSidebar
           owner={owner}
