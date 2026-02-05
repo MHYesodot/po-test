@@ -134,6 +134,8 @@ Source: `git-hosting/docs/tickets/180_repo_browsing.md`
 - [x] Branch selector preserves path + branches list
 - [x] Commits list + commit detail + diff view
 - [x] Code browsing: tree view + file view + raw download
+- [x] Files list uses GitLab-like rows (table) in repo root + tree pages
+- [x] File (blob) viewer shows line numbers + `#L<n>` anchors + highlight-on-target
 - [x] README rendering (Markdown) + safe sanitization + relative links/images
 - [ ] Tags list (+ optional lightweight releases)
 
@@ -234,7 +236,8 @@ Source: `git-hosting/docs/tickets/1000_billing_quotas.md`, `git-hosting/docs/tic
   - Implement soft delete + purge worker + UI danger zone.
 
 3) **Phase 2.5: Repo browsing UI**
-  - Implement “view repo + branches + commits + files” (GitHub/GitLab-like).
+  - Implement Tags list (and optional lightweight Releases UI).
+  - (Nice-to-have parity) Folder view columns: “Last commit” + “Last updated”.
 
 4) **Security hygiene (recommended)**
   - Revoke/rotate any Cloudflare API tokens that were pasted into terminal/chat during debugging.
