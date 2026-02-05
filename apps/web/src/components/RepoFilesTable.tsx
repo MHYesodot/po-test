@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { Icon } from "@iconify/react";
 
 import type { TreeEntry } from "@/lib/ghBrowse";
 import { formatTimeAgo, formatUtcYmdHm, toDate } from "@/lib/time";
+import { getVscodeIconForTreeEntry } from "@/lib/vscodeFileIcons";
 
 function shortenCommitSubject(subject: string, maxLen = 72) {
   const s = subject.trim();
@@ -33,13 +35,9 @@ function IconFolder({ className }: { className?: string }) {
   );
 }
 
-function IconFile({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Z" />
-      <path strokeLinecap="round" strokeLinejoin="round" d="M14 2v6h6" />
-    </svg>
-  );
+function FileIcon({ entry }: { entry: TreeEntry }) {
+  const iconData = getVscodeIconForTreeEntry({ type: entry.type, name: entry.name });
+  return <Icon icon={iconData} className="h-4 w-4 shrink-0" />;
 }
 
 export function RepoFilesTable({
@@ -139,7 +137,7 @@ export function RepoFilesTable({
                       {isDir ? (
                         <IconFolder className="h-4 w-4 shrink-0 text-muted-foreground" />
                       ) : (
-                        <IconFile className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        <FileIcon entry={e} />
                       )}
                       <span className="truncate font-medium">{e.name}</span>
                     </Link>

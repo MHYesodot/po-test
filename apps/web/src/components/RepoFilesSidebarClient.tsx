@@ -5,31 +5,14 @@ import * as React from "react";
 import {
   VscChevronDown,
   VscChevronRight,
-  VscFile,
-  VscFileBinary,
-  VscFileCode,
-  VscFileMedia,
-  VscFilePdf,
-  VscFileSubmodule,
-  VscJson,
-  VscLock,
-  VscMarkdown,
-  VscPackage,
-  VscSymbolFile,
-  VscGear,
-  VscSettings,
-  VscSymbolNamespace,
-  VscTerminalBash,
   VscFolder,
   VscFolderOpened,
-  VscDatabase,
-  VscGlobe,
-  VscKey,
-  VscFileZip,
-  VscServer,
 } from "react-icons/vsc";
 
+import { Icon } from "@iconify/react";
+
 import type { TreeEntry } from "@/lib/ghBrowse";
+import { getVscodeIconForTreeEntry } from "@/lib/vscodeFileIcons";
 
 function encodePathSegments(path: string) {
   return path
@@ -52,104 +35,17 @@ function sortEntries(entries: TreeEntry[]) {
   });
 }
 
-function extOf(name: string) {
-  const idx = name.lastIndexOf(".");
-  if (idx <= 0 || idx === name.length - 1) return "";
-  return name.slice(idx + 1).toLowerCase();
-}
-
-function iconForEntry(entry: TreeEntry) {
-  if (entry.type === "tree") return <VscFolder className="h-4 w-4 shrink-0 text-sky-600" />;
-  if (entry.type === "commit") return <VscFileSubmodule className="h-4 w-4 shrink-0 text-muted-foreground" />;
-
-  const lower = entry.name.toLowerCase();
-  if (lower.startsWith("docker-compose")) {
-    return <VscServer className="h-4 w-4 shrink-0 text-sky-700" />;
-  }
-  switch (lower) {
-    case "dockerfile":
-      return <VscSymbolNamespace className="h-4 w-4 shrink-0 text-sky-700" />;
-    case "package.json":
-      return <VscPackage className="h-4 w-4 shrink-0 text-emerald-700" />;
-    case "package-lock.json":
-    case "yarn.lock":
-    case "pnpm-lock.yaml":
-      return <VscLock className="h-4 w-4 shrink-0 text-amber-700" />;
-    case "tsconfig.json":
-    case "next.config.js":
-    case "next.config.ts":
-    case "eslint.config.js":
-    case "eslint.config.mjs":
-    case "prettier.config.js":
-    case "prettier.config.mjs":
-      return <VscGear className="h-4 w-4 shrink-0 text-orange-600" />;
-    case ".env":
-    case ".env.local":
-    case ".env.example":
-      return <VscKey className="h-4 w-4 shrink-0 text-amber-700" />;
+function iconForEntry(entry: TreeEntry, opts?: { expanded?: boolean }) {
+  if (entry.type === "tree") {
+    return opts?.expanded ? (
+      <VscFolderOpened className="h-4 w-4 shrink-0 text-muted-foreground" />
+    ) : (
+      <VscFolder className="h-4 w-4 shrink-0 text-muted-foreground" />
+    );
   }
 
-  const ext = extOf(entry.name);
-  switch (ext) {
-    case "ts":
-    case "tsx":
-    case "js":
-    case "jsx":
-    case "py":
-    case "go":
-    case "rs":
-    case "java":
-    case "kt":
-    case "c":
-    case "cc":
-    case "cpp":
-    case "h":
-    case "hpp":
-      return <VscFileCode className="h-4 w-4 shrink-0 text-sky-700" />;
-    case "json":
-      return <VscJson className="h-4 w-4 shrink-0 text-emerald-600" />;
-    case "md":
-    case "markdown":
-      return <VscMarkdown className="h-4 w-4 shrink-0 text-violet-600" />;
-    case "yml":
-    case "yaml":
-      return <VscSettings className="h-4 w-4 shrink-0 text-orange-600" />;
-    case "toml":
-    case "ini":
-      return <VscGear className="h-4 w-4 shrink-0 text-orange-600" />;
-    case "sh":
-    case "bash":
-      return <VscTerminalBash className="h-4 w-4 shrink-0 text-emerald-700" />;
-    case "sql":
-    case "prisma":
-      return <VscDatabase className="h-4 w-4 shrink-0 text-sky-700" />;
-    case "png":
-    case "jpg":
-    case "jpeg":
-    case "gif":
-    case "svg":
-    case "webp":
-      return <VscFileMedia className="h-4 w-4 shrink-0 text-rose-600" />;
-    case "zip":
-    case "gz":
-    case "tgz":
-      return <VscFileZip className="h-4 w-4 shrink-0 text-muted-foreground" />;
-    case "pdf":
-      return <VscFilePdf className="h-4 w-4 shrink-0 text-red-600" />;
-    case "lock":
-      return <VscSymbolNamespace className="h-4 w-4 shrink-0 text-amber-700" />;
-    case "gitignore":
-    case "dockerignore":
-      return <VscSymbolFile className="h-4 w-4 shrink-0 text-muted-foreground" />;
-    case "txt":
-      return <VscSymbolFile className="h-4 w-4 shrink-0 text-muted-foreground" />;
-    case "xml":
-      return <VscGlobe className="h-4 w-4 shrink-0 text-muted-foreground" />;
-    case "bin":
-      return <VscFileBinary className="h-4 w-4 shrink-0 text-muted-foreground" />;
-    default:
-      return <VscFile className="h-4 w-4 shrink-0 text-muted-foreground" />;
-  }
+  const iconData = getVscodeIconForTreeEntry({ type: entry.type, name: entry.name });
+  return <Icon icon={iconData} className="h-4 w-4 shrink-0" />;
 }
 
 function ToggleChevron({
@@ -311,15 +207,7 @@ export function RepoFilesSidebarClient({
 
             const selected = selectedPath ? selectedPath === fullPath : false;
             const isExpanded = isDir && expanded.has(fullPath);
-            const icon = isDir ? (
-              isExpanded ? (
-                <VscFolderOpened className="h-4 w-4 shrink-0 text-sky-600" />
-              ) : (
-                <VscFolder className="h-4 w-4 shrink-0 text-sky-600" />
-              )
-            ) : (
-              iconForEntry(e)
-            );
+            const icon = iconForEntry(e, { expanded: isExpanded });
 
             const isLoading = isDir && loading.has(fullPath);
 
