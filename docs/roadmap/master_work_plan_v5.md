@@ -157,15 +157,15 @@ Sprint 0 selection (execute immediately):
 
 - **KRN-001-T01** (P0, In Progress, Owner: Kernel WG) — Define kernel entities v1 (fields + invariants)
 - **KRN-001-T03** (P0, In Progress, Owner: Kernel WG) — Write Kernel Invariants (non-negotiable)
-- **KRN-001-T05** (P0, In Progress, Owner: Kernel) — Kernel excludes list + boundary matrix
+- **KRN-001-T05** (P0, Done, Owner: Kernel) — Kernel excludes list + boundary matrix
 - **KRN-001-T06** (P0, In Progress, Owner: Platform Foundations) — “Conformance checklist” for layer PRs
 - **EVT-010-T01** (P0, In Progress, Owner: Kernel WG) — Binding decision: Hybrid model
-- **EVT-010-T02** (P0, In Progress, Owner: Kernel) — Event envelope v1 schema
+- **EVT-010-T02** (P0, Done, Owner: Kernel) — Event envelope v1 schema
 - **AUTH-020-T01** (P0, In Progress, Owner: Kernel WG) — Permission function definition + glossary
-- **AUTH-020-T05** (P0, In Progress, Owner: Kernel) — PDP API contract
+- **AUTH-020-T05** (P0, Done, Owner: Kernel) — PDP API contract
 - **DOC-040-T03** (P0, In Progress, Owner: Platform Foundations) — Governance rules (“docs are architecture”)
 - **DOC-040-T05** (P0, In Progress, Owner: Platform Foundations) — Reference update checklist
-- **CI-050-T01** (P0, In Progress, Owner: Platform Foundations) — Define required commands per package (build/typecheck/lint/test)
+- **CI-050-T01** (P0, Done, Owner: Platform Foundations) — Define required commands per package (build/typecheck/lint/test)
 - **DOC-040-T04** (P0, In Progress, Owner: Platform) — Create indexes and navigation
 - **CI-050-T10** (P0, In Progress, Owner: Platform) — Definition of Done enforcement via CI
 
@@ -408,7 +408,7 @@ Task tracking fields (required for every task):
   - Dependencies: KRN-001-T03
 
 - **KRN-001-T05** — Kernel excludes list + boundary matrix
-  - Status: In Progress
+  - Status: Done
   - Priority: P0
   - Effort: M
   - Owner: Kernel
@@ -678,7 +678,7 @@ Task tracking fields (required for every task):
   - Dependencies: AUTH-020-T03
 
 - **AUTH-020-T05** — PDP API contract
-  - Status: In Progress
+  - Status: Done
   - Priority: P0
   - Effort: M
   - Owner: Kernel
@@ -793,7 +793,7 @@ Task tracking fields (required for every task):
   - Evidence: [docs/architecture/docs_topology_migration_plan.md (Seed inventory mapping table)](../architecture/docs_topology_migration_plan.md#seed-inventory-git-hosting-legacy--mapping-table-doc-040-t02)
 
 - **DOC-040-T03** — Governance rules (“docs are architecture”)
-  - Status: In Progress
+  - Status: Done
   - Priority: P0
   - Effort: S
   - Owner: Platform Foundations
@@ -804,7 +804,7 @@ Task tracking fields (required for every task):
   - Evidence: [docs/architecture/docs_governance.md](../architecture/docs_governance.md)
 
 - **DOC-040-T04** — Create indexes and navigation
-  - Status: In Progress
+  - Status: Done
   - Priority: P0
   - Effort: S
   - Owner: Platform
@@ -880,7 +880,7 @@ Scope: Define required CI gates and conformance checks for each layer.
 Tasks (10)
 
 - **CI-050-T01** — Define required commands per package (build/typecheck/lint/test)
-  - Status: In Progress
+  - Status: Done
   - Priority: P0
   - Effort: M
   - Owner: Platform Foundations
@@ -896,11 +896,13 @@ Tasks (10)
   - Dependencies: CI-050-T01
 
 - **CI-050-T03** — Define event envelope validation step in CI
-  - Status: Backlog
+  - Status: Done
   - Priority: P1
   - Effort: S
   - Owner: Platform
   - Dependencies: EVT-010-T02
+  - Evidence: [scripts/event_envelope_validate.py](../../scripts/event_envelope_validate.py)
+  - Evidence: [GitLab CI baseline pipeline](../../.gitlab-ci.yml)
 
 - **CI-050-T04** — Define auth golden-case suite integration step
   - Status: Backlog
@@ -910,11 +912,13 @@ Tasks (10)
   - Dependencies: AUTH-020-T07
 
 - **CI-050-T05** — Define docs/link check step (ensures docs reliability)
-  - Status: Backlog
+  - Status: Done
   - Priority: P1
   - Effort: S
   - Owner: Platform
   - Dependencies: DOC-040-T04
+  - Evidence: [scripts/docs_link_scan.sh](../../scripts/docs_link_scan.sh)
+  - Evidence: [GitLab CI baseline pipeline](../../.gitlab-ci.yml)
 
 - **CI-050-T06** — Define release discipline gates (migrations, rollback notes)
   - Status: Backlog
