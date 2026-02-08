@@ -110,6 +110,10 @@ Recommended enforcement mechanism:
   - up-to-date base branch (no stale merges)
   - at least 1 reviewer for kernel/architecture docs changes
 
+Runbook:
+
+- [docs/runbooks/gitlab_branch_protection_required_checks.md](../runbooks/gitlab_branch_protection_required_checks.md)
+
 DoD ↔ evidence expectations:
 
 - Any master plan task marked **Done** must link at least one Evidence item:

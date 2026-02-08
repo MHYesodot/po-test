@@ -484,6 +484,22 @@ Use this checklist in PR reviews for any layer change:
 - Open decisions register
 - Example envelopes and policy decisions
 
-### 10.1 Open decisions register
+### 10.1 Glossary
+
+- **Action**: A kernel-level verb from the action taxonomy (`read`, `create`, `update`, `delete`, `admin`, `audit`, `execute`) used as input to authorization.
+- **Artifact**: A typed pointer to a layer-owned resource (`artifact_type` + `artifact_id`) that the kernel can authorize and audit without interpreting domain semantics.
+- **Context**: Allowlisted request facts that may influence policy evaluation (e.g., IP, user agent, device risk). Context must be non-secret and deterministic.
+- **Correlation ID**: Identifier that ties together a user-initiated flow across services/layers.
+- **Causation ID**: Identifier that points to the immediate cause of an event/decision (command id, prior event id, job id).
+- **Decision (PDP decision)**: The PDP output (`allowed`, `decision_id`, `policy_ids`, optional reason/obligations) used by PEPs to enforce access.
+- **Derived Knowledge**: Analytics/inference/ranking/recommendations. Must never drive authorization or kernel identity/truth.
+- **Envelope v1**: The required, versioned shape for all kernel-relevant events.
+- **PEP (Policy Enforcement Point)**: Enforcement logic living at boundaries (HTTP handlers, background jobs, workers) that must consult the PDP for privileged actions.
+- **PDP (Policy Decision Point)**: Central, deterministic authorization evaluator; source of truth for allow/deny decisions.
+- **Policy**: Versioned, auditable authorization rules evaluated by the PDP.
+- **Scope**: Authorization boundary (org → workspace → artifact) that constrains policy evaluation and audit.
+- **Truth Graph**: Deterministic, authoritative relationships required for identity and authorization.
+
+### 10.2 Open decisions register
 
 See the master work plan Open Decisions register: [docs/roadmap/master_work_plan_v5.md](../roadmap/master_work_plan_v5.md)

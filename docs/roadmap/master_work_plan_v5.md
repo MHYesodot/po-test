@@ -159,15 +159,15 @@ Sprint 0 selection (execute immediately):
 - **KRN-001-T03** (P0, In Progress, Owner: Kernel WG) — Write Kernel Invariants (non-negotiable)
 - **KRN-001-T05** (P0, Done, Owner: Kernel) — Kernel excludes list + boundary matrix
 - **KRN-001-T06** (P0, In Progress, Owner: Platform Foundations) — “Conformance checklist” for layer PRs
-- **EVT-010-T01** (P0, In Progress, Owner: Kernel WG) — Binding decision: Hybrid model
+- **EVT-010-T01** (P0, Done, Owner: Kernel WG) — Binding decision: Hybrid model
 - **EVT-010-T02** (P0, Done, Owner: Kernel) — Event envelope v1 schema
-- **AUTH-020-T01** (P0, In Progress, Owner: Kernel WG) — Permission function definition + glossary
+- **AUTH-020-T01** (P0, Done, Owner: Kernel WG) — Permission function definition + glossary
 - **AUTH-020-T05** (P0, Done, Owner: Kernel) — PDP API contract
-- **DOC-040-T03** (P0, In Progress, Owner: Platform Foundations) — Governance rules (“docs are architecture”)
-- **DOC-040-T05** (P0, In Progress, Owner: Platform Foundations) — Reference update checklist
+- **DOC-040-T03** (P0, Done, Owner: Platform Foundations) — Governance rules (“docs are architecture”)
+- **DOC-040-T05** (P0, Done, Owner: Platform Foundations) — Reference update checklist
 - **CI-050-T01** (P0, Done, Owner: Platform Foundations) — Define required commands per package (build/typecheck/lint/test)
-- **DOC-040-T04** (P0, In Progress, Owner: Platform) — Create indexes and navigation
-- **CI-050-T10** (P0, In Progress, Owner: Platform) — Definition of Done enforcement via CI
+- **DOC-040-T04** (P0, Done, Owner: Platform) — Create indexes and navigation
+- **CI-050-T10** (P0, Ready, Owner: Platform) — Definition of Done enforcement via CI
 
 Exit criteria:
 - Kernel invariants and boundaries are written and reviewed.
@@ -501,7 +501,7 @@ Task tracking fields (required for every task):
 #### 5) Stories/Tasks
 
 - **EVT-010-T01** — Binding decision: Hybrid model
-  - Status: In Progress
+  - Status: Done
   - Priority: P0
   - Effort: S
   - Owner: Kernel WG
@@ -637,7 +637,7 @@ Task tracking fields (required for every task):
 #### 5) Stories/Tasks
 
 - **AUTH-020-T01** — Permission function definition + glossary
-  - Status: In Progress
+  - Status: Done
   - Priority: P0
   - Effort: M
   - Owner: Kernel WG
@@ -646,6 +646,7 @@ Task tracking fields (required for every task):
   - Validation: Example cases
   - Dependencies: KRN-001-T01
   - Evidence: [docs/kernel/kernel_spec_v1_outline.md (Permission function)](../kernel/kernel_spec_v1_outline.md#51-permission-function)
+  - Evidence: [docs/kernel/kernel_spec_v1_outline.md (Glossary)](../kernel/kernel_spec_v1_outline.md#101-glossary)
 
 - **AUTH-020-T02** — Action taxonomy v1 (kernel-level)
   - Status: Backlog
@@ -820,7 +821,7 @@ Task tracking fields (required for every task):
   - Evidence: [docs/runbooks/README.md](../runbooks/README.md)
 
 - **DOC-040-T05** — Reference update checklist
-  - Status: In Progress
+  - Status: Done
   - Priority: P0
   - Effort: M
   - Owner: Platform Foundations
@@ -949,12 +950,13 @@ Tasks (10)
   - Dependencies: CI-050-T01
 
 - **CI-050-T10** — Document “Definition of Done” enforcement via CI
-  - Status: In Progress
+  - Status: Ready
   - Priority: P0
   - Effort: S
   - Owner: Platform
   - Dependencies: KRN-001-T06, CI-050-T01
   - Evidence: [docs/roadmap/ci_baseline_gates.md (DoD enforcement)](ci_baseline_gates.md#6-definition-of-done-dod-enforcement-via-ci)
+  - Evidence: [docs/runbooks/gitlab_branch_protection_required_checks.md](../runbooks/gitlab_branch_protection_required_checks.md)
 
 For each CI task:
 - AC: Gate is explicitly defined and reproducible
