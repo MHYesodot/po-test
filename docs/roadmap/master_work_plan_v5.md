@@ -167,7 +167,7 @@ Sprint 0 selection (execute immediately):
 - **DOC-040-T05** (P0, Done, Owner: Platform Foundations) — Reference update checklist
 - **CI-050-T01** (P0, Done, Owner: Platform Foundations) — Define required commands per package (build/typecheck/lint/test)
 - **DOC-040-T04** (P0, Done, Owner: Platform) — Create indexes and navigation
-- **CI-050-T10** (P0, Ready, Owner: Platform) — Definition of Done enforcement via CI
+- **CI-050-T10** (P0, Done, Owner: Platform) — Definition of Done enforcement via CI
 
 Exit criteria:
 - Kernel invariants and boundaries are written and reviewed.
@@ -950,13 +950,14 @@ Tasks (10)
   - Dependencies: CI-050-T01
 
 - **CI-050-T10** — Document “Definition of Done” enforcement via CI
-  - Status: Ready
+  - Status: Done
   - Priority: P0
   - Effort: S
   - Owner: Platform
   - Dependencies: KRN-001-T06, CI-050-T01
   - Evidence: [docs/roadmap/ci_baseline_gates.md (DoD enforcement)](ci_baseline_gates.md#6-definition-of-done-dod-enforcement-via-ci)
   - Evidence: [docs/runbooks/gitlab_branch_protection_required_checks.md](../runbooks/gitlab_branch_protection_required_checks.md)
+  - Evidence: GitLab branch protection + pipeline-required merge enabled (manual setting, 2026-02-08)
 
 For each CI task:
 - AC: Gate is explicitly defined and reproducible
