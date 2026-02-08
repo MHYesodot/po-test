@@ -1,20 +1,16 @@
-import { NextResponse } from "next/server";
+import { createApiResponder } from "@/lib/observability/http";
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { z } from "zod";
 
-import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-
 export const runtime = "nodejs";
-
 function getGhAuthBaseUrl() {
   return process.env.GH_AUTH_BASE_URL ?? "http://localhost:7102";
 }
-
 function getInternalApiKey() {
   return process.env.GH_AUTH_INTERNAL_API_KEY ?? null;
 }
-
 const createBodySchema = z.object({
   name: z.string().min(1).max(100).optional(),
   scopes: z.array(z.enum(["REPO_READ", "REPO_WRITE", "REPO_ADMIN"]))
@@ -22,25 +18,19 @@ const createBodySchema = z.object({
     .optional(),
   expiresAt: z.string().datetime().optional(),
 });
-
 type CreateBody = z.infer<typeof createBodySchema>;
 
-export async function GET() {
+export async function GET(req: Request) {
+  const api = createApiResponder(req, "GET");
   const session = await getServerSession(authOptions);
   const email = session?.user?.email;
-  if (!email) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  }
+  if (!email) return api.json({ error: "unauthorized" }, 401);
 
   const me = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-  if (!me) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  }
+  if (!me) return api.json({ error: "unauthorized" }, 401);
 
   const apiKey = getInternalApiKey();
-  if (!apiKey) {
-    return NextResponse.json({ error: "missing_config" }, { status: 500 });
-  }
+  if (!apiKey) return api.json({ error: "missing_config" }, 500);
 
   const url = new URL("/pats", getGhAuthBaseUrl());
   url.searchParams.set("userId", me.id);
@@ -57,50 +47,42 @@ export async function GET() {
       cache: "no-store",
     });
   } catch (err) {
-    return NextResponse.json(
-      {
-        error: "upstream_unreachable",
-        baseUrl: getGhAuthBaseUrl(),
-        details: err instanceof Error ? err.message : String(err),
-      },
-      { status: 502 },
-    );
+    return api.error(err, 502, {
+      error: "upstream_unreachable",
+      baseUrl: getGhAuthBaseUrl(),
+      details: err instanceof Error ? err.message : String(err),
+    });
   }
-
   const text = await res.text();
   if (!res.ok) {
-    return NextResponse.json({ error: "upstream_error", details: text }, { status: 502 });
+    return api.json({ error: "upstream_error", details: text }, 502);
   }
 
   try {
-    return NextResponse.json(JSON.parse(text));
+    return api.json(JSON.parse(text), 200);
   } catch {
-    return NextResponse.json({ error: "upstream_invalid_json" }, { status: 502 });
+    return api.json({ error: "upstream_invalid_json" }, 502);
   }
+// end GET
 }
 
 export async function POST(req: Request) {
+  const api = createApiResponder(req, "POST");
   const session = await getServerSession(authOptions);
   const email = session?.user?.email;
-  if (!email) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  }
+  if (!email) return api.json({ error: "unauthorized" }, 401);
 
   const me = await prisma.user.findUnique({ where: { email }, select: { id: true, username: true } });
-  if (!me) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  }
+  if (!me) return api.json({ error: "unauthorized" }, 401);
 
   const apiKey = getInternalApiKey();
-  if (!apiKey) {
-    return NextResponse.json({ error: "missing_config" }, { status: 500 });
-  }
+  if (!apiKey) return api.json({ error: "missing_config" }, 500);
 
   let body: CreateBody;
   try {
     body = createBodySchema.parse(await req.json());
   } catch {
-    return NextResponse.json({ error: "invalid_request" }, { status: 400 });
+    return api.json({ error: "invalid_request" }, 400);
   }
 
   const url = new URL("/pats", getGhAuthBaseUrl());
@@ -129,24 +111,19 @@ export async function POST(req: Request) {
       body: JSON.stringify(upstreamBody),
     });
   } catch (err) {
-    return NextResponse.json(
-      {
-        error: "upstream_unreachable",
-        baseUrl: getGhAuthBaseUrl(),
-        details: err instanceof Error ? err.message : String(err),
-      },
-      { status: 502 },
-    );
+    return api.error(err, 502, {
+      error: "upstream_unreachable",
+      baseUrl: getGhAuthBaseUrl(),
+      details: err instanceof Error ? err.message : String(err),
+    });
   }
 
   const text = await res.text();
-  if (!res.ok) {
-    return NextResponse.json({ error: "upstream_error", details: text }, { status: 502 });
-  }
-
+  if (!res.ok) return api.json({ error: "upstream_error", details: text }, 502);
   try {
-    return NextResponse.json(JSON.parse(text));
+    return api.json(JSON.parse(text), 200);
   } catch {
-    return NextResponse.json({ error: "upstream_invalid_json" }, { status: 502 });
+    return api.json({ error: "upstream_invalid_json" }, 502);
   }
+// end POST
 }
