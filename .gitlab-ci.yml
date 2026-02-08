@@ -1,0 +1,66 @@
+# GitLab CI (baseline)
+#
+# Goal: enforce Sprint 0 CI gates (docs reliability + build discipline)
+# without assuming monorepo tooling.
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+
+stages:
+  - docs
+  - build
+
+default:
+  image: node:20-bookworm
+  interruptible: true
+  variables:
+    NEXT_TELEMETRY_DISABLED: "1"
+    npm_config_cache: "$CI_PROJECT_DIR/.npm"
+  cache:
+    key: "npm-${CI_COMMIT_REF_SLUG}"
+    paths:
+      - .npm/
+
+docs:links:
+  stage: docs
+  before_script:
+    - apt-get update
+    - apt-get install -y --no-install-recommends python3
+    - chmod +x ./scripts/docs_link_scan.sh
+  script:
+    - ./scripts/docs_link_scan.sh
+  rules:
+    - changes:
+        - docs/**/*
+        - scripts/docs_link_scan.sh
+        - .gitlab-ci.yml
+    - when: on_success
+
+web:lint_typecheck_build:
+  stage: build
+  script:
+    - cd apps/web
+    - npm ci
+    - npm run lint
+    - npm run typecheck
+    - npm run build
+  rules:
+    - changes:
+        - apps/web/**/*
+        - package-lock.json
+        - .gitlab-ci.yml
+
+realtime:install:
+  stage: build
+  script:
+    - cd apps/realtime
+    - npm ci
+    - npm run lint --if-present
+    - npm run typecheck --if-present
+    - npm run test --if-present
+  rules:
+    - changes:
+        - apps/realtime/**/*
+        - .gitlab-ci.yml

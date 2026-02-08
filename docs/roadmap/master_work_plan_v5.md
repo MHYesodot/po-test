@@ -884,6 +884,7 @@ Tasks (10)
   - Owner: Platform Foundations
   - Dependencies: DOC-040-T03
   - Evidence: [docs/roadmap/ci_baseline_gates.md](ci_baseline_gates.md)
+  - Evidence: [GitLab CI baseline pipeline](../../.gitlab-ci.yml)
 
 - **CI-050-T02** — Define “smoke” checks (health endpoints + minimal flows)
   - Status: Backlog
