@@ -59,6 +59,10 @@ This is the authoritative list CI must run for each package.
 - Link check for `docs/` (at least internal relative links).
 - Ensure root `docs/README.md` remains the entrypoint.
 
+Recommended command:
+
+- `./scripts/docs_link_scan.sh`
+
 ### 3.5 Secrets discipline
 
 - No plaintext secrets committed.

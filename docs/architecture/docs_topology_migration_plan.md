@@ -250,6 +250,12 @@ Migration rule:
 
 These commands are intentionally simple and do not require new tooling.
 
+- Preferred docs link scan:
+
+```bash
+./scripts/docs_link_scan.sh
+```
+
 - Confirm moved files exist:
 
 ```bash
