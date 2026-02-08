@@ -66,6 +66,70 @@ Risk: Master plans embedded in a layer subtree create ownership ambiguity and hi
   - layer READMEs
   - internal cross-links
 
+### Step 4a — Reference update checklist (DOC-040-T05)
+
+Use this checklist during (and after) the migration PR.
+
+#### A) Build the mapping table
+
+Create/maintain a mapping table for moved docs.
+
+Template:
+
+| Doc Class | Old Path | New Path | Owner | Shim Needed | Notes |
+|---|---|---|---|---|---|
+| roadmap | git-hosting/docs/... | docs/roadmap/... | Platform Foundations | yes/no | |
+
+#### B) Update known entrypoints
+
+- Root README
+  - Ensure it links to `docs/README.md` and the master plan.
+- `docs/README.md`
+  - Ensure it links to: master plan, kernel spec, ADR index, docs governance, CI baseline.
+- ADR index
+  - Ensure `docs/architecture/adrs/README.md` links all binding ADRs.
+
+#### C) Update layer entrypoints
+
+- `apps/web/README.md`
+- `apps/realtime/README.md` (if present)
+- `git-hosting/README.md`
+- Any `docs/layers/<layer>/README.md` indexes
+
+Rules:
+
+- Platform-wide plans must not be linked as “authoritative” from inside a layer subtree.
+- Layers may link to platform docs, but platform docs should not depend on layer-local paths except via legacy indices.
+
+#### D) Update internal cross-links
+
+- Within `docs/`:
+  - Prefer relative links.
+  - Avoid deep links into legacy unless via a legacy index.
+
+#### E) Legacy compatibility (shims)
+
+If there is a high chance of external references to legacy paths:
+
+- Keep minimal shim files at old paths that link to the new locations.
+- Shims must include:
+  - one-line “Moved to …” link
+  - date of move
+  - optional pointer to the migration PR
+
+#### F) Verification
+
+- Manual navigation checks:
+  - Start from `docs/README.md` → master plan → kernel spec → ADRs.
+  - Confirm legacy index still resolves and is accurate.
+
+- Link checks:
+  - Run any existing link-check script (or add one later under CI-050).
+  - Spot check common link types:
+    - `../architecture/...`
+    - `../roadmap/...`
+    - links into `git-hosting/docs/...`
+
 ### Step 5 — Redirect/compat strategy (optional)
 - If external links exist, keep small “shim” files at old locations that link to the new locations.
 

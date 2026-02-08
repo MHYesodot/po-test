@@ -809,7 +809,7 @@ Task tracking fields (required for every task):
   - DoD: Checklist ready
   - Validation: Link check plan
   - Dependencies: DOC-040-T02
-  - Evidence: TBD — add a checklist section/link in [docs/architecture/docs_topology_migration_plan.md](../architecture/docs_topology_migration_plan.md)
+  - Evidence: [docs/architecture/docs_topology_migration_plan.md (Reference update checklist)](../architecture/docs_topology_migration_plan.md#step-4a--reference-update-checklist-doc-040-t05)
 
 - **DOC-040-T06** — Migration execution plan (no moves yet)
   - Status: Backlog
