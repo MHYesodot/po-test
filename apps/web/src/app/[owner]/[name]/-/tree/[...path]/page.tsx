@@ -6,7 +6,8 @@ import { BranchSelector } from "@/components/BranchSelector";
 import { RepoFilesSidebar } from "@/components/RepoFilesSidebar";
 import { RepoFilesPane } from "@/components/RepoFilesPane";
 import { RepoFilesTable } from "@/components/RepoFilesTable";
-import { browseBranches, browseTree, type TreeEntry } from "@/lib/ghBrowse";
+import { RepoReadme } from "@/components/RepoReadme";
+import { browseBlob, browseBranches, browseTree, type TreeEntry } from "@/lib/ghBrowse";
 import { getInternalUserIdFromSession } from "@/lib/internalUser";
 
 export const runtime = "nodejs";
@@ -75,6 +76,34 @@ export default async function RepoTreePage({
 
   const entries = sortEntries(tree.entries);
   const crumbs = breadcrumbParts(treePath);
+
+  const readmeCandidates = ["README.md", "README.MD", "README.markdown", "README"]; // common set
+  let readme:
+    | { path: string; markdown: string }
+    | { path: string; unavailableReason: "missing" | "binary" | "too_large" }
+    | null = null;
+
+  for (const candidate of readmeCandidates) {
+    const p = treePath ? `${treePath.replace(/\/+$/, "")}/${candidate}` : candidate;
+    try {
+      const b = await browseBlob({ owner, name, ref: tree.ref, path: p, internalUserId });
+      if (b.isBinary) {
+        readme = { path: p, unavailableReason: "binary" };
+        break;
+      }
+      if (b.content == null) {
+        readme = { path: p, unavailableReason: "too_large" };
+        break;
+      }
+      const lower = candidate.toLowerCase();
+      if (lower === "readme" || lower.endsWith(".md") || lower.endsWith(".markdown")) {
+        readme = { path: p, markdown: b.content };
+        break;
+      }
+    } catch (err: unknown) {
+      if (getErrStatus(err) === 404) continue;
+    }
+  }
 
   const base = `/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
 
@@ -179,14 +208,37 @@ export default async function RepoTreePage({
         </div>
       </div>
 
-      <div className="text-sm text-muted-foreground">
-        <Link
-          className="hover:underline"
-          href={`${base}/-/blob/${encodeURIComponent(tree.ref)}/README.md`}
-        >
-          Try README.md
-        </Link>
-      </div>
+      {readme && "markdown" in readme ? (
+        <RepoReadme owner={owner} name={name} gitRef={tree.ref} readmePath={readme.path} markdown={readme.markdown} />
+      ) : readme && "unavailableReason" in readme ? (
+        <section className="rounded-lg border border-border/60 bg-card">
+          <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
+            <div className="text-sm font-semibold">README</div>
+            <Link
+              className="ui-link text-sm"
+              href={`${base}/-/blob/${encodeURIComponent(tree.ref)}/${readme.path
+                .split("/")
+                .map(encodeURIComponent)
+                .join("/")}`}
+            >
+              View file
+            </Link>
+          </div>
+          <div className="px-4 py-6 text-sm text-muted-foreground">
+            {readme.unavailableReason === "binary"
+              ? "README is binary; view raw/download."
+              : readme.unavailableReason === "too_large"
+                ? "README is too large to render; view file."
+                : "README not found."}
+          </div>
+        </section>
+      ) : (
+        <div className="text-sm text-muted-foreground">
+          <Link className="hover:underline" href={`${base}/-/blob/${encodeURIComponent(tree.ref)}/README.md`}>
+            Try README.md
+          </Link>
+        </div>
+      )}
       </main>
     </RepoFilesPane>
   );

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@plugin "@tailwindcss/typography";
 
 :root {
   /* Light theme: clean, professional, inviting */
@@ -93,6 +94,66 @@ body {
 }
 
 @layer components {
+  .repo-markdown {
+    @apply prose prose-sm max-w-none;
+  }
+
+  .repo-markdown :where(h1, h2, h3, h4, h5, h6) {
+    scroll-margin-top: 96px;
+  }
+
+  .repo-markdown :where(a) {
+    @apply underline underline-offset-4 text-foreground transition-colors;
+  }
+
+  .repo-markdown :where(a:hover) {
+    @apply text-primary;
+  }
+
+  .repo-markdown :where(pre) {
+    @apply rounded-md border border-border/60 bg-muted p-3 text-sm leading-6 overflow-x-auto shadow-sm;
+  }
+
+  .repo-markdown :where(code) {
+    @apply rounded bg-muted px-1 py-0.5 font-mono text-foreground;
+  }
+
+  .repo-markdown :where(pre code) {
+    @apply bg-transparent p-0 text-foreground;
+  }
+
+  .repo-markdown :where(blockquote) {
+    @apply border-l-4 border-border pl-4 text-muted-foreground;
+  }
+
+  .repo-markdown :where(hr) {
+    @apply border-border/80;
+  }
+
+  .repo-markdown :where(table) {
+    @apply w-full border-collapse;
+  }
+
+  .repo-markdown :where(th, td) {
+    @apply border border-border/60 px-3 py-2 align-top;
+  }
+
+  .repo-markdown :where(th) {
+    @apply bg-muted/60;
+  }
+
+  .repo-markdown :where(input[type="checkbox"]) {
+    @apply mr-2 align-middle;
+  }
+
+  .repo-markdown .mermaid {
+    @apply my-4 overflow-x-auto rounded-md border border-border/60 bg-card p-3;
+  }
+
+  .repo-markdown .mermaid svg {
+    @apply h-auto w-full;
+  }
+
   .ui-link {
     @apply underline underline-offset-4 text-foreground transition-colors hover:text-primary;
   }

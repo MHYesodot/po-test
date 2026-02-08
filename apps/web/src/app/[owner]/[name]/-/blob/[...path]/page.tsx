@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 
 import { BranchSelector } from "@/components/BranchSelector";
 import { BlobCodeViewer } from "@/components/BlobCodeViewer";
+import { RepoMarkdown } from "@/components/RepoMarkdown";
 import { RepoFilesSidebar } from "@/components/RepoFilesSidebar";
 import { RepoFilesPane } from "@/components/RepoFilesPane";
 import { browseBlob, browseBranches } from "@/lib/ghBrowse";
@@ -35,10 +36,13 @@ function getErrStatus(err: unknown): number | null {
 
 export default async function RepoBlobPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ owner: string; name: string; path: string[] }>;
+  searchParams: Promise<{ view?: string }>;
 }) {
   const { owner, name, path } = await params;
+  const sp = await searchParams;
 
   const cookieStore = await cookies();
   const cookieVal = cookieStore.get("repo-files-sidebar-open")?.value;
@@ -86,6 +90,10 @@ export default async function RepoBlobPage({
       ? await highlightToTokensByLine({ code, lang: languageFromPath(blob.path) })
       : null;
   const rawLines = code != null ? code.split("\n") : null;
+
+  const lowerPath = blob.path.toLowerCase();
+  const isMarkdown = lowerPath.endsWith(".md") || lowerPath.endsWith(".markdown") || lowerPath.endsWith(".mdown");
+  const view = sp.view === "code" ? "code" : "rendered";
 
   return (
     <RepoFilesPane
@@ -179,10 +187,38 @@ export default async function RepoBlobPage({
             </div>
           </div>
 
+          {isMarkdown && !blob.isBinary && code != null ? (
+            <div className="flex items-center justify-between border-b border-border/60 px-4 py-2 text-sm">
+              <div className="text-xs text-muted-foreground">Markdown</div>
+              <div className="flex items-center gap-2">
+                <Link
+                  className={view === "rendered" ? "ui-action bg-muted" : "ui-action"}
+                  href={`${base}/-/blob/${encodeURIComponent(blob.ref)}/${blob.path
+                    .split("/")
+                    .map(encodeURIComponent)
+                    .join("/")}`}
+                >
+                  Rendered
+                </Link>
+                <Link
+                  className={view === "code" ? "ui-action bg-muted" : "ui-action"}
+                  href={`${base}/-/blob/${encodeURIComponent(blob.ref)}/${blob.path
+                    .split("/")
+                    .map(encodeURIComponent)
+                    .join("/")}?view=code`}
+                >
+                  Code
+                </Link>
+              </div>
+            </div>
+          ) : null}
+
           {blob.isBinary ? (
             <div className="px-4 py-6 text-sm text-muted-foreground">Binary file. Use “Download raw”.</div>
           ) : blob.content == null ? (
             <div className="px-4 py-6 text-sm text-muted-foreground">File too large to display. Use “Download raw”.</div>
+          ) : isMarkdown && view === "rendered" ? (
+            <RepoMarkdown owner={owner} name={name} gitRef={blob.ref} filePath={blob.path} markdown={code ?? ""} />
           ) : (
             <BlobCodeViewer rawLines={rawLines ?? []} tokensByLine={tokensByLine} />
           )}
