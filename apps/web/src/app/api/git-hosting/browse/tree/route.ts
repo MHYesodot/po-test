@@ -1,35 +1,19 @@
-import { NextResponse } from "next/server";
-
 import { browseTree } from "@/lib/ghBrowse";
 import { getInternalUserIdFromSession } from "@/lib/internalUser";
-import { getOrCreateCorrelationIdFromRequest } from "@/lib/observability/correlation";
-import { logJson, serializeError } from "@/lib/observability/logger";
+import { createApiResponder } from "@/lib/observability/http";
 
 export const runtime = "nodejs";
 
 export async function GET(req: Request) {
-  const startMs = Date.now();
-  const correlationId = getOrCreateCorrelationIdFromRequest(req);
-  let statusCode = 200;
+  const api = createApiResponder(req, "GET");
 
-  const url = new URL(req.url);
-  const owner = (url.searchParams.get("owner") ?? "").trim();
-  const name = (url.searchParams.get("name") ?? "").trim();
-  const ref = (url.searchParams.get("ref") ?? "").trim();
-  const path = (url.searchParams.get("path") ?? "").trim();
+  const owner = (api.url.searchParams.get("owner") ?? "").trim();
+  const name = (api.url.searchParams.get("name") ?? "").trim();
+  const ref = (api.url.searchParams.get("ref") ?? "").trim();
+  const path = (api.url.searchParams.get("path") ?? "").trim();
 
   if (!owner || !name) {
-    statusCode = 400;
-    const res = NextResponse.json({ error: "invalid_request" }, { status: statusCode });
-    res.headers.set("x-correlation-id", correlationId);
-    logJson("info", "http.api", {
-      correlationId,
-      method: "GET",
-      path: url.pathname,
-      status: statusCode,
-      durationMs: Date.now() - startMs,
-    });
-    return res;
+    return api.json({ error: "invalid_request" }, 400);
   }
 
   const internalUserId = await getInternalUserIdFromSession();
@@ -43,36 +27,13 @@ export async function GET(req: Request) {
       withLastCommit: false,
       internalUserId,
     });
-    const res = NextResponse.json(tree);
-    res.headers.set("x-correlation-id", correlationId);
-    return res;
+    return api.json(tree, 200);
   } catch (err: unknown) {
     const status =
       typeof err === "object" && err && "status" in err && typeof (err as { status?: unknown }).status === "number"
         ? ((err as { status: number }).status ?? 500)
         : 500;
 
-    statusCode = status;
-
-    logJson("error", "http.api_error", {
-      correlationId,
-      method: "GET",
-      path: url.pathname,
-      status,
-      durationMs: Date.now() - startMs,
-      error: serializeError(err),
-    });
-
-    const res = NextResponse.json({ error: "browse_failed" }, { status });
-    res.headers.set("x-correlation-id", correlationId);
-    return res;
-  } finally {
-    logJson("info", "http.api", {
-      correlationId,
-      method: "GET",
-      path: url.pathname,
-      status: statusCode,
-      durationMs: Date.now() - startMs,
-    });
+    return api.error(err, status, { error: "browse_failed" });
   }
 }
