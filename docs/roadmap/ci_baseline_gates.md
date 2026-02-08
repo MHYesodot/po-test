@@ -1,0 +1,94 @@
+# CI Baseline Gates (Platform)
+
+Status: DRAFT
+
+This document defines the minimum CI discipline for the monorepo.
+It is intentionally platform-owned (not a single-layer checklist).
+
+---
+
+## 1) Goals
+
+- Make builds reproducible across environments.
+- Enforce the kernel contracts (events/auth) as early as possible.
+- Prevent silent breakage and hidden coupling.
+
+## 2) Required commands per package (baseline)
+
+This is the authoritative list CI must run for each package.
+
+### 2.1 apps/web
+
+- `npm ci`
+- `npm run lint`
+- `npm run typecheck` (or equivalent)
+- `npm run test` (if present)
+- `npm run build`
+
+### 2.2 apps/realtime
+
+- `npm ci`
+- `npm run lint` (if present)
+- `npm run typecheck` (if present)
+- `npm run test` (if present)
+- `npm run build` (if present)
+
+### 2.3 git-hosting (layer)
+
+- CI contract is owned by the layer, but must satisfy platform gates:
+  - build
+  - tests
+  - conformance checklist (kernel invariants)
+
+## 3) Platform-wide required checks
+
+### 3.1 Type safety
+
+- Typecheck for TypeScript packages.
+
+### 3.2 Lint / formatting
+
+- Lint runs and fails builds on errors.
+
+### 3.3 Build reproducibility
+
+- Production builds must pass (e.g. Next.js `build`).
+
+### 3.4 Docs reliability
+
+- Link check for `docs/` (at least internal relative links).
+- Ensure root `docs/README.md` remains the entrypoint.
+
+### 3.5 Secrets discipline
+
+- No plaintext secrets committed.
+- CI should include a baseline secret-scan step (tool choice is an Open Decision).
+
+## 4) Contract validation (kernel gates)
+
+These are “do not regress” checks.
+
+### 4.1 Event envelope validation
+
+- Ensure event envelope v1 examples remain valid JSON.
+- Validate required fields presence (schema-check approach TBD).
+
+### 4.2 Authorization golden cases
+
+- Maintain a set of must-pass authorization fixtures for common actions.
+- CI runs the fixture suite against the PDP implementation (or a reference evaluator).
+
+## 5) Evidence requirements
+
+Any task marked Done in the master plan should link evidence here (or in the PR):
+
+- CI run URL
+- Affected doc/spec link
+- Test output summary
+
+---
+
+## References
+
+- Master plan: [docs/roadmap/master_work_plan_v5.md](master_work_plan_v5.md)
+- Docs governance: [docs/architecture/docs_governance.md](../architecture/docs_governance.md)

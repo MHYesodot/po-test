@@ -1,8 +1,9 @@
-# Kernel Specification v1 — Outline (Draft)
+# Kernel Specification v1 — Draft
 
-Status: DRAFT
+Status: DRAFT (review-ready target)
 
-This is the platform kernel specification outline. The kernel must remain minimal and governed.
+This is the platform kernel specification. The kernel must remain minimal and governed.
+Layers attach as drivers via kernel contracts; they must not bypass kernel invariants.
 
 ---
 
@@ -10,52 +11,129 @@ This is the platform kernel specification outline. The kernel must remain minima
 - Define the minimal, stable system kernel that enables synchronization across layers.
 - Provide contracts and invariants that layers must obey.
 
+## 1.1 Versioning
+
+- Kernel spec versions are semantic: `vMAJOR.MINOR`.
+- Backward-incompatible kernel changes require:
+  - an ADR
+  - a migration plan
+  - a conformance checklist update
+
 ## 2) Non-goals (explicit exclusions)
 - No domain-specific entities in kernel (repo, PR, issue, task, deployment, meeting, etc.).
 - No product UX requirements.
 - No layer implementation details.
 
+## 2.1 Kernel boundary rule (binding)
+
+If something is not required for cross-layer synchronization, authorization, auditability, or deterministic truth, it is not kernel.
+
 ## 3) Kernel Ontology (Entity Set)
+
+Kernel entity set is intentionally small:
+
+- Principal
+- Organization
+- Workspace
+- Artifact
+- Policy
+- Event (envelope)
+
+### Entity conventions
+
+- Identifiers are immutable, globally unique, and never reused.
+- Soft deletion is represented as state + events; hard deletion requires a redaction policy.
+- All kernel-relevant mutations must be auditable.
 
 ### 3.1 Principal
 - Represents: human, service, machine.
-- Invariants:
-  - Global unique immutable identifier.
-  - Identity links (external identities) are append-only with revocation semantics.
+
+Required fields:
+
+- `principal_id` (immutable)
+- `principal_kind`: `human | service | machine`
+- `status`: `active | suspended | deleted`
+
+Optional fields:
+
+- `display_name`
+- `default_org_id`
+
+Invariants:
+
+- Global unique immutable identifier.
+- External identity links are append-only with revocation semantics.
+- Every authZ decision must reference an authenticated principal (or an explicit `system` principal).
 
 ### 3.2 Organization
-- Invariants:
-  - Immutable org id.
-  - Membership is policy-driven; membership changes must be auditable events.
+
+Required fields:
+
+- `org_id` (immutable)
+- `status`: `active | suspended | deleted`
+
+Invariants:
+
+- Immutable `org_id`.
+- Membership changes must be auditable events.
 
 ### 3.3 Workspace
 - Bounded context / project scope.
-- Invariants:
-  - Workspace belongs to an Organization.
-  - Workspace id is immutable.
+
+Required fields:
+
+- `workspace_id` (immutable)
+- `org_id`
+- `status`: `active | archived | deleted`
+
+Invariants:
+
+- Workspace belongs to an Organization.
+- Workspace identity is immutable.
 
 ### 3.4 Artifact
 - Generic kernel resource reference; typed, addressed.
-- Required fields:
-  - `artifact_id` (immutable)
-  - `artifact_type` (string enum, layer-owned namespace)
-  - `workspace_id`, `org_id`
-  - optional `external_ref`
-- Invariants:
-  - Kernel does not interpret artifact_type semantics.
-  - Layers may define types; kernel only enforces identity, scope, policy, audit.
+
+Required fields:
+
+- `artifact_id` (immutable)
+- `artifact_type` (string; layer-owned namespace)
+- `org_id`
+- `workspace_id`
+- `status`: `active | deleted`
+
+Optional fields:
+
+- `external_ref` (stable pointer to an external system)
+- `labels` (for indexing only; not authorization-driving)
+
+Invariants:
+
+- Kernel does not interpret `artifact_type` semantics.
+- Layers may define types; kernel enforces only: identity, scope, policy evaluation inputs, and auditability.
 
 ### 3.5 Policy
 - Central authorization source.
-- Invariants:
-  - Policies are versioned and auditable.
-  - Evaluation semantics are deterministic; deny precedence.
+
+Required fields:
+
+- `policy_id` (immutable)
+- `policy_version` (monotonic)
+- `effective_at`
+- `status`: `active | superseded | revoked`
+
+Invariants:
+
+- Policies are versioned and auditable.
+- Evaluation semantics are deterministic; deny precedence.
 
 ### 3.6 Event
 - Immutable fact.
-- Invariants:
-  - Events are append-only; never mutated in place.
-  - Every kernel-relevant mutation corresponds to events.
+
+Invariants:
+
+- Events are append-only; never mutated in place.
+- Every kernel-relevant mutation corresponds to one or more events.
 
 ## 4) Event Model Decision (Binding)
 
@@ -73,6 +151,26 @@ Decision: Hybrid (Event + State + Snapshots).
 - `payload` (schema-versioned)
 - `metadata` (strict allowlist)
 
+Minimal JSON example (illustrative):
+
+```json
+{
+  "event_id": "evt_...",
+  "type": "kernel.policy.updated",
+  "version": 1,
+  "occurred_at": "2026-02-08T00:00:00Z",
+  "recorded_at": "2026-02-08T00:00:01Z",
+  "principal_id": "prn_...",
+  "org_id": "org_...",
+  "workspace_id": "wsp_...",
+  "artifact_ref": { "type": "git.repo", "id": "art_..." },
+  "correlation_id": "cor_...",
+  "causation_id": "cmd_...",
+  "payload": { "schema": "v1", "data": {} },
+  "metadata": { "source": "apps/web" }
+}
+```
+
 ### 4.2 Immutability rules
 - Events cannot be deleted or altered except via explicit redaction policy (new event).
 
@@ -89,6 +187,11 @@ Decision: Hybrid (Event + State + Snapshots).
 
 ### 5.1 Permission function
 Permission = Principal × Action × Resource × Context × Scope
+
+Notes:
+
+- Kernel defines the *shape* of authorization.
+- Layers define resource types and map actions into the kernel taxonomy.
 
 ### 5.2 Action taxonomy (kernel-level)
 - Minimal canonical actions: `read`, `create`, `update`, `delete`, `admin`, `audit`, `execute`.
@@ -108,6 +211,28 @@ Permission = Principal × Action × Resource × Context × Scope
 ### 5.6 Enforcement
 - Central PDP; distributed PEPs.
 - No bypass permitted.
+
+Minimal PDP request/response shapes (illustrative):
+
+```json
+{
+  "principal": { "id": "prn_...", "kind": "human" },
+  "action": "read",
+  "resource": { "kind": "artifact", "type": "git.repo", "id": "art_..." },
+  "scope": { "org_id": "org_...", "workspace_id": "wsp_..." },
+  "context": { "ip": "...", "ua": "..." },
+  "correlation_id": "cor_..."
+}
+```
+
+```json
+{
+  "allowed": true,
+  "decision_id": "dec_...",
+  "policy_ids": ["pol_..."],
+  "reason": "..."
+}
+```
 
 ## 6) Truth Graph vs Derived Knowledge
 
@@ -130,10 +255,15 @@ Permission = Principal × Action × Resource × Context × Scope
 - Derived is versioned and invalidatable.
 
 ## 7) Kernel Interfaces (Contracts)
-- PDP API contract
-- Event append API contract
-- Audit query contract
-- Artifact registry contract (generic)
+
+Kernel interfaces are contracts; they may be implemented by services, libraries, or layer adapters.
+
+Required contracts (v1):
+
+- **PDP API**: evaluate permission function deterministically; emit audit decision logs.
+- **Event Append**: append event envelope; provide idempotency semantics.
+- **Audit Query**: retrieve auditable history for a scope/resource.
+- **Artifact Registry**: resolve artifact references (type/id) and scope.
 
 ## 8) Kernel Invariants (Non-negotiable)
 - Ontology cannot drift without governance (ADR + versioning).
@@ -145,12 +275,48 @@ Permission = Principal × Action × Resource × Context × Scope
 - No hidden cross-layer coupling outside kernel contracts.
 - Audit reconstruction possible within documented limits.
 
+## 8.1 Invariant enforcement checklist
+
+- Every request crossing a layer boundary has a correlation id.
+- Every state mutation emits an event (or is explicitly exempted with rationale).
+- Every privileged action has a PDP decision attached.
+
 ## 9) Governance
 - ADR process
 - Versioning rules
 - Conformance checklist for layer changes
 
+### 9.1 ADR governance
+
+- Kernel-affecting changes require an ADR under `docs/architecture/adrs/`.
+- ADRs must list: decision, options, invariants impacted, migration plan, validation.
+
+### 9.2 Conformance checklist (for layer PRs)
+
+Use this checklist in PR reviews for any layer change:
+
+- Contracts
+  - Does this change introduce/modify a kernel contract? If yes: ADR required.
+  - Are contract versions handled explicitly?
+- Authorization
+  - Is there a PDP decision for privileged actions?
+  - Is bypass impossible (PEP exists at boundary)?
+- Events
+  - Are kernel-relevant mutations emitting events with envelope v1?
+  - Is idempotency considered for retries?
+- Truth vs derived
+  - Does derived knowledge influence authorization or identity? (must be no)
+- Docs
+  - Are docs/README links updated and stable?
+  - Is the change documented in the right docs class (kernel vs layer)?
+- Evidence
+  - Does the PR link evidence (tests/CI run/docs) to satisfy DoD?
+
 ## 10) Appendices
 - Glossary
 - Open decisions register
 - Example envelopes and policy decisions
+
+### 10.1 Open decisions register
+
+See the master work plan Open Decisions register: [docs/roadmap/master_work_plan_v5.md](../roadmap/master_work_plan_v5.md)

@@ -8,7 +8,9 @@ This `docs/` tree is **platform-owned** documentation. It is intentionally **not
 - Kernel Spec v1 (outline): [docs/kernel/kernel_spec_v1_outline.md](kernel/kernel_spec_v1_outline.md)
 - ADRs (binding decisions): [docs/architecture/adrs/](architecture/adrs/)
 - Docs topology migration plan: [docs/architecture/docs_topology_migration_plan.md](architecture/docs_topology_migration_plan.md)
+- Docs governance (binding rules): [docs/architecture/docs_governance.md](architecture/docs_governance.md)
 - README reliability audit: [docs/roadmap/readme_reliability_audit.md](roadmap/readme_reliability_audit.md)
+- CI baseline gates: [docs/roadmap/ci_baseline_gates.md](roadmap/ci_baseline_gates.md)
 
 ## Structure
 

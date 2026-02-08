@@ -155,14 +155,14 @@ Objective: unblock kernel governance, fix docs topology, establish CI discipline
 
 Sprint 0 selection (execute immediately):
 
-- **KRN-001-T01** (P0) — Define kernel entities v1 (fields + invariants)
-- **KRN-001-T03** (P0) — Write Kernel Invariants (non-negotiable)
-- **KRN-001-T06** (P0) — “Conformance checklist” for layer PRs
-- **EVT-010-T01** (P0) — Binding decision: Hybrid model
-- **AUTH-020-T01** (P0) — Permission function definition + glossary
-- **DOC-040-T03** (P0) — Governance rules (“docs are architecture”)
-- **DOC-040-T05** (P0) — Reference update checklist
-- **CI-050-T01** (P0) — Define required commands per package (build/typecheck/lint/test)
+- **KRN-001-T01** (P0, In Progress, Owner: Kernel WG) — Define kernel entities v1 (fields + invariants)
+- **KRN-001-T03** (P0, In Progress, Owner: Kernel WG) — Write Kernel Invariants (non-negotiable)
+- **KRN-001-T06** (P0, In Progress, Owner: Platform Foundations) — “Conformance checklist” for layer PRs
+- **EVT-010-T01** (P0, In Progress, Owner: Kernel WG) — Binding decision: Hybrid model
+- **AUTH-020-T01** (P0, In Progress, Owner: Kernel WG) — Permission function definition + glossary
+- **DOC-040-T03** (P0, In Progress, Owner: Platform Foundations) — Governance rules (“docs are architecture”)
+- **DOC-040-T05** (P0, In Progress, Owner: Platform Foundations) — Reference update checklist
+- **CI-050-T01** (P0, In Progress, Owner: Platform Foundations) — Define required commands per package (build/typecheck/lint/test)
 
 Exit criteria:
 - Kernel invariants and boundaries are written and reviewed.
@@ -283,6 +283,12 @@ This section defines how this document is operated.
 - Task owners update Status and add evidence links.
 - Kernel owners update binding ADRs and invariants.
 
+### Owner groups (initial)
+
+- **Kernel WG**: owns kernel ontology/invariants/contracts/ADRs
+- **Platform Foundations**: owns docs governance, CI gates, observability, security baselines
+- **Layer teams**: own layer-first-shippable slices and conformance to kernel contracts
+
 ### DoD verification
 
 - A task cannot move to Done without completing its DoD and listed Validation.
@@ -354,14 +360,15 @@ Task tracking fields (required for every task):
 #### 5) Stories/Tasks
 
 - **KRN-001-T01** — Define kernel entities v1 (fields + invariants)
-  - Status: Ready
+  - Status: In Progress
   - Priority: P0
   - Effort: M
-  - Owner: Kernel
+  - Owner: Kernel WG
   - AC: Each entity has immutable identifiers, lifecycle, forbidden mutations
   - DoD: Reviewed + approved; version tag `v1.0-draft`
   - Validation: Doc review checklist
   - Dependencies: None
+  - Evidence: TBD — [docs/kernel/kernel_spec_v1_outline.md](../kernel/kernel_spec_v1_outline.md)
   - Notes: Prevent repo/doc/task creep into kernel
 
 - **KRN-001-T02** — Define kernel interfaces (contract list)
@@ -375,14 +382,15 @@ Task tracking fields (required for every task):
   - Dependencies: KRN-001-T01
 
 - **KRN-001-T03** — Write Kernel Invariants (non-negotiable)
-  - Status: Ready
+  - Status: In Progress
   - Priority: P0
   - Effort: M
-  - Owner: Kernel
+  - Owner: Kernel WG
   - AC: Includes non-bypass authZ, truth/derived separation, event immutability
   - DoD: Signed-off section
   - Validation: Review
   - Dependencies: KRN-001-T01
+  - Evidence: TBD — [docs/kernel/kernel_spec_v1_outline.md](../kernel/kernel_spec_v1_outline.md)
 
 - **KRN-001-T04** — Governance rules (ADR + versioning + review gates)
   - Status: Backlog
@@ -405,14 +413,15 @@ Task tracking fields (required for every task):
   - Dependencies: KRN-001-T01
 
 - **KRN-001-T06** — “Conformance checklist” for layer PRs
-  - Status: Ready
+  - Status: In Progress
   - Priority: P0
   - Effort: S
-  - Owner: Platform
+  - Owner: Platform Foundations
   - AC: Checklist includes authZ, events, docs topology compliance
   - DoD: Adopted as required review step
   - Validation: Review checklist applied to 3 sample changes
   - Dependencies: KRN-001-T02, KRN-001-T03
+  - Evidence: TBD — [docs/kernel/kernel_spec_v1_outline.md](../kernel/kernel_spec_v1_outline.md)
 
 - **KRN-001-T07** — Open Decisions register
   - Status: Backlog
@@ -486,14 +495,15 @@ Task tracking fields (required for every task):
 #### 5) Stories/Tasks
 
 - **EVT-010-T01** — Binding decision: Hybrid model
-  - Status: Ready
+  - Status: In Progress
   - Priority: P0
   - Effort: S
-  - Owner: Kernel
+  - Owner: Kernel WG
   - AC: Justifies hybrid vs full ES; states guarantees and limits
   - DoD: ADR approved
   - Validation: Review
   - Dependencies: KRN-001-T03
+  - Evidence: TBD — [docs/architecture/adrs/ADR-0002-event-model-hybrid-envelope-v1.md](../architecture/adrs/ADR-0002-event-model-hybrid-envelope-v1.md)
 
 - **EVT-010-T02** — Event envelope v1 schema
   - Status: Backlog
@@ -617,14 +627,15 @@ Task tracking fields (required for every task):
 #### 5) Stories/Tasks
 
 - **AUTH-020-T01** — Permission function definition + glossary
-  - Status: Ready
+  - Status: In Progress
   - Priority: P0
   - Effort: M
-  - Owner: Kernel
+  - Owner: Kernel WG
   - AC: Permission = Principal × Action × Resource × Context × Scope
   - DoD: Spec section approved
   - Validation: Example cases
   - Dependencies: KRN-001-T01
+  - Evidence: TBD — [docs/kernel/kernel_spec_v1_outline.md](../kernel/kernel_spec_v1_outline.md)
 
 - **AUTH-020-T02** — Action taxonomy v1 (kernel-level)
   - Status: Backlog
@@ -769,14 +780,15 @@ Task tracking fields (required for every task):
   - Dependencies: DOC-040-T01
 
 - **DOC-040-T03** — Governance rules (“docs are architecture”)
-  - Status: Ready
+  - Status: In Progress
   - Priority: P0
   - Effort: S
-  - Owner: Platform
+  - Owner: Platform Foundations
   - AC: Master plans never under a layer subtree; doc classes defined
   - DoD: Governance doc approved
   - Validation: Review
   - Dependencies: DOC-040-T01
+  - Evidence: [docs/architecture/docs_governance.md](../architecture/docs_governance.md)
 
 - **DOC-040-T04** — Create indexes and navigation
   - Status: Backlog
@@ -789,14 +801,15 @@ Task tracking fields (required for every task):
   - Dependencies: DOC-040-T01
 
 - **DOC-040-T05** — Reference update checklist
-  - Status: Ready
+  - Status: In Progress
   - Priority: P0
   - Effort: M
-  - Owner: Platform
+  - Owner: Platform Foundations
   - AC: Lists all inbound links to legacy docs and the update approach
   - DoD: Checklist ready
   - Validation: Link check plan
   - Dependencies: DOC-040-T02
+  - Evidence: TBD — add a checklist section/link in [docs/architecture/docs_topology_migration_plan.md](../architecture/docs_topology_migration_plan.md)
 
 - **DOC-040-T06** — Migration execution plan (no moves yet)
   - Status: Backlog
@@ -847,11 +860,12 @@ Scope: Define required CI gates and conformance checks for each layer.
 Tasks (10)
 
 - **CI-050-T01** — Define required commands per package (build/typecheck/lint/test)
-  - Status: Ready
+  - Status: In Progress
   - Priority: P0
   - Effort: M
-  - Owner: Platform
+  - Owner: Platform Foundations
   - Dependencies: DOC-040-T03
+  - Evidence: [docs/roadmap/ci_baseline_gates.md](ci_baseline_gates.md)
 
 - **CI-050-T02** — Define “smoke” checks (health endpoints + minimal flows)
   - Status: Backlog
