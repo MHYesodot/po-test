@@ -99,6 +99,9 @@ Kernel entity set is intentionally small:
 - Identifiers are immutable, globally unique, and never reused.
 - Soft deletion is represented as state + events; hard deletion requires a redaction policy.
 - All kernel-relevant mutations must be auditable.
+- Every entity MUST document:
+  - lifecycle states and allowed transitions
+  - forbidden mutations (fields that must never change)
 
 ### 3.1 Principal
 - Represents: human, service, machine.
@@ -120,6 +123,15 @@ Invariants:
 - External identity links are append-only with revocation semantics.
 - Every authZ decision must reference an authenticated principal (or an explicit `system` principal).
 
+Lifecycle:
+
+- Allowed status transitions: `active → suspended → deleted` (no re-activation after `deleted`).
+
+Forbidden mutations:
+
+- `principal_id` is immutable.
+- `principal_kind` is immutable.
+
 ### 3.2 Organization
 
 Required fields:
@@ -131,6 +143,14 @@ Invariants:
 
 - Immutable `org_id`.
 - Membership changes must be auditable events.
+
+Lifecycle:
+
+- Allowed status transitions: `active → suspended → deleted`.
+
+Forbidden mutations:
+
+- `org_id` is immutable.
 
 ### 3.3 Workspace
 - Bounded context / project scope.
@@ -145,6 +165,15 @@ Invariants:
 
 - Workspace belongs to an Organization.
 - Workspace identity is immutable.
+
+Lifecycle:
+
+- Allowed status transitions: `active → archived → deleted`.
+
+Forbidden mutations:
+
+- `workspace_id` is immutable.
+- `org_id` is immutable (workspace transfer requires creating a new workspace + migrating layer state).
 
 ### 3.4 Artifact
 - Generic kernel resource reference; typed, addressed.
@@ -167,6 +196,16 @@ Invariants:
 - Kernel does not interpret `artifact_type` semantics.
 - Layers may define types; kernel enforces only: identity, scope, policy evaluation inputs, and auditability.
 
+Lifecycle:
+
+- Allowed status transitions: `active → deleted`.
+
+Forbidden mutations:
+
+- `artifact_id` is immutable.
+- `artifact_type` is immutable.
+- `org_id` and `workspace_id` are immutable (artifact moves are modeled as new artifact refs + events).
+
 ### 3.5 Policy
 - Central authorization source.
 
@@ -182,6 +221,15 @@ Invariants:
 - Policies are versioned and auditable.
 - Evaluation semantics are deterministic; deny precedence.
 
+Lifecycle:
+
+- Allowed status transitions: `active → superseded → revoked`.
+
+Forbidden mutations:
+
+- `policy_id` is immutable.
+- The contents of a policy version must never be mutated in place (new policy version required).
+
 ### 3.6 Event
 - Immutable fact.
 
@@ -189,6 +237,14 @@ Invariants:
 
 - Events are append-only; never mutated in place.
 - Every kernel-relevant mutation corresponds to one or more events.
+
+Lifecycle:
+
+- Events are immutable facts; there is no update lifecycle.
+
+Forbidden mutations:
+
+- Any in-place mutation of an event record is forbidden; redaction must be represented as a new event with explicit policy.
 
 ## 4) Event Model Decision (Binding)
 
@@ -433,14 +489,32 @@ Required contracts (v1):
 See the binding contract section: [PDP API contract (v1)](#57-pdp-api-contract-v1).
 
 ## 8) Kernel Invariants (Non-negotiable)
+
+### Ontology + governance
+
 - Ontology cannot drift without governance (ADR + versioning).
+- Kernel contracts are the only allowed cross-layer coupling mechanism.
+
+### Identity
+
 - Identity is global and immutable.
-- Events are immutable; state derived under defined rules.
-- Authorization centralized and non-bypassable.
-- Truth graph is deterministic; derived cannot contaminate truth.
-- Layers mutate kernel truth only via kernel interfaces.
-- No hidden cross-layer coupling outside kernel contracts.
-- Audit reconstruction possible within documented limits.
+- Principal identifiers are never reused.
+
+### Authorization
+
+- Authorization is centralized and non-bypassable (PDP decides; PEP enforces).
+- The system fails closed (deny) when a decision cannot be evaluated deterministically.
+
+### Events + audit
+
+- Events are immutable; state is derived under defined rules.
+- All kernel-relevant mutations are auditable (event envelope + correlation).
+- Audit reconstruction is possible within documented limits.
+
+### Truth vs derived
+
+- Truth graph is deterministic; derived knowledge cannot contaminate truth.
+- Derived knowledge MUST NOT influence authorization or identity.
 
 ## 8.1 Invariant enforcement checklist
 

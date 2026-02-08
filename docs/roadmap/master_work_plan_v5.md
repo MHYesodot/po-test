@@ -156,7 +156,8 @@ Objective: unblock kernel governance, fix docs topology, establish CI discipline
 Sprint 0 selection (execute immediately):
 
 - **KRN-001-T01** (P0, In Progress, Owner: Kernel WG) — Define kernel entities v1 (fields + invariants)
-- **KRN-001-T03** (P0, In Progress, Owner: Kernel WG) — Write Kernel Invariants (non-negotiable)
+- **KRN-001-T01** (P0, Ready, Owner: Kernel WG) — Define kernel entities v1 (fields + invariants)
+- **KRN-001-T03** (P0, Ready, Owner: Kernel WG) — Write Kernel Invariants (non-negotiable)
 - **KRN-001-T05** (P0, Done, Owner: Kernel) — Kernel excludes list + boundary matrix
 - **KRN-001-T06** (P0, In Progress, Owner: Platform Foundations) — “Conformance checklist” for layer PRs
 - **EVT-010-T01** (P0, Done, Owner: Kernel WG) — Binding decision: Hybrid model
@@ -365,7 +366,7 @@ Task tracking fields (required for every task):
 #### 5) Stories/Tasks
 
 - **KRN-001-T01** — Define kernel entities v1 (fields + invariants)
-  - Status: In Progress
+  - Status: Ready
   - Priority: P0
   - Effort: M
   - Owner: Kernel WG
@@ -387,7 +388,7 @@ Task tracking fields (required for every task):
   - Dependencies: KRN-001-T01
 
 - **KRN-001-T03** — Write Kernel Invariants (non-negotiable)
-  - Status: In Progress
+  - Status: Ready
   - Priority: P0
   - Effort: M
   - Owner: Kernel WG
