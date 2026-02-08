@@ -930,11 +930,13 @@ Tasks (10)
   - Dependencies: CI-050-T01
 
 - **CI-050-T07** — Define secrets handling in CI (no plaintext)
-  - Status: Backlog
+  - Status: In Progress
   - Priority: P1
   - Effort: M
   - Owner: Platform
   - Dependencies: SEC-065-T02
+  - Evidence: [Root .gitignore (.env ignored)](../../.gitignore)
+  - Evidence: [GitLab CI secrets gate](../../.gitlab-ci.yml)
 
 - **CI-050-T08** — Define dependency hygiene checks (no hidden coupling)
   - Status: In Progress

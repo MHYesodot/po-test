@@ -33,6 +33,13 @@ repo:hygiene:
         git ls-files | grep -E '(^|/)node_modules/' | head -n 50
         exit 1
       fi
+    - |
+      tracked_env_files=$(git ls-files | grep -E '(^|/)\.env(\.|$)' | grep -v -E '\.example$' || true)
+      if [ -n "$tracked_env_files" ]; then
+        echo "ERROR: .env files are tracked by git. Commit only .env.example, keep .env ignored."
+        echo "$tracked_env_files" | head -n 50
+        exit 1
+      fi
   rules:
     - when: on_success
 
@@ -70,7 +77,7 @@ web:lint_typecheck_build:
     # Next.js build imports Prisma client modules during "collect page data".
     # CI doesn't have an .env file, so provide a non-secret placeholder to
     # prevent build-time crashes. Runtime deployments should set a real value.
-    DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/portfolio_network?schema=public"
+    DATABASE_URL: "postgresql://placeholder:placeholder@localhost:5432/portfolio_network?schema=public"
   script:
     - cd apps/web
     - npm ci
