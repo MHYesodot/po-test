@@ -161,6 +161,24 @@ Decision: Hybrid (Event + State + Snapshots).
 - `payload` (schema-versioned)
 - `metadata` (strict allowlist)
 
+Semantics:
+
+- `event_id` is immutable and globally unique.
+- `type` is namespaced; kernel-owned events use `kernel.*` and must remain minimal.
+- `version` is the envelope major version (integer). Breaking changes require a new version.
+- `occurred_at` is when the fact happened; `recorded_at` is when it was committed.
+- `principal_id`, `org_id`, `workspace_id` define the authorization/audit scope.
+- `correlation_id` groups a request/flow; `causation_id` points to the triggering command/event.
+- `payload.schema` is a producer-owned schema id; consumers MUST treat it as opaque unless they opt in.
+- `metadata` keys are allowlisted; unknown keys are rejected by strict producers and ignored by strict consumers.
+
+Compatibility rules:
+
+- Envelope v1 changes must be additive.
+- Consumers MUST ignore unknown fields.
+- Producers MUST NOT repurpose existing fields.
+- Envelope changes must be versioned and include migration rules.
+
 Minimal JSON example (illustrative):
 
 ```json

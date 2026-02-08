@@ -159,6 +159,7 @@ Sprint 0 selection (execute immediately):
 - **KRN-001-T03** (P0, In Progress, Owner: Kernel WG) — Write Kernel Invariants (non-negotiable)
 - **KRN-001-T06** (P0, In Progress, Owner: Platform Foundations) — “Conformance checklist” for layer PRs
 - **EVT-010-T01** (P0, In Progress, Owner: Kernel WG) — Binding decision: Hybrid model
+- **EVT-010-T02** (P0, In Progress, Owner: Kernel) — Event envelope v1 schema
 - **AUTH-020-T01** (P0, In Progress, Owner: Kernel WG) — Permission function definition + glossary
 - **DOC-040-T03** (P0, In Progress, Owner: Platform Foundations) — Governance rules (“docs are architecture”)
 - **DOC-040-T05** (P0, In Progress, Owner: Platform Foundations) — Reference update checklist
@@ -503,10 +504,10 @@ Task tracking fields (required for every task):
   - DoD: ADR approved
   - Validation: Review
   - Dependencies: KRN-001-T03
-  - Evidence: TBD — [docs/architecture/adrs/ADR-0002-event-model-hybrid-envelope-v1.md](../architecture/adrs/ADR-0002-event-model-hybrid-envelope-v1.md)
+  - Evidence: [ADR-0002 (Decision)](../architecture/adrs/ADR-0002-event-model-hybrid-envelope-v1.md#decision)
 
 - **EVT-010-T02** — Event envelope v1 schema
-  - Status: Backlog
+  - Status: In Progress
   - Priority: P0
   - Effort: M
   - Owner: Kernel
@@ -514,6 +515,8 @@ Task tracking fields (required for every task):
   - DoD: Schema + examples published
   - Validation: JSON examples validated
   - Dependencies: KRN-001-T01
+  - Evidence: [docs/kernel/kernel_spec_v1_outline.md (Event envelope v1)](../kernel/kernel_spec_v1_outline.md#41-event-envelope-v1-required-fields)
+  - Evidence: [ADR-0002 (Envelope v1)](../architecture/adrs/ADR-0002-event-model-hybrid-envelope-v1.md#event-envelope-v1-binding)
 
 - **EVT-010-T03** — Idempotency + dedup strategy
   - Status: Backlog
