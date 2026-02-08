@@ -54,6 +54,11 @@ kernel:event_envelope_examples:
 
 web:lint_typecheck_build:
   stage: build
+  variables:
+    # Next.js build imports Prisma client modules during "collect page data".
+    # CI doesn't have an .env file, so provide a non-secret placeholder to
+    # prevent build-time crashes. Runtime deployments should set a real value.
+    DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/portfolio_network?schema=public"
   script:
     - cd apps/web
     - npm ci
