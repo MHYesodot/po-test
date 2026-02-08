@@ -162,6 +162,7 @@ Sprint 0 selection (execute immediately):
 - **EVT-010-T01** (P0, In Progress, Owner: Kernel WG) — Binding decision: Hybrid model
 - **EVT-010-T02** (P0, In Progress, Owner: Kernel) — Event envelope v1 schema
 - **AUTH-020-T01** (P0, In Progress, Owner: Kernel WG) — Permission function definition + glossary
+- **AUTH-020-T05** (P0, In Progress, Owner: Kernel) — PDP API contract
 - **DOC-040-T03** (P0, In Progress, Owner: Platform Foundations) — Governance rules (“docs are architecture”)
 - **DOC-040-T05** (P0, In Progress, Owner: Platform Foundations) — Reference update checklist
 - **CI-050-T01** (P0, In Progress, Owner: Platform Foundations) — Define required commands per package (build/typecheck/lint/test)
@@ -673,7 +674,7 @@ Task tracking fields (required for every task):
   - Dependencies: AUTH-020-T03
 
 - **AUTH-020-T05** — PDP API contract
-  - Status: Backlog
+  - Status: In Progress
   - Priority: P0
   - Effort: M
   - Owner: Kernel
@@ -681,6 +682,8 @@ Task tracking fields (required for every task):
   - DoD: Contract + examples published
   - Validation: Contract test plan
   - Dependencies: EVT-010-T02
+  - Evidence: [docs/kernel/kernel_spec_v1_outline.md (PDP API contract)](../kernel/kernel_spec_v1_outline.md#57-pdp-api-contract-v1)
+  - Evidence: [ADR-0003 (Decision)](../architecture/adrs/ADR-0003-authorization-pdp-pep.md#decision)
 
 - **AUTH-020-T06** — PEP standard (HTTP + jobs)
   - Status: Backlog

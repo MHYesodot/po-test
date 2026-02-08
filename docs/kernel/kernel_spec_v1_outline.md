@@ -307,6 +307,92 @@ Minimal PDP request/response shapes (illustrative):
 }
 ```
 
+## 5.7 PDP API contract (v1)
+
+The PDP is the authoritative decision function for privileged actions.
+
+Contract goals:
+
+- Deterministic authorization decisions.
+- Auditable decisions (correlation + policy ids).
+- Stable interface across layers.
+
+### Request (evaluate)
+
+Required fields:
+
+- `principal`: `{ id, kind }`
+- `action`: kernel action taxonomy value
+- `resource`: `{ kind, type, id }`
+- `scope`: `{ org_id, workspace_id?, artifact_id? }`
+- `correlation_id`
+
+Optional fields:
+
+- `context`: allowlisted context values (ip, ua, device, risk flags, etc.)
+- `causation_id`
+- `request_id` (client-generated id for idempotent retries)
+
+Illustrative request:
+
+```json
+{
+  "principal": { "id": "prn_...", "kind": "human" },
+  "action": "read",
+  "resource": { "kind": "artifact", "type": "git.repo", "id": "art_..." },
+  "scope": { "org_id": "org_...", "workspace_id": "wsp_..." },
+  "context": { "ip": "203.0.113.10", "ua": "..." },
+  "correlation_id": "cor_...",
+  "causation_id": "cmd_...",
+  "request_id": "req_..."
+}
+```
+
+### Response
+
+Required fields:
+
+- `allowed`: boolean
+- `decision_id`: unique id for the decision record
+- `policy_ids`: array of evaluated/selected policy ids (may be empty only for explicit default-deny)
+- `correlation_id`: echoed
+
+Optional fields:
+
+- `reason`: short human-readable string (must not leak secrets)
+- `deny_reason_code`: stable code for clients/tests (`not_authenticated`, `not_member`, `missing_scope`, `policy_denied`, etc.)
+- `obligations`: array of obligations for PEPs (e.g., “log”, “mask_fields”, “rate_limit_tier”)
+- `ttl_ms`: recommended caching TTL for the decision (0 for no-cache)
+
+Illustrative response:
+
+```json
+{
+  "allowed": true,
+  "decision_id": "dec_...",
+  "policy_ids": ["pol_..."],
+  "correlation_id": "cor_...",
+  "reason": "workspace member"
+}
+```
+
+### Error semantics
+
+- Invalid input returns a 4xx error and MUST include `correlation_id`.
+- The PDP MUST fail closed (deny) when it cannot evaluate deterministically.
+
+### Audit requirements (binding)
+
+Every PDP decision MUST be recorded with:
+
+- `decision_id`, `principal_id`, `action`, `resource`, `scope`
+- `allowed`
+- `policy_ids`
+- `correlation_id` (+ `causation_id` when present)
+- `evaluated_at`
+
+Layers MUST attach `decision_id` to privileged actions (logs/traces/events) to prevent bypass.
+
 ## 6) Truth Graph vs Derived Knowledge
 
 ### 6.1 Truth Graph
@@ -337,6 +423,10 @@ Required contracts (v1):
 - **Event Append**: append event envelope; provide idempotency semantics.
 - **Audit Query**: retrieve auditable history for a scope/resource.
 - **Artifact Registry**: resolve artifact references (type/id) and scope.
+
+### 7.1 PDP API contract (v1)
+
+See the binding contract section: [PDP API contract (v1)](#57-pdp-api-contract-v1).
 
 ## 8) Kernel Invariants (Non-negotiable)
 - Ontology cannot drift without governance (ADR + versioning).
