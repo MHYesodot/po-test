@@ -25,6 +25,24 @@ Tickets pack:
 - Storage quarantine: [git-hosting/docs/tickets/160_storage_quarantine.md](../../../../git-hosting/docs/tickets/160_storage_quarantine.md)
 - Repo browsing: [git-hosting/docs/tickets/180_repo_browsing.md](../../../../git-hosting/docs/tickets/180_repo_browsing.md)
 
+- SSH: [git-hosting/docs/tickets/200_ssh.md](../../../../git-hosting/docs/tickets/200_ssh.md)
+- LFS: [git-hosting/docs/tickets/220_lfs.md](../../../../git-hosting/docs/tickets/220_lfs.md)
+- Branch protection: [git-hosting/docs/tickets/300_branch_protection.md](../../../../git-hosting/docs/tickets/300_branch_protection.md)
+- PRs: [git-hosting/docs/tickets/400_prs.md](../../../../git-hosting/docs/tickets/400_prs.md)
+- CI: [git-hosting/docs/tickets/500_ci.md](../../../../git-hosting/docs/tickets/500_ci.md)
+- Issues/boards: [git-hosting/docs/tickets/600_issues_boards.md](../../../../git-hosting/docs/tickets/600_issues_boards.md)
+- Webhooks/integrations: [git-hosting/docs/tickets/700_webhooks_integrations.md](../../../../git-hosting/docs/tickets/700_webhooks_integrations.md)
+- Search/indexing: [git-hosting/docs/tickets/800_search_indexing.md](../../../../git-hosting/docs/tickets/800_search_indexing.md)
+- Compliance/admin: [git-hosting/docs/tickets/900_compliance_admin.md](../../../../git-hosting/docs/tickets/900_compliance_admin.md)
+- Billing/quotas: [git-hosting/docs/tickets/1000_billing_quotas.md](../../../../git-hosting/docs/tickets/1000_billing_quotas.md)
+- Data platform: [git-hosting/docs/tickets/1200_data_platform.md](../../../../git-hosting/docs/tickets/1200_data_platform.md)
+
+Runbooks:
+
+- Cloudflare git edge rules: [git-hosting/docs/runbooks/cloudflare_git_edge_rules.md](../../../../git-hosting/docs/runbooks/cloudflare_git_edge_rules.md)
+- RBAC smoke test: [git-hosting/docs/runbooks/rbac_smoke_test.md](../../../../git-hosting/docs/runbooks/rbac_smoke_test.md)
+- VS Code git credentials: [git-hosting/docs/runbooks/vscode_git_credentials.md](../../../../git-hosting/docs/runbooks/vscode_git_credentials.md)
+
 
 ## Planned migration
 

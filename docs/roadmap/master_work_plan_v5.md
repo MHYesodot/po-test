@@ -770,7 +770,7 @@ Task tracking fields (required for every task):
   - Dependencies: KRN-001-T04
 
 - **DOC-040-T02** — Inventory legacy docs (git-hosting)
-  - Status: Backlog
+  - Status: In Progress
   - Priority: P1
   - Effort: M
   - Owner: Platform
@@ -778,6 +778,7 @@ Task tracking fields (required for every task):
   - DoD: Inventory table completed
   - Validation: Review
   - Dependencies: DOC-040-T01
+  - Evidence: [docs/architecture/docs_topology_migration_plan.md (Seed inventory mapping table)](../architecture/docs_topology_migration_plan.md#seed-inventory-git-hosting-legacy--mapping-table-doc-040-t02)
 
 - **DOC-040-T03** — Governance rules (“docs are architecture”)
   - Status: In Progress
