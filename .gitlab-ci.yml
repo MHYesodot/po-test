@@ -15,13 +15,14 @@ stages:
 default:
   image: node:20-bookworm
   interruptible: true
-  variables:
-    NEXT_TELEMETRY_DISABLED: "1"
-    npm_config_cache: "$CI_PROJECT_DIR/.npm"
   cache:
     key: "npm-${CI_COMMIT_REF_SLUG}"
     paths:
       - .npm/
+
+variables:
+  NEXT_TELEMETRY_DISABLED: "1"
+  npm_config_cache: "$CI_PROJECT_DIR/.npm"
 
 docs:links:
   stage: docs
