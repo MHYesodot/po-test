@@ -943,7 +943,7 @@ Tasks (10)
   - Owner: Platform
   - Dependencies: KRN-001-T06
   - Evidence: [Root .gitignore](../../.gitignore)
-  - Evidence: [GitLab CI hygiene gate](../../.gitlab-ci.yml#L27)
+  - Evidence: [GitLab CI hygiene gate](../../.gitlab-ci.yml)
 
 - **CI-050-T09** — Open Decision: monorepo tooling (npm workspaces/turbo/nx)
   - Status: Backlog
