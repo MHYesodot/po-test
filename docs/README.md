@@ -14,11 +14,11 @@ This `docs/` tree is **platform-owned** documentation. It is intentionally **not
 
 ## Structure
 
-- `docs/kernel/` — kernel laws (ontology, invariants, interfaces)
-- `docs/architecture/` — cross-cutting architecture and ADRs
-- `docs/roadmap/` — execution plans, milestones, sequencing
-- `docs/runbooks/` — operational runbooks (platform-owned)
-- `docs/layers/*/` — layer-specific docs (owned by the layer team)
+- `docs/kernel/` — kernel laws (ontology, invariants, interfaces) ([index](kernel/README.md))
+- `docs/architecture/` — cross-cutting architecture and ADRs ([index](architecture/README.md))
+- `docs/roadmap/` — execution plans, milestones, sequencing ([index](roadmap/README.md))
+- `docs/runbooks/` — operational runbooks (platform-owned) ([index](runbooks/README.md))
+- `docs/layers/*/` — layer-specific docs (owned by the layer team) ([index](layers/README.md))
 
 ## Legacy / existing plans (not lost)
 

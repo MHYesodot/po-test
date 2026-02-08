@@ -92,6 +92,37 @@ Any task marked Done in the master plan should link evidence here (or in the PR)
 
 ---
 
+## 6) Definition of Done (DoD) enforcement via CI
+
+CI enforcement is how we make “Done” mean the same thing across layers.
+
+Minimum enforcement (platform-wide):
+
+- CI MUST run the required commands for the touched package(s).
+- CI MUST run docs reliability checks when `docs/**` changes.
+- CI MUST fail the build on typecheck/lint/build failures.
+
+Recommended enforcement mechanism:
+
+- A required status check named `ci` (or equivalent) on the default branch.
+- Branch protection requiring:
+  - all required checks passing
+  - up-to-date base branch (no stale merges)
+  - at least 1 reviewer for kernel/architecture docs changes
+
+DoD ↔ evidence expectations:
+
+- Any master plan task marked **Done** must link at least one Evidence item:
+  - spec/ADR section link, and
+  - a test/CI run or validation artifact (logs, screenshots, JSON validation output)
+
+Local equivalence:
+
+- CI commands must be runnable locally (no hidden CI-only steps).
+- If a command is too slow for local use, it must have a documented fast subset.
+
+---
+
 ## References
 
 - Master plan: [docs/roadmap/master_work_plan_v5.md](master_work_plan_v5.md)

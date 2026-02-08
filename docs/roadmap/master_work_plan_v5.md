@@ -166,6 +166,8 @@ Sprint 0 selection (execute immediately):
 - **DOC-040-T03** (P0, In Progress, Owner: Platform Foundations) — Governance rules (“docs are architecture”)
 - **DOC-040-T05** (P0, In Progress, Owner: Platform Foundations) — Reference update checklist
 - **CI-050-T01** (P0, In Progress, Owner: Platform Foundations) — Define required commands per package (build/typecheck/lint/test)
+- **DOC-040-T04** (P0, In Progress, Owner: Platform) — Create indexes and navigation
+- **CI-050-T10** (P0, In Progress, Owner: Platform) — Definition of Done enforcement via CI
 
 Exit criteria:
 - Kernel invariants and boundaries are written and reviewed.
@@ -800,7 +802,7 @@ Task tracking fields (required for every task):
   - Evidence: [docs/architecture/docs_governance.md](../architecture/docs_governance.md)
 
 - **DOC-040-T04** — Create indexes and navigation
-  - Status: Backlog
+  - Status: In Progress
   - Priority: P0
   - Effort: S
   - Owner: Platform
@@ -808,6 +810,12 @@ Task tracking fields (required for every task):
   - DoD: Navigation passes “find it fast” check
   - Validation: Manual navigation test
   - Dependencies: DOC-040-T01
+  - Evidence: [docs/README.md](../README.md)
+  - Evidence: [docs/kernel/README.md](../kernel/README.md)
+  - Evidence: [docs/architecture/README.md](../architecture/README.md)
+  - Evidence: [docs/roadmap/README.md](../roadmap/README.md)
+  - Evidence: [docs/layers/README.md](../layers/README.md)
+  - Evidence: [docs/runbooks/README.md](../runbooks/README.md)
 
 - **DOC-040-T05** — Reference update checklist
   - Status: In Progress
@@ -934,11 +942,12 @@ Tasks (10)
   - Dependencies: CI-050-T01
 
 - **CI-050-T10** — Document “Definition of Done” enforcement via CI
-  - Status: Backlog
+  - Status: In Progress
   - Priority: P0
   - Effort: S
   - Owner: Platform
   - Dependencies: KRN-001-T06, CI-050-T01
+  - Evidence: [docs/roadmap/ci_baseline_gates.md (DoD enforcement)](ci_baseline_gates.md#6-definition-of-done-dod-enforcement-via-ci)
 
 For each CI task:
 - AC: Gate is explicitly defined and reproducible
