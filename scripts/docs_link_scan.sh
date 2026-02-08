@@ -37,6 +37,7 @@ IGNORED_EXTS = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp")
 missing = []
 warn_deep_legacy = []
 legacy_index = os.path.normpath(os.path.join(docs_dir, "layers", "git-hosting", "legacy_plans_index.md"))
+topology_plan = os.path.normpath(os.path.join(docs_dir, "architecture", "docs_topology_migration_plan.md"))
 
 for dirpath, _, filenames in os.walk(docs_dir):
     for fn in filenames:
@@ -50,7 +51,10 @@ for dirpath, _, filenames in os.walk(docs_dir):
             sys.exit(2)
 
         # Warn if platform docs deep-link into legacy docs (prefer via legacy index)
-        if os.path.normpath(path) != legacy_index and "git-hosting/docs/" in text:
+        norm_path = os.path.normpath(path)
+        is_layer_doc = os.path.normpath(os.path.join(docs_dir, "layers")) in norm_path
+        is_allowed = norm_path in (legacy_index, topology_plan) or is_layer_doc
+        if not is_allowed and "git-hosting/docs/" in text:
             warn_deep_legacy.append(path)
 
         for raw_target in md_link.findall(text):

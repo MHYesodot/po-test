@@ -607,7 +607,7 @@ Task tracking fields (required for every task):
 
 #### Existing Documentation
 - ADR-0003: [docs/architecture/adrs/ADR-0003-authorization-pdp-pep.md](../architecture/adrs/ADR-0003-authorization-pdp-pep.md)
-- Git-hosting RBAC progress tracker: [git-hosting/docs/08_progress_tracker.md](../../git-hosting/docs/08_progress_tracker.md)
+- Git-hosting legacy plans index (authoritative during migration): [docs/layers/git-hosting/legacy_plans_index.md](../layers/git-hosting/legacy_plans_index.md)
 
 #### 1) Scope & boundaries
 - Formalize permissions. Central PDP contract. Distributed PEP enforcement points.
@@ -747,7 +747,7 @@ Task tracking fields (required for every task):
 - Preserve legacy docs in current locations until explicit migration execution.
 
 #### 2) Assumptions
-- Current plans exist under `git-hosting/docs/*` and must not be lost.
+- Current layer execution plans exist in the git-hosting legacy docs; do not lose them.
 
 #### 3) Non-goals
 - Mass rewrite of all documents.
@@ -854,7 +854,7 @@ Task tracking fields (required for every task):
 - Risk Level: Medium
 
 #### Existing Documentation
-- Git-hosting CI ticket pack: [git-hosting/docs/tickets/500_ci.md](../../git-hosting/docs/tickets/500_ci.md)
+- Git-hosting legacy plans index (layer CI details): [docs/layers/git-hosting/legacy_plans_index.md](../layers/git-hosting/legacy_plans_index.md)
 - Root README dev flow: [README.md](../../README.md)
 
 Scope: Define required CI gates and conformance checks for each layer.
@@ -949,7 +949,7 @@ For each CI task:
 - Risk Level: Medium
 
 #### Existing Documentation
-- Git-hosting progress tracker (audit/logging items): [git-hosting/docs/08_progress_tracker.md](../../git-hosting/docs/08_progress_tracker.md)
+- Git-hosting legacy plans index (audit/logging items): [docs/layers/git-hosting/legacy_plans_index.md](../layers/git-hosting/legacy_plans_index.md)
 
 Tasks (10)
 
@@ -1035,7 +1035,7 @@ Tasks (10)
 
 #### Existing Documentation
 - Deployment notes: [DEPLOY.md](../../DEPLOY.md)
-- Git-hosting compliance/admin ticket: [git-hosting/docs/tickets/900_compliance_admin.md](../../git-hosting/docs/tickets/900_compliance_admin.md)
+- Git-hosting legacy plans index (compliance/admin ticket pack): [docs/layers/git-hosting/legacy_plans_index.md](../layers/git-hosting/legacy_plans_index.md)
 
 Tasks (10)
 
@@ -1120,7 +1120,7 @@ Tasks (10)
 - Risk Level: High
 
 #### Existing Documentation
-- Git-hosting integrations ticket: [git-hosting/docs/tickets/700_webhooks_integrations.md](../../git-hosting/docs/tickets/700_webhooks_integrations.md)
+- Git-hosting legacy plans index (integrations ticket pack): [docs/layers/git-hosting/legacy_plans_index.md](../layers/git-hosting/legacy_plans_index.md)
 
 Tasks (10)
 
@@ -1206,9 +1206,7 @@ Tasks (10)
 
 #### Existing Documentation
 - Git-hosting overview: [git-hosting/README.md](../../git-hosting/README.md)
-- Git-hosting execution tracker: [git-hosting/docs/08_progress_tracker.md](../../git-hosting/docs/08_progress_tracker.md)
-- Git HTTPS GA ticket: [git-hosting/docs/tickets/100_git_https_ga.md](../../git-hosting/docs/tickets/100_git_https_ga.md)
-- Repo browsing ticket: [git-hosting/docs/tickets/180_repo_browsing.md](../../git-hosting/docs/tickets/180_repo_browsing.md)
+- Git-hosting legacy plans index (execution tracker + ticket pack): [docs/layers/git-hosting/legacy_plans_index.md](../layers/git-hosting/legacy_plans_index.md)
 
 Tasks (10)
 
