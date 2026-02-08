@@ -1,0 +1,87 @@
+# README & DX Reliability Audit (Draft)
+
+Status: DRAFT
+
+Purpose: Evaluate documentation trustworthiness and define a “Guaranteed Working Quickstart” contract.
+
+---
+
+## Reliability score table (initial)
+
+Scores: 1 (low) → 5 (high)
+
+| Dimension | Score | Notes |
+|---|---:|---|
+| Architecture accuracy | 4 | Root README is broadly truthful about layers and infra |
+| Onboarding reliability | 3 | One-command dev exists; depends on local env and Docker assumptions |
+| Operational maturity signaling | 2 | Deploy doc is honest but incomplete for real production readiness |
+| Dev vs prod separation | 3 | Present but needs explicit matrices and guarantees |
+| Trust signals (tests/CI) | 2 | CI gates and “must pass” validation need formalization |
+
+## Findings
+
+- Current docs are architecturally honest but operationally incomplete.
+- Biggest doc risk is topology/ownership: platform plans historically live inside git-hosting docs.
+
+---
+
+## “Guaranteed Working Quickstart” spec
+
+### Contract
+If prerequisites are satisfied, running the quickstart must produce:
+- Web reachable
+- Realtime health endpoint reachable
+- Git-hosting services health endpoints reachable (when git-hosting is enabled)
+
+### Prerequisites (must be explicit)
+- Docker installed and running
+- Node.js installed (version range defined)
+- Ports available (documented list)
+
+### Steps
+1) Start dev stack
+- `bash scripts/dev.sh`
+
+2) Verify
+- `bash scripts/status.sh`
+
+3) URLs
+- `bash scripts/urls.sh`
+
+### Validation checklist (manual)
+- Load `http://localhost:3000`
+- Confirm realtime health endpoint
+- Confirm git-hosting health endpoints when enabled
+
+### Known failure modes (must be documented)
+- Port conflicts
+- Docker not running
+- Missing env vars
+- Prisma migration failures
+
+---
+
+## Dev vs Prod separation plan (documentation)
+
+- Create an explicit env var matrix:
+  - dev defaults
+  - prod required
+  - prod optional
+- Separate:
+  - local docker-compose workflows
+  - production compose workflows
+- Add production maturity disclaimer aligned to operational reality.
+
+---
+
+## CI baseline plan (documentation)
+
+Minimum required checks per layer:
+- Build
+- Typecheck
+- Lint
+- Smoke tests (health endpoints)
+- Contract checks (event schema + auth golden cases)
+
+Definition of Done (DoD) policy:
+- No task is “done” until build/tests pass and manual behavior matches expected.
