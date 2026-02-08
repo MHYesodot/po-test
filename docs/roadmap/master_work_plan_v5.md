@@ -999,11 +999,13 @@ Tasks (10)
   - Evidence: Edge header propagation: [apps/web/src/middleware.ts](../../apps/web/src/middleware.ts)
 
 - **OBS-060-T03** — Minimal metrics set (requests/errors/latency)
-  - Status: Backlog
+  - Status: Done
   - Priority: P1
   - Effort: M
   - Owner: Platform
   - Dependencies: OBS-060-T01
+  - Evidence: [docs/architecture/observability_metrics_baseline_v0.md](../architecture/observability_metrics_baseline_v0.md)
+  - Evidence: Realtime emits duration + status in JSON logs: [apps/realtime/src/server.ts](../../apps/realtime/src/server.ts)
 
 - **OBS-060-T04** — Trace posture decision (Open Decision)
   - Status: Backlog

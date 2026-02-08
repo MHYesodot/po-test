@@ -2,6 +2,36 @@ import http from "node:http";
 import crypto from "node:crypto";
 import { WebSocket, WebSocketServer } from "ws";
 
+type LogLevel = "debug" | "info" | "warn" | "error";
+
+function getEnv(): "dev" | "staging" | "prod" | "ci" {
+  if (process.env.CI) return "ci";
+  if (process.env.NODE_ENV === "production") return "prod";
+  if (process.env.NODE_ENV === "staging") return "staging";
+  return "dev";
+}
+
+function log(level: LogLevel, msg: string, extra?: Record<string, unknown>) {
+  const entry: Record<string, unknown> = {
+    ts: new Date().toISOString(),
+    level,
+    service: "realtime",
+    env: getEnv(),
+    msg,
+    ...extra,
+  };
+
+  // eslint-disable-next-line no-console
+  console.log(JSON.stringify(entry));
+}
+
+function getOrCreateCorrelationId(req: http.IncomingMessage): string {
+  const header = req.headers["x-correlation-id"] ?? req.headers["x-request-id"];
+  const raw = Array.isArray(header) ? header[0] : header;
+  if (raw && raw.trim().length > 0) return raw.trim();
+  return crypto.randomUUID();
+}
+
 type AuthPayload = {
   userId: string;
   exp: number;
@@ -85,18 +115,33 @@ function verifyToken(token: string): { ok: true; userId: string } | { ok: false 
 type Conn = {
   ws: import("ws").WebSocket;
   userId: string;
+  correlationId?: string;
 };
 
 const server = http.createServer(async (req, res) => {
+  const start = process.hrtime.bigint();
+  const correlationId = getOrCreateCorrelationId(req);
+  res.setHeader("x-correlation-id", correlationId);
+
   if (!req.url) {
     res.statusCode = 400;
     res.end("Bad request");
+    const durationMs = Number(process.hrtime.bigint() - start) / 1_000_000;
+    log("warn", "request complete", {
+      correlation_id: correlationId,
+      http: { method: req.method ?? "", path: "", status: 400, duration_ms: Math.round(durationMs) },
+    });
     return;
   }
 
   if (req.method === "GET" && req.url === "/health") {
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify({ ok: true }));
+    const durationMs = Number(process.hrtime.bigint() - start) / 1_000_000;
+    log("info", "request complete", {
+      correlation_id: correlationId,
+      http: { method: "GET", path: "/health", status: 200, duration_ms: Math.round(durationMs) },
+    });
     return;
   }
 
@@ -106,6 +151,12 @@ const server = http.createServer(async (req, res) => {
     if (!PUBLISH_SECRET || auth !== expected) {
       res.statusCode = 401;
       res.end("Unauthorized");
+      const durationMs = Number(process.hrtime.bigint() - start) / 1_000_000;
+      log("warn", "request complete", {
+        correlation_id: correlationId,
+        event: "publish.unauthorized",
+        http: { method: "POST", path: "/publish", status: 401, duration_ms: Math.round(durationMs) },
+      });
       return;
     }
 
@@ -119,6 +170,12 @@ const server = http.createServer(async (req, res) => {
     } catch {
       res.statusCode = 400;
       res.end("Invalid JSON");
+      const durationMs = Number(process.hrtime.bigint() - start) / 1_000_000;
+      log("warn", "request complete", {
+        correlation_id: correlationId,
+        event: "publish.invalid_json",
+        http: { method: "POST", path: "/publish", status: 400, duration_ms: Math.round(durationMs) },
+      });
       return;
     }
 
@@ -143,11 +200,25 @@ const server = http.createServer(async (req, res) => {
 
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify({ ok: true, delivered }));
+    const durationMs = Number(process.hrtime.bigint() - start) / 1_000_000;
+    log("info", "request complete", {
+      correlation_id: correlationId,
+      event: "publish.delivered",
+      http: { method: "POST", path: "/publish", status: 200, duration_ms: Math.round(durationMs) },
+      delivered,
+      kind: body.kind,
+    });
     return;
   }
 
   res.statusCode = 404;
   res.end("Not found");
+
+  const durationMs = Number(process.hrtime.bigint() - start) / 1_000_000;
+  log("info", "request complete", {
+    correlation_id: correlationId,
+    http: { method: req.method ?? "", path: req.url, status: 404, duration_ms: Math.round(durationMs) },
+  });
 });
 
 const wss = new WebSocketServer({ server, path: "/ws" });
@@ -157,6 +228,8 @@ const connections = new Map<string, Conn>();
 wss.on("connection", (ws) => {
   const id = crypto.randomUUID();
   let authedUserId: string | null = null;
+
+  log("info", "ws connection opened", { connection_id: id });
 
   const authTimeout = setTimeout(() => {
     try {
@@ -183,6 +256,7 @@ wss.on("connection", (ws) => {
         (msg as { type?: unknown }).type !== "auth" ||
         typeof (msg as { token?: unknown }).token !== "string"
       ) {
+        log("warn", "ws auth failed", { connection_id: id, reason: "invalid_format" });
         try {
           ws.close(4002, "Unauthorized");
         } catch {
@@ -194,6 +268,7 @@ wss.on("connection", (ws) => {
       const token = (msg as { token: string }).token;
       const verified = verifyToken(token);
       if (!verified.ok) {
+        log("warn", "ws auth failed", { connection_id: id, reason: "invalid_token" });
         try {
           ws.close(4002, "Unauthorized");
         } catch {
@@ -202,10 +277,21 @@ wss.on("connection", (ws) => {
         return;
       }
 
+      const providedCorrelationId =
+        typeof (msg as { correlation_id?: unknown }).correlation_id === "string"
+          ? ((msg as { correlation_id: string }).correlation_id.trim() || undefined)
+          : undefined;
+
       authedUserId = verified.userId;
-      connections.set(id, { ws, userId: authedUserId });
+      connections.set(id, { ws, userId: authedUserId, correlationId: providedCorrelationId });
       clearTimeout(authTimeout);
       ws.send(JSON.stringify({ type: "ready" }));
+
+      log("info", "ws auth ok", {
+        connection_id: id,
+        correlation_id: providedCorrelationId,
+        user_id: authedUserId,
+      });
       return;
     }
   });
@@ -213,10 +299,10 @@ wss.on("connection", (ws) => {
   ws.on("close", () => {
     clearTimeout(authTimeout);
     connections.delete(id);
+    log("info", "ws connection closed", { connection_id: id, user_id: authedUserId });
   });
 });
 
 server.listen(PORT, () => {
-  // eslint-disable-next-line no-console
-  console.log(`[realtime] listening on :${PORT}`);
+  log("info", "listening", { port: PORT });
 });
