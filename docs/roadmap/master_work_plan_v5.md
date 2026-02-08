@@ -368,7 +368,7 @@ Task tracking fields (required for every task):
   - DoD: Reviewed + approved; version tag `v1.0-draft`
   - Validation: Doc review checklist
   - Dependencies: None
-  - Evidence: TBD — [docs/kernel/kernel_spec_v1_outline.md](../kernel/kernel_spec_v1_outline.md)
+  - Evidence: [docs/kernel/kernel_spec_v1_outline.md (Kernel Ontology)](../kernel/kernel_spec_v1_outline.md#3-kernel-ontology-entity-set)
   - Notes: Prevent repo/doc/task creep into kernel
 
 - **KRN-001-T02** — Define kernel interfaces (contract list)
@@ -390,7 +390,7 @@ Task tracking fields (required for every task):
   - DoD: Signed-off section
   - Validation: Review
   - Dependencies: KRN-001-T01
-  - Evidence: TBD — [docs/kernel/kernel_spec_v1_outline.md](../kernel/kernel_spec_v1_outline.md)
+  - Evidence: [docs/kernel/kernel_spec_v1_outline.md (Kernel Invariants)](../kernel/kernel_spec_v1_outline.md#8-kernel-invariants-non-negotiable)
 
 - **KRN-001-T04** — Governance rules (ADR + versioning + review gates)
   - Status: Backlog
@@ -421,7 +421,7 @@ Task tracking fields (required for every task):
   - DoD: Adopted as required review step
   - Validation: Review checklist applied to 3 sample changes
   - Dependencies: KRN-001-T02, KRN-001-T03
-  - Evidence: TBD — [docs/kernel/kernel_spec_v1_outline.md](../kernel/kernel_spec_v1_outline.md)
+  - Evidence: [docs/kernel/kernel_spec_v1_outline.md (Conformance checklist)](../kernel/kernel_spec_v1_outline.md#92-conformance-checklist-for-layer-prs)
 
 - **KRN-001-T07** — Open Decisions register
   - Status: Backlog
@@ -635,7 +635,7 @@ Task tracking fields (required for every task):
   - DoD: Spec section approved
   - Validation: Example cases
   - Dependencies: KRN-001-T01
-  - Evidence: TBD — [docs/kernel/kernel_spec_v1_outline.md](../kernel/kernel_spec_v1_outline.md)
+  - Evidence: [docs/kernel/kernel_spec_v1_outline.md (Permission function)](../kernel/kernel_spec_v1_outline.md#51-permission-function)
 
 - **AUTH-020-T02** — Action taxonomy v1 (kernel-level)
   - Status: Backlog

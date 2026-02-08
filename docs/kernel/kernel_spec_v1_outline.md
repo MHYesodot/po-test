@@ -2,8 +2,18 @@
 
 Status: DRAFT (review-ready target)
 
+Spec Version: v1.0-draft
+Last updated: 2026-02-08
+Owners: Kernel WG
+
 This is the platform kernel specification. The kernel must remain minimal and governed.
 Layers attach as drivers via kernel contracts; they must not bypass kernel invariants.
+
+## Review / Signoff
+
+- Reviewers: TBD
+- Decision: Pending
+- Notes: This spec is intended to satisfy Sprint 0 kernel governance tasks.
 
 ---
 
