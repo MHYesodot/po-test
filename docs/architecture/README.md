@@ -12,3 +12,5 @@ Related:
 
 - Kernel Spec v1: [docs/kernel/kernel_spec_v1_outline.md](../kernel/kernel_spec_v1_outline.md)
 - Master plan: [docs/roadmap/master_work_plan_v5.md](../roadmap/master_work_plan_v5.md)
+- Observability (structured logs): [docs/architecture/observability_structured_logging_standard_v0.md](observability_structured_logging_standard_v0.md)
+- Observability (correlation ids): [docs/architecture/observability_correlation_id_standard_v0.md](observability_correlation_id_standard_v0.md)

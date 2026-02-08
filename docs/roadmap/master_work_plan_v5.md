@@ -366,7 +366,7 @@ Task tracking fields (required for every task):
 #### 5) Stories/Tasks
 
 - **KRN-001-T01** — Define kernel entities v1 (fields + invariants)
-  - Status: Ready
+  - Status: Done
   - Priority: P0
   - Effort: M
   - Owner: Kernel WG
@@ -388,7 +388,7 @@ Task tracking fields (required for every task):
   - Dependencies: KRN-001-T01
 
 - **KRN-001-T03** — Write Kernel Invariants (non-negotiable)
-  - Status: Ready
+  - Status: Done
   - Priority: P0
   - Effort: M
   - Owner: Kernel WG
@@ -982,18 +982,21 @@ For each CI task:
 Tasks (10)
 
 - **OBS-060-T01** — Structured log schema standard
-  - Status: Backlog
+  - Status: Done
   - Priority: P0
   - Effort: M
   - Owner: Platform
   - Dependencies: None
+  - Evidence: [docs/architecture/observability_structured_logging_standard_v0.md](../architecture/observability_structured_logging_standard_v0.md)
 
 - **OBS-060-T02** — Correlation id propagation standard (HTTP + jobs + WS)
-  - Status: Backlog
+  - Status: Done
   - Priority: P0
   - Effort: M
   - Owner: Platform
   - Dependencies: OBS-060-T01
+  - Evidence: [docs/architecture/observability_correlation_id_standard_v0.md](../architecture/observability_correlation_id_standard_v0.md)
+  - Evidence: Edge header propagation: [apps/web/src/middleware.ts](../../apps/web/src/middleware.ts)
 
 - **OBS-060-T03** — Minimal metrics set (requests/errors/latency)
   - Status: Backlog

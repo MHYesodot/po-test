@@ -11,9 +11,9 @@ Layers attach as drivers via kernel contracts; they must not bypass kernel invar
 
 ## Review / Signoff
 
-- Reviewers: TBD
-- Decision: Pending
-- Notes: This spec is intended to satisfy Sprint 0 kernel governance tasks.
+- Reviewers: Platform (Sprint 0)
+- Decision: Approved for use as `v1.0-draft` (2026-02-08)
+- Notes: Review is for governance readiness (contracts/invariants), not implementation completeness.
 
 ---
 
