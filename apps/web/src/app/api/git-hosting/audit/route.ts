@@ -4,6 +4,8 @@ import { z } from "zod";
 
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getOrCreateCorrelationIdFromRequest } from "@/lib/observability/correlation";
+import { logJson, serializeError } from "@/lib/observability/logger";
 
 export const runtime = "nodejs";
 
@@ -32,30 +34,47 @@ const querySchema = z.object({
 });
 
 export async function GET(req: Request) {
+  const startMs = Date.now();
+  const correlationId = getOrCreateCorrelationIdFromRequest(req);
+  const reqUrl = new URL(req.url);
+  const respond = (payload: unknown, status: number) => {
+    logJson("info", "http.api", {
+      correlationId,
+      method: "GET",
+      path: reqUrl.pathname,
+      status,
+      durationMs: Date.now() - startMs,
+    });
+    const res = NextResponse.json(payload, { status });
+    res.headers.set("x-correlation-id", correlationId);
+    return res;
+  };
+
+  try {
   const session = await getServerSession(authOptions);
   const email = session?.user?.email;
   if (!email) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+    return respond({ error: "unauthorized" }, 401);
   }
 
   const me = await prisma.user.findUnique({ where: { email }, select: { id: true } });
   if (!me) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+    return respond({ error: "unauthorized" }, 401);
   }
 
   const apiKey = getInternalApiKey();
   if (!apiKey) {
-    return NextResponse.json({ error: "missing_config" }, { status: 500 });
+    return respond({ error: "missing_config" }, 500);
   }
 
-  const { searchParams } = new URL(req.url);
+  const { searchParams } = reqUrl;
   const parsed = querySchema.safeParse({
     limit: searchParams.get("limit") ?? undefined,
     cursor: searchParams.get("cursor") ?? undefined,
     action: searchParams.get("action") ?? undefined,
   });
   if (!parsed.success) {
-    return NextResponse.json({ error: "invalid_request" }, { status: 400 });
+    return respond({ error: "invalid_request" }, 400);
   }
 
   const url = new URL("/audit", getGhAuthBaseUrl());
@@ -76,24 +95,43 @@ export async function GET(req: Request) {
       cache: "no-store",
     });
   } catch (err) {
-    return NextResponse.json(
+    logJson("error", "http.api_error", {
+      correlationId,
+      method: "GET",
+      path: reqUrl.pathname,
+      status: 502,
+      durationMs: Date.now() - startMs,
+      error: serializeError(err),
+    });
+    return respond(
       {
         error: "upstream_unreachable",
         baseUrl: getGhAuthBaseUrl(),
         details: err instanceof Error ? err.message : String(err),
       },
-      { status: 502 },
+      502,
     );
   }
 
   const text = await res.text();
   if (!res.ok) {
-    return NextResponse.json({ error: "upstream_error", details: text }, { status: 502 });
+    return respond({ error: "upstream_error", details: text }, 502);
   }
 
   try {
-    return NextResponse.json(JSON.parse(text));
+    return respond(JSON.parse(text), 200);
   } catch {
-    return NextResponse.json({ error: "upstream_invalid_json" }, { status: 502 });
+    return respond({ error: "upstream_invalid_json" }, 502);
+  }
+  } catch (err: unknown) {
+    logJson("error", "http.api_error", {
+      correlationId,
+      method: "GET",
+      path: reqUrl.pathname,
+      status: 500,
+      durationMs: Date.now() - startMs,
+      error: serializeError(err),
+    });
+    return respond({ error: "audit_failed" }, 500);
   }
 }

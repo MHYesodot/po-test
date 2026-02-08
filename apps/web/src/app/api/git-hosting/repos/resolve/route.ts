@@ -4,6 +4,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getGitHostingMetadataBaseUrl, type GhRepo } from "@/lib/gitHosting";
+import { getOrCreateCorrelationIdFromRequest } from "@/lib/observability/correlation";
+import { logJson, serializeError } from "@/lib/observability/logger";
 
 export const runtime = "nodejs";
 
@@ -60,22 +62,38 @@ async function userHasAnyGrant(userId: string, repoId: string): Promise<boolean>
 }
 
 export async function GET(req: Request) {
+  const startMs = Date.now();
+  const correlationId = getOrCreateCorrelationIdFromRequest(req);
   const url = new URL(req.url);
+  const respond = (payload: unknown, status: number) => {
+    logJson("info", "http.api", {
+      correlationId,
+      method: "GET",
+      path: url.pathname,
+      status,
+      durationMs: Date.now() - startMs,
+    });
+    const res = NextResponse.json(payload, { status });
+    res.headers.set("x-correlation-id", correlationId);
+    return res;
+  };
+
+  try {
   const owner = (url.searchParams.get("owner") ?? "").trim();
   const name = (url.searchParams.get("name") ?? "").trim();
   if (!owner || !name) {
-    return NextResponse.json({ error: "invalid_request" }, { status: 400 });
+    return respond({ error: "invalid_request" }, 400);
   }
 
   const session = await getServerSession(authOptions);
   const email = session?.user?.email;
   if (!email) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+    return respond({ error: "unauthorized" }, 401);
   }
 
   const me = await prisma.user.findUnique({ where: { email }, select: { id: true } });
   if (!me) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+    return respond({ error: "unauthorized" }, 401);
   }
 
   const ownerUser = await prisma.user.findUnique({
@@ -83,30 +101,44 @@ export async function GET(req: Request) {
     select: { id: true, username: true },
   });
   if (!ownerUser) {
-    return NextResponse.json({ error: "not_found" }, { status: 404 });
+    return respond({ error: "not_found" }, 404);
   }
 
   const repos = await fetchReposForOwner(ownerUser.id);
   const repo = repos.find((r) => r?.name === name) ?? null;
   if (!repo) {
-    return NextResponse.json({ error: "not_found" }, { status: 404 });
+    return respond({ error: "not_found" }, 404);
   }
 
   const allowed = repo.ownerId === me.id || (await userHasAnyGrant(me.id, repo.id));
   if (!allowed) {
-    return NextResponse.json({ error: "forbidden" }, { status: 403 });
+    return respond({ error: "forbidden" }, 403);
   }
 
-  return NextResponse.json({
-    repo: {
-      id: repo.id,
-      name: repo.name,
-      visibility: repo.visibility,
-      ownerId: repo.ownerId,
-      ownerHandle: repo.ownerHandle ?? owner,
-      archivedAt: repo.archivedAt ?? null,
-      deletedAt: repo.deletedAt ?? null,
-      defaultBranch: repo.defaultBranch,
+  return respond(
+    {
+      repo: {
+        id: repo.id,
+        name: repo.name,
+        visibility: repo.visibility,
+        ownerId: repo.ownerId,
+        ownerHandle: repo.ownerHandle ?? owner,
+        archivedAt: repo.archivedAt ?? null,
+        deletedAt: repo.deletedAt ?? null,
+        defaultBranch: repo.defaultBranch,
+      },
     },
-  });
+    200,
+  );
+  } catch (err: unknown) {
+    logJson("error", "http.api_error", {
+      correlationId,
+      method: "GET",
+      path: url.pathname,
+      status: 500,
+      durationMs: Date.now() - startMs,
+      error: serializeError(err),
+    });
+    return respond({ error: "resolve_failed" }, 500);
+  }
 }
