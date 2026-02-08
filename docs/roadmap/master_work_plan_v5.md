@@ -157,6 +157,7 @@ Sprint 0 selection (execute immediately):
 
 - **KRN-001-T01** (P0, In Progress, Owner: Kernel WG) — Define kernel entities v1 (fields + invariants)
 - **KRN-001-T03** (P0, In Progress, Owner: Kernel WG) — Write Kernel Invariants (non-negotiable)
+- **KRN-001-T05** (P0, In Progress, Owner: Kernel) — Kernel excludes list + boundary matrix
 - **KRN-001-T06** (P0, In Progress, Owner: Platform Foundations) — “Conformance checklist” for layer PRs
 - **EVT-010-T01** (P0, In Progress, Owner: Kernel WG) — Binding decision: Hybrid model
 - **EVT-010-T02** (P0, In Progress, Owner: Kernel) — Event envelope v1 schema
@@ -404,7 +405,7 @@ Task tracking fields (required for every task):
   - Dependencies: KRN-001-T03
 
 - **KRN-001-T05** — Kernel excludes list + boundary matrix
-  - Status: Backlog
+  - Status: In Progress
   - Priority: P0
   - Effort: M
   - Owner: Kernel
@@ -412,6 +413,7 @@ Task tracking fields (required for every task):
   - DoD: Boundary matrix published
   - Validation: Review
   - Dependencies: KRN-001-T01
+  - Evidence: [docs/kernel/kernel_spec_v1_outline.md (Boundary matrix)](../kernel/kernel_spec_v1_outline.md#22-kernel-excludes-list--boundary-matrix-binding)
 
 - **KRN-001-T06** — “Conformance checklist” for layer PRs
   - Status: In Progress

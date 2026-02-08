@@ -38,6 +38,51 @@ Layers attach as drivers via kernel contracts; they must not bypass kernel invar
 
 If something is not required for cross-layer synchronization, authorization, auditability, or deterministic truth, it is not kernel.
 
+## 2.2 Kernel excludes list + boundary matrix (binding)
+
+This section is the enforcement tool against kernel creep. If a concept is excluded here, it MUST NOT become a kernel entity or kernel contract without:
+- a new ADR
+- versioning + migration rules
+- conformance checklist updates
+
+### 2.2.1 Excludes list (non-negotiable)
+
+The following concepts are layer-owned domains and are excluded from kernel ontology:
+
+- Git hosting: repository, branch, commit, tag, pull request/merge request, review, pipeline
+- PM/Work: issue, task, project, sprint, backlog item
+- Deploy: environment, release, deployment, rollout
+- Comms: meeting, transcript, message, comment thread
+- IDE: editor state, workspace UI state, cursor/selection
+- Social: reaction, follow graph, feed ranking
+
+Kernel MAY reference these only indirectly via `Artifact` (`artifact_type` + `artifact_id`) and via events for audit/integration.
+
+### 2.2.2 Boundary matrix (where does it live?)
+
+| Concern / responsibility | Kernel | Layer (domain) |
+|---|---:|---:|
+| Identity primitives (Principal/Org/Workspace) | ✅ | ❌ |
+| Generic resource pointer (`Artifact`) | ✅ | ❌ |
+| Domain entities (repo/PR/issue/deploy/meeting/etc) | ❌ | ✅ |
+| Authorization *shape* (permission function inputs/outputs) | ✅ | ❌ |
+| Authorization *policy semantics* (RBAC/ABAC specifics, roles, rules) | ❌ (governed interface only) | ✅ (policy authoring + mapping) |
+| Event envelope contract (v1 fields + compatibility rules) | ✅ | ❌ |
+| Domain event semantics (what payload means) | ❌ | ✅ |
+| Durable auditability requirements (what must be reconstructable) | ✅ | ❌ |
+| UI/UX requirements | ❌ | ✅ |
+
+### 2.2.3 Allowed kernel interactions with excluded domains
+
+Kernel is allowed to:
+- authorize access to domain artifacts using the `Artifact` abstraction
+- require auditable events for kernel-relevant mutations
+- define envelope and scope requirements for events
+
+Kernel is NOT allowed to:
+- define domain-specific invariants (e.g., “PR must have approvals”, “deploy has stages”)
+- interpret `artifact_type` semantics
+
 ## 3) Kernel Ontology (Entity Set)
 
 Kernel entity set is intentionally small:
