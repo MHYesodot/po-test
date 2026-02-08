@@ -244,6 +244,10 @@ Minimal JSON example (illustrative):
 }
 ```
 
+Canonical examples (validated in CI):
+
+- [docs/kernel/event_envelope_v1_examples.json](event_envelope_v1_examples.json)
+
 ### 4.2 Immutability rules
 - Events cannot be deleted or altered except via explicit redaction policy (new event).
 

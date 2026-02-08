@@ -512,16 +512,18 @@ Task tracking fields (required for every task):
   - Evidence: [ADR-0002 (Decision)](../architecture/adrs/ADR-0002-event-model-hybrid-envelope-v1.md#decision)
 
 - **EVT-010-T02** — Event envelope v1 schema
-  - Status: In Progress
+  - Status: Done
   - Priority: P0
   - Effort: M
   - Owner: Kernel
   - AC: Includes id, type, version, principal, workspace, timestamps, correlation/causation
   - DoD: Schema + examples published
-  - Validation: JSON examples validated
+  - Validation: JSON examples validated in CI (`kernel:event_envelope_examples`)
   - Dependencies: KRN-001-T01
   - Evidence: [docs/kernel/kernel_spec_v1_outline.md (Event envelope v1)](../kernel/kernel_spec_v1_outline.md#41-event-envelope-v1-required-fields)
   - Evidence: [ADR-0002 (Envelope v1)](../architecture/adrs/ADR-0002-event-model-hybrid-envelope-v1.md#event-envelope-v1-binding)
+  - Evidence: [docs/kernel/event_envelope_v1_examples.json](../kernel/event_envelope_v1_examples.json)
+  - Evidence: [scripts/event_envelope_validate.py](../../scripts/event_envelope_validate.py)
 
 - **EVT-010-T03** — Idempotency + dedup strategy
   - Status: Backlog

@@ -38,6 +38,19 @@ docs:links:
         - .gitlab-ci.yml
     - when: on_success
 
+kernel:event_envelope_examples:
+  stage: docs
+  image: python:3.12-slim
+  script:
+    - python3 ./scripts/event_envelope_validate.py
+  rules:
+    - changes:
+        - docs/kernel/event_envelope_v1_examples.json
+        - scripts/event_envelope_validate.py
+        - docs/kernel/kernel_spec_v1_outline.md
+        - .gitlab-ci.yml
+    - when: on_success
+
 web:lint_typecheck_build:
   stage: build
   script:
