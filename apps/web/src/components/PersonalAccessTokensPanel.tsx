@@ -22,6 +22,12 @@ type CreateResponse =
   | { token: string; pat: Pat }
   | { error: string };
 
+type ExpiryPreset = "never" | "7d" | "30d" | "90d" | "custom";
+
+function isExpiryPreset(value: string): value is ExpiryPreset {
+  return value === "never" || value === "7d" || value === "30d" || value === "90d" || value === "custom";
+}
+
 export function PersonalAccessTokensPanel() {
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -33,7 +39,7 @@ export function PersonalAccessTokensPanel() {
   const [newToken, setNewToken] = useState<string | null>(null);
 
   const [newScopes, setNewScopes] = useState<Scope[]>(["REPO_READ"]);
-  const [expiryPreset, setExpiryPreset] = useState<"never" | "7d" | "30d" | "90d" | "custom">("never");
+  const [expiryPreset, setExpiryPreset] = useState<ExpiryPreset>("never");
   const [customExpiryDate, setCustomExpiryDate] = useState<string>("");
 
   const activeCount = useMemo(() => {
@@ -236,7 +242,14 @@ export function PersonalAccessTokensPanel() {
             <div className="grid gap-2 sm:grid-cols-2">
               <label className="block">
                 <div className="text-xs text-muted-foreground">Preset</div>
-                <select className="ui-select" value={expiryPreset} onChange={(e) => setExpiryPreset(e.target.value as any)}>
+                <select
+                  className="ui-select"
+                  value={expiryPreset}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (isExpiryPreset(v)) setExpiryPreset(v);
+                  }}
+                >
                   <option value="never">Never</option>
                   <option value="7d">7 days</option>
                   <option value="30d">30 days</option>

@@ -89,9 +89,11 @@ function escapeHtml(s: string) {
 
 async function writeRichToClipboard({ text, html }: { text: string; html: string }) {
   try {
-    const ClipboardItemCtor = (globalThis as any).ClipboardItem as
-      | (new (items: Record<string, Blob>) => ClipboardItem)
-      | undefined;
+    type ClipboardItemCtor = new (items: Record<string, Blob>) => ClipboardItem;
+    const ClipboardItemCtor =
+      "ClipboardItem" in globalThis
+        ? (globalThis.ClipboardItem as unknown as ClipboardItemCtor)
+        : undefined;
     if (navigator.clipboard?.write && ClipboardItemCtor) {
       const item = new ClipboardItemCtor({
         "text/plain": new Blob([text], { type: "text/plain" }),
@@ -132,7 +134,7 @@ export function BlobCodeViewer({
       start: clampLine(parsed.start, max),
       end: clampLine(parsed.end, max),
     });
-  }, []);
+  }, [rawLines.length]);
 
   React.useEffect(() => {
     const onPointerDown = (e: PointerEvent) => {

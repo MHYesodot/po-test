@@ -18,6 +18,10 @@ type PatResponse =
   | { error: string };
 type ErrorResponse = { error?: string; details?: string };
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object";
+}
+
 export function GitAccessTokenBox({ repoId }: { repoId?: string }) {
   const [loading, setLoading] = useState(false);
   const [token, setToken] = useState<string | null>(null);
@@ -59,19 +63,19 @@ export function GitAccessTokenBox({ repoId }: { repoId?: string }) {
 
       if (!res.ok || (data && typeof data === "object" && "error" in data)) {
         setToken(null);
-        const details = data && typeof data === "object" && "details" in data ? String((data as any).details) : "";
+        const details = isRecord(data) && typeof data.details === "string" ? data.details : "";
         const reason = details ? details.slice(0, 300) : "";
         setError(reason ? `Failed to generate token: ${reason}` : "Failed to generate token");
         return;
       }
 
-      if (!data || typeof data !== "object" || !("token" in data) || typeof (data as any).token !== "string") {
+      if (!isRecord(data) || typeof data.token !== "string") {
         setToken(null);
         setError("Failed to generate token: invalid response");
         return;
       }
 
-      setToken((data as any).token);
+      setToken(data.token);
     } catch (err) {
       setToken(null);
       const msg = err instanceof Error ? err.message : String(err);

@@ -111,15 +111,27 @@ async function fetchUpstreamGrants(apiKey: string, me: { id: string }, repoId: s
   const text = await res.text();
   if (!res.ok) throw new Error(text || `upstream error (${res.status})`);
 
-  const data = JSON.parse(text) as { grants?: Array<any> };
-  const grants = Array.isArray(data.grants) ? data.grants : [];
+  const parsed = JSON.parse(text) as unknown;
+  const grantsValue =
+    parsed && typeof parsed === "object" && "grants" in parsed
+      ? (parsed as Record<string, unknown>).grants
+      : undefined;
+  const grants = Array.isArray(grantsValue) ? grantsValue : [];
+
   return grants
-    .map((g) => ({
-      userId: String(g.userId ?? ""),
-      userHandle: g.userHandle === null || typeof g.userHandle === "string" ? (g.userHandle as string | null) : null,
-      role: roleSchema.parse(g.role),
-      repoId: String(g.repoId ?? ""),
-    }))
+    .map((g) => {
+      const rec = g && typeof g === "object" ? (g as Record<string, unknown>) : {};
+      const userHandleVal = rec.userHandle;
+      return {
+        userId: String(rec.userId ?? ""),
+        userHandle:
+          userHandleVal === null || typeof userHandleVal === "string"
+            ? (userHandleVal as string | null)
+            : null,
+        role: roleSchema.parse(rec.role),
+        repoId: String(rec.repoId ?? ""),
+      };
+    })
     .filter((g) => g.userId && g.repoId);
 }
 
@@ -152,9 +164,6 @@ function getGhAuthInternalApiKeyOrThrow() {
   if (!apiKey) throw new Error("missing_config");
   return apiKey;
 }
-
-type EnsureOwnerBody = z.infer<typeof ensureOwnerBodySchema>;
-type UpsertBody = z.infer<typeof upsertBodySchema>;
 
 export async function GET(req: Request) {
   const me = await requireMe();

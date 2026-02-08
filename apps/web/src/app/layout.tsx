@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import Link from "next/link";
 import { getServerSession } from "next-auth";
 import "./globals.css";
 
@@ -85,24 +86,24 @@ export default async function RootLayout({
 
           <footer className="mt-10 hidden border-t border-border/60 pt-6 text-sm text-muted-foreground sm:block">
             <div className="flex flex-wrap gap-x-4 gap-y-2">
-              <a className="ui-link" href="/accessibility">
+              <Link className="ui-link" href="/accessibility">
                 Accessibility
-              </a>
-              <a className="ui-link" href="/privacy">
+              </Link>
+              <Link className="ui-link" href="/privacy">
                 Privacy
-              </a>
-              <a className="ui-link" href="/terms">
+              </Link>
+              <Link className="ui-link" href="/terms">
                 Terms
-              </a>
-              <a className="ui-link" href="/about">
+              </Link>
+              <Link className="ui-link" href="/about">
                 About
-              </a>
-              <a className="ui-link" href="/advertising">
+              </Link>
+              <Link className="ui-link" href="/advertising">
                 Advertising
-              </a>
-              <a className="ui-link" href="/business">
+              </Link>
+              <Link className="ui-link" href="/business">
                 Business opportunities
-              </a>
+              </Link>
             </div>
           </footer>
         </div>
