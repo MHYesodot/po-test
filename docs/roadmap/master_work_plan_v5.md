@@ -937,11 +937,13 @@ Tasks (10)
   - Dependencies: SEC-065-T02
 
 - **CI-050-T08** — Define dependency hygiene checks (no hidden coupling)
-  - Status: Backlog
+  - Status: In Progress
   - Priority: P2
   - Effort: M
   - Owner: Platform
   - Dependencies: KRN-001-T06
+  - Evidence: [Root .gitignore](../../.gitignore)
+  - Evidence: [GitLab CI hygiene gate](../../.gitlab-ci.yml#L27)
 
 - **CI-050-T09** — Open Decision: monorepo tooling (npm workspaces/turbo/nx)
   - Status: Backlog

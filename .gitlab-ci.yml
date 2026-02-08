@@ -24,6 +24,18 @@ variables:
   NEXT_TELEMETRY_DISABLED: "1"
   npm_config_cache: "$CI_PROJECT_DIR/.npm"
 
+repo:hygiene:
+  stage: docs
+  script:
+    - |
+      if git ls-files | grep -E '(^|/)node_modules/' >/dev/null; then
+        echo "ERROR: node_modules is tracked by git. Remove it (git rm -r --cached <path>) and ensure it is ignored."
+        git ls-files | grep -E '(^|/)node_modules/' | head -n 50
+        exit 1
+      fi
+  rules:
+    - when: on_success
+
 docs:links:
   stage: docs
   before_script:
