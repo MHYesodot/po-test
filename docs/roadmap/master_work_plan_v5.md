@@ -813,7 +813,7 @@ Task tracking fields (required for every task):
   - Evidence: [docs/architecture/docs_topology_migration_plan.md (Reference update checklist)](../architecture/docs_topology_migration_plan.md#step-4a--reference-update-checklist-doc-040-t05)
 
 - **DOC-040-T06** — Migration execution plan (no moves yet)
-  - Status: Backlog
+  - Status: Ready
   - Priority: P1
   - Effort: M
   - Owner: Platform
@@ -821,6 +821,7 @@ Task tracking fields (required for every task):
   - DoD: Plan approved
   - Validation: Review
   - Dependencies: DOC-040-T05
+  - Evidence: [docs/architecture/docs_topology_migration_plan.md (Migration PR Checklist)](../architecture/docs_topology_migration_plan.md#migration-pr-checklist-doc-040-t06)
 
 - **DOC-040-T07** — Open Decision: docs versioning strategy
   - Status: Backlog

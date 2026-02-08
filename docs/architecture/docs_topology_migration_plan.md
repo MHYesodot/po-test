@@ -185,6 +185,101 @@ If there is a high chance of external references to legacy paths:
 ### Step 6 — Link validation
 - Run a link-check script (or manual verification if absent) to confirm no broken internal links.
 
+---
+
+## Migration PR Checklist (DOC-040-T06)
+
+This checklist is intended to be copied into the dedicated migration PR description.
+It is designed to minimize risk: one PR, mostly `git mv`, minimal content edits.
+
+### 0) Preconditions
+
+- Mapping table reviewed and agreed: see [Seed inventory (git-hosting legacy) — mapping table (DOC-040-T02)](#seed-inventory-git-hosting-legacy--mapping-table-doc-040-t02)
+- Docs governance rules accepted: `docs/architecture/docs_governance.md`
+- Decision made on shims:
+  - Default: keep shims for legacy entrypoints and commonly-linked docs.
+
+### 1) Create the destination tree
+
+- Ensure the destination directories exist under `docs/`.
+- Create/confirm these entrypoints:
+  - `docs/README.md`
+  - `docs/architecture/adrs/README.md`
+  - `docs/layers/git-hosting/legacy_plans_index.md`
+
+### 2) Execute file moves (minimal diffs)
+
+- Prefer `git mv`.
+- Avoid content edits during moves unless required for link repairs.
+
+Example pattern:
+
+```bash
+git mv git-hosting/docs/08_progress_tracker.md docs/layers/git-hosting/progress_tracker.md
+```
+
+### 3) Add shims (if enabled)
+
+For each moved legacy file that is likely referenced externally:
+
+- Leave a small shim at the old path pointing to the new path.
+
+Shim template:
+
+```markdown
+# Moved
+
+This document moved to: ../..../docs/layers/git-hosting/<new-file>.md
+
+Moved on: 2026-02-08
+```
+
+### 4) Update references (only what is necessary)
+
+Must-update targets:
+
+- Root README: ensure it still points to `docs/README.md` and platform entrypoints.
+- `docs/README.md`: ensure it remains a stable entrypoint.
+- Cross-links inside `docs/` to moved files.
+
+Migration rule:
+
+- Platform docs should not depend on deep legacy paths except via `docs/layers/git-hosting/legacy_plans_index.md`.
+
+### 5) Verification commands
+
+These commands are intentionally simple and do not require new tooling.
+
+- Confirm moved files exist:
+
+```bash
+test -f docs/README.md && test -f docs/roadmap/master_work_plan_v5.md
+```
+
+- Basic broken-link scan (heuristic):
+
+```bash
+grep -RIn --include='*.md' '](git-hosting/docs/' docs || true
+```
+
+- Verify that legacy index still resolves and points to correct targets:
+
+```bash
+grep -RIn --include='*.md' 'legacy_plans_index.md' docs
+```
+
+### 6) Manual navigation test
+
+- Start at `docs/README.md`.
+- Navigate to:
+  - master plan → kernel spec → ADR index
+  - legacy index → progress tracker → at least 2 tickets
+
+### 7) Rollback plan
+
+- If anything is wrong: revert the PR.
+- If only links are wrong: fix links in a follow-up PR; do not “half-migrate” files.
+
 ## Rollback strategy
 
 - Because the migration is file moves + link edits, rollback is revert-able as a single PR.
