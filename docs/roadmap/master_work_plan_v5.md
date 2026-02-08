@@ -1,9 +1,43 @@
 # Unified Development Platform — Master Work Plan (Jira-style) (v5)
 
-Status: DRAFT (planning artifact; not implementation)
+Status: DRAFT (planning + tracking; not implementation)
 
-This document is platform-owned and intentionally lives at repo root under `docs/`.
-It defines the master navigation plan: Epics → Capabilities → Stories/Tasks, with dependencies, acceptance criteria, DoD, validation, and governance.
+This document is platform-owned and intentionally lives under repo-root `docs/`.
+It is a living execution system: backlog + roadmap + sprint planner + governance artifact + progress tracker.
+
+### How to use this document
+
+- Update task **Status** as work progresses. Do not “complete” tasks without verifying their DoD.
+- Keep the kernel minimal: any kernel expansion requires an ADR and explicit review.
+- Add links instead of duplicating truth: each epic has an **Existing Documentation** section.
+
+---
+
+## Table of Contents
+
+- [A) Platform Map](#a-platform-map-1-page)
+- [B) Epic Index](#b-epic-index-jira-style)
+- [Sprint 0 — System Stabilization](#sprint-0--system-stabilization)
+- [Platform Critical Path (Binding)](#platform-critical-path-binding)
+- [Open Architectural Decisions](#open-architectural-decisions)
+- [Progress Tracking Rules](#progress-tracking-rules)
+- [C) Epic Decomposition](#c-epic-decomposition-high-resolution)
+  - [KRN-001](#krn-001--kernel-spec-v1--governance)
+  - [EVT-010](#evt-010--event-model-hybrid)
+  - [AUTH-020](#auth-020--authorization-pdppep)
+  - [DOC-040](#doc-040--docs-topology-migration)
+  - [CI-050](#ci-050--ci-baseline-gates)
+  - [OBS-060](#obs-060--observability--auditability)
+  - [SEC-065](#sec-065--securitycompliance-baseline)
+  - [INT-070](#int-070--external-integrations-strategy)
+  - [GIT-080](#git-080--git-hosting-ga-slice-v0)
+  - [WEB-090](#web-090--web-layer-productization)
+  - [RT-100](#rt-100--realtime-maturity)
+  - [Future layer epics](#future-layers-ide-110-dep-120-pkg-130-tsk-140-com-150-dgn-160-anl-170)
+- [D) Critical Path & Sequencing](#d-critical-path--sequencing)
+- [E) Governance Artifacts](#e-governance-artifacts)
+- [F) README & DX Track](#f-readme--dx-track)
+- [G) Risk Register](#g-risk-register)
 
 ---
 
@@ -115,15 +149,189 @@ Columns: Epic ID | Epic Name | Objective | Dependencies | Risk | First Shippable
 
 ---
 
+## Sprint 0 — System Stabilization
+
+Objective: unblock kernel governance, fix docs topology, establish CI discipline, and sign initial invariants.
+
+Sprint 0 selection (execute immediately):
+
+- **KRN-001-T01** (P0) — Define kernel entities v1 (fields + invariants)
+- **KRN-001-T03** (P0) — Write Kernel Invariants (non-negotiable)
+- **KRN-001-T06** (P0) — “Conformance checklist” for layer PRs
+- **EVT-010-T01** (P0) — Binding decision: Hybrid model
+- **AUTH-020-T01** (P0) — Permission function definition + glossary
+- **DOC-040-T03** (P0) — Governance rules (“docs are architecture”)
+- **DOC-040-T05** (P0) — Reference update checklist
+- **CI-050-T01** (P0) — Define required commands per package (build/typecheck/lint/test)
+
+Exit criteria:
+- Kernel invariants and boundaries are written and reviewed.
+- ADRs exist for ontology/event/auth models (draft is acceptable; must be review-ready).
+- Docs governance rules are published at root-level.
+- CI baseline commands are defined for every package.
+
+---
+
+## Platform Critical Path (Binding)
+
+This section is governance: feature expansion must not proceed until these gates are satisfied.
+
+### Epics that must complete before feature expansion
+
+1) **KRN-001** — Kernel Spec v1 + Governance
+2) **EVT-010** — Event Model (Hybrid)
+3) **AUTH-020** — Authorization (PDP/PEP)
+4) **DOC-040** — Docs Topology Migration (governance + indices; execution plan)
+5) **CI-050** — CI Baseline Gates (defined and adopted)
+
+### Gating tasks (must be done first)
+
+- Kernel laws drafted and reviewed: **KRN-001-T01**, **KRN-001-T03**, **KRN-001-T05**
+- Binding ADRs review-ready: **ADR-0001**, **ADR-0002**, **ADR-0003**
+- Event envelope v1 defined: **EVT-010-T02**
+- PDP contract defined: **AUTH-020-T05**
+- Docs topology governance in place: **DOC-040-T03**, **DOC-040-T04**
+- CI commands and required checks defined: **CI-050-T01**, **CI-050-T10**
+
+### What must never be parallelized
+
+- Kernel ontology changes must not be executed in parallel with layer feature work.
+- Authorization model changes must not be implemented piecemeal across layers.
+- Event envelope changes must not be made without versioning and migration rules.
+
+---
+
+## Open Architectural Decisions
+
+Open decisions do not block planning. Each decision has a safe default and explicit blocking tasks.
+
+Fields:
+- **Decision ID**
+- **Description**
+- **Options**
+- **Default (if unresolved)**
+- **Owner**
+- **Deadline**
+- **Blocking Tasks**
+
+### Decisions register
+
+- **OAD-001** — Event log system of record
+  - Description: Where is the durable authoritative event log stored?
+  - Options: (A) Postgres append-only events, (B) NATS JetStream, (C) Dedicated log (Kafka/Redpanda)
+  - Default: Postgres append-only events + outbox; JetStream as transport
+  - Owner: Kernel
+  - Deadline: 30 days
+  - Blocking Tasks: EVT-010-T10, EVT-010-T06
+
+- **OAD-002** — Policy storage model (RBAC/ABAC)
+  - Description: What policy language/storage will the PDP evaluate?
+  - Options: RBAC, ABAC, RBAC+ABAC hybrid
+  - Default: Hybrid with deny precedence and explicit scopes
+  - Owner: Kernel
+  - Deadline: 30 days
+  - Blocking Tasks: AUTH-020-T09, AUTH-020-T05
+
+- **OAD-003** — Truth graph storage system
+  - Description: Where does deterministic truth live long-term?
+  - Options: Neo4j truth subset, relational truth, dual-write with strict reconciliation
+  - Default: Relational truth first; Neo4j derived-first until promotion criteria met
+  - Owner: Kernel
+  - Deadline: 45 days
+  - Blocking Tasks: GPH-030-T08 (future), WEB-090-T04
+
+- **OAD-004** — First external integration connector
+  - Description: Which connector is first to prove the integration model?
+  - Options: Jira sync, GitHub mirror, Slack notifications
+  - Default: Jira sync (task artifact mapping) OR GitHub mirror (repo mirror)
+  - Owner: Platform
+  - Deadline: 45 days
+  - Blocking Tasks: INT-070-T05
+
+- **OAD-005** — Monorepo tooling strategy
+  - Description: Do we adopt workspaces/turbo/nx for orchestration?
+  - Options: keep current npm scripts, npm workspaces, turborepo, nx
+  - Default: Keep current until CI baseline is stable
+  - Owner: Platform
+  - Deadline: 60 days
+  - Blocking Tasks: CI-050-T09
+
+- **OAD-006** — Docs versioning strategy
+  - Description: How are docs versioned across releases?
+  - Options: main-only, release tags, docs site versioning
+  - Default: main-only initially; tag major kernel spec versions
+  - Owner: Kernel
+  - Deadline: 60 days
+  - Blocking Tasks: DOC-040-T07
+
+---
+
+## Progress Tracking Rules
+
+This section defines how this document is operated.
+
+### Status definitions
+
+- **Backlog**: not ready to start; missing dependencies or unclear spec
+- **Ready**: clear scope; dependencies met; can be started in a sprint
+- **In Progress**: actively being executed
+- **Blocked**: cannot proceed; blocker explicitly named and escalated
+- **Done**: DoD satisfied and validation evidence recorded (links or notes)
+
+### Who updates what
+
+- Task owners update Status and add evidence links.
+- Kernel owners update binding ADRs and invariants.
+
+### DoD verification
+
+- A task cannot move to Done without completing its DoD and listed Validation.
+- Validation evidence must be added as a link (docs, CI run, smoke test output).
+
+### Blocked escalation
+
+- Blocked tasks must name a blocker and reference the decision/task causing it.
+- If blocked for >7 days, escalate to an Open Decision entry (or create a new one).
+
+### ADR linkage
+
+- Any cross-cutting decision must link to an ADR in `docs/architecture/adrs/`.
+- ADR IDs should be referenced in the relevant epic’s “Existing Documentation” section.
+
+---
+
+## C) Epic Decomposition (high resolution)
+
+---
+
 ## C) Epic Decomposition (high resolution)
 
 Conventions:
 - **AC** = Acceptance Criteria
 - **DoD** = Definition of Done
 - **Validation** = tests/build/manual verification required
-- **Owner** = kernel | platform | layer
+- **Owner** = Kernel | Platform | Layer
+
+Task tracking fields (required for every task):
+- Status: Backlog | Ready | In Progress | Blocked | Done
+- Priority: P0 | P1 | P2
+- Effort: S | M | L
+- Owner: Kernel | Platform | Layer
+- Dependencies: explicit task IDs
 
 ### KRN-001 — Kernel Spec v1 + Governance
+
+#### Epic Status Dashboard
+- % Complete: 0%
+- Active Tasks: —
+- Blocked Tasks: —
+- Next Critical Task: KRN-001-T01
+- Risk Level: High
+
+#### Existing Documentation
+- Kernel outline: [docs/kernel/kernel_spec_v1_outline.md](../kernel/kernel_spec_v1_outline.md)
+- ADRs: [docs/architecture/adrs/](../architecture/adrs/)
+- Root docs index: [docs/README.md](../README.md)
 
 #### 1) Scope & boundaries
 - Defines the kernel as a governed contract: entities, invariants, interfaces, change control.
@@ -146,78 +354,119 @@ Conventions:
 #### 5) Stories/Tasks
 
 - **KRN-001-T01** — Define kernel entities v1 (fields + invariants)
+  - Status: Ready
+  - Priority: P0
+  - Effort: M
+  - Owner: Kernel
   - AC: Each entity has immutable identifiers, lifecycle, forbidden mutations
   - DoD: Reviewed + approved; version tag `v1.0-draft`
   - Validation: Doc review checklist
-  - Dependencies: —
-  - Owner: kernel
+  - Dependencies: None
   - Notes: Prevent repo/doc/task creep into kernel
 
 - **KRN-001-T02** — Define kernel interfaces (contract list)
+  - Status: Backlog
+  - Priority: P0
+  - Effort: M
+  - Owner: Kernel
   - AC: Interfaces include PDP, Event Append, Audit Query, Artifact Registry
   - DoD: Interface list frozen for v1
   - Validation: Contract examples
-  - Dependencies: T01
-  - Owner: kernel
+  - Dependencies: KRN-001-T01
 
 - **KRN-001-T03** — Write Kernel Invariants (non-negotiable)
+  - Status: Ready
+  - Priority: P0
+  - Effort: M
+  - Owner: Kernel
   - AC: Includes non-bypass authZ, truth/derived separation, event immutability
   - DoD: Signed-off section
   - Validation: Review
-  - Dependencies: T01
-  - Owner: kernel
+  - Dependencies: KRN-001-T01
 
 - **KRN-001-T04** — Governance rules (ADR + versioning + review gates)
+  - Status: Backlog
+  - Priority: P0
+  - Effort: M
+  - Owner: Platform
   - AC: Defines change control and versioning requirements
   - DoD: Governance doc approved
   - Validation: Review
-  - Dependencies: T03
-  - Owner: platform
+  - Dependencies: KRN-001-T03
 
 - **KRN-001-T05** — Kernel excludes list + boundary matrix
+  - Status: Backlog
+  - Priority: P0
+  - Effort: M
+  - Owner: Kernel
   - AC: Explicitly excludes repos/PRs/issues/deploys/tasks/etc.
   - DoD: Boundary matrix published
   - Validation: Review
-  - Dependencies: T01
-  - Owner: kernel
+  - Dependencies: KRN-001-T01
 
 - **KRN-001-T06** — “Conformance checklist” for layer PRs
+  - Status: Ready
+  - Priority: P0
+  - Effort: S
+  - Owner: Platform
   - AC: Checklist includes authZ, events, docs topology compliance
   - DoD: Adopted as required review step
   - Validation: Review checklist applied to 3 sample changes
-  - Dependencies: T02, T03
-  - Owner: platform
+  - Dependencies: KRN-001-T02, KRN-001-T03
 
 - **KRN-001-T07** — Open Decisions register
+  - Status: Backlog
+  - Priority: P1
+  - Effort: S
+  - Owner: Kernel
   - AC: Tracks kernel-impacting decisions with owners + due dates
   - DoD: At least 10 items recorded
   - Validation: Review
-  - Dependencies: —
-  - Owner: kernel
+  - Dependencies: None
 
 - **KRN-001-T08** — Define “First shippable kernel artifact” (spec-only vs service)
+  - Status: Backlog
+  - Priority: P1
+  - Effort: S
+  - Owner: Kernel
   - AC: Decision recorded with rationale + risks
   - DoD: ADR created and approved
   - Validation: Review
-  - Dependencies: T07
-  - Owner: kernel
+  - Dependencies: KRN-001-T07
 
 - **KRN-001-T09** — Threat model framing for kernel boundaries
+  - Status: Backlog
+  - Priority: P1
+  - Effort: M
+  - Owner: Platform
   - AC: Trust boundaries enumerated (PEPs, integrations, event ingestion)
   - DoD: Included in Spec v1 appendix
   - Validation: Review
-  - Dependencies: T03
-  - Owner: platform
+  - Dependencies: KRN-001-T03
 
 - **KRN-001-T10** — Map current repo components to kernel/layers (as-is)
+  - Status: Backlog
+  - Priority: P1
+  - Effort: M
+  - Owner: Platform
   - AC: References current layers and services; identifies coupling hotspots
   - DoD: Published architecture map
   - Validation: Review
-  - Dependencies: T05
-  - Owner: platform
+  - Dependencies: KRN-001-T05
 
 
 ### EVT-010 — Event Model (Hybrid)
+
+#### Epic Status Dashboard
+- % Complete: 0%
+- Active Tasks: —
+- Blocked Tasks: —
+- Next Critical Task: EVT-010-T01
+- Risk Level: High
+
+#### Existing Documentation
+- ADR-0002: [docs/architecture/adrs/ADR-0002-event-model-hybrid-envelope-v1.md](../architecture/adrs/ADR-0002-event-model-hybrid-envelope-v1.md)
+- Kernel outline: [docs/kernel/kernel_spec_v1_outline.md](../kernel/kernel_spec_v1_outline.md)
 
 #### 1) Scope & boundaries
 - Choose Hybrid event model; define envelope v1; outbox standard; replay/retention limits.
@@ -237,77 +486,118 @@ Conventions:
 #### 5) Stories/Tasks
 
 - **EVT-010-T01** — Binding decision: Hybrid model
+  - Status: Ready
+  - Priority: P0
+  - Effort: S
+  - Owner: Kernel
   - AC: Justifies hybrid vs full ES; states guarantees and limits
   - DoD: ADR approved
   - Validation: Review
   - Dependencies: KRN-001-T03
-  - Owner: kernel
 
 - **EVT-010-T02** — Event envelope v1 schema
+  - Status: Backlog
+  - Priority: P0
+  - Effort: M
+  - Owner: Kernel
   - AC: Includes id, type, version, principal, workspace, timestamps, correlation/causation
   - DoD: Schema + examples published
   - Validation: JSON examples validated
   - Dependencies: KRN-001-T01
-  - Owner: kernel
 
 - **EVT-010-T03** — Idempotency + dedup strategy
+  - Status: Backlog
+  - Priority: P0
+  - Effort: M
+  - Owner: Kernel
   - AC: Defines idempotency_key, dedup windows, ordering constraints
   - DoD: Rules published
   - Validation: Scenario table
-  - Dependencies: T02
-  - Owner: kernel
+  - Dependencies: EVT-010-T02
 
 - **EVT-010-T04** — Outbox pattern standard
+  - Status: Backlog
+  - Priority: P0
+  - Effort: M
+  - Owner: Platform
   - AC: DB transaction writes state+outbox; publisher retries with backoff
   - DoD: Standard documented
   - Validation: Failure mode checklist
-  - Dependencies: T03
-  - Owner: platform
+  - Dependencies: EVT-010-T03
 
 - **EVT-010-T05** — Snapshot/state derivation rules
+  - Status: Backlog
+  - Priority: P1
+  - Effort: M
+  - Owner: Kernel
   - AC: Defines what must be reconstructable and limits of replay
   - DoD: Included in spec
   - Validation: Review
-  - Dependencies: T02
-  - Owner: kernel
+  - Dependencies: EVT-010-T02
 
 - **EVT-010-T06** — Retention & compliance expectations
+  - Status: Backlog
+  - Priority: P1
+  - Effort: M
+  - Owner: Platform
   - AC: Retention tiers; deletion/redaction policy; audit expectations
   - DoD: Baseline published
   - Validation: Review
   - Dependencies: SEC-065-T03
-  - Owner: platform
 
 - **EVT-010-T07** — Consistency model across layers
+  - Status: Backlog
+  - Priority: P1
+  - Effort: M
+  - Owner: Kernel
   - AC: Strong consistency requirements called out (authZ), otherwise eventual
   - DoD: Matrix published
   - Validation: Review
   - Dependencies: AUTH-020-T01
-  - Owner: kernel
 
 - **EVT-010-T08** — Event taxonomy rules (kernel vs layer)
+  - Status: Backlog
+  - Priority: P1
+  - Effort: S
+  - Owner: Kernel
   - AC: Kernel event types are minimal; layers own domain events
   - DoD: Rules documented
   - Validation: Review
   - Dependencies: KRN-001-T05
-  - Owner: kernel
 
 - **EVT-010-T09** — Replay/backfill operational runbook requirements
+  - Status: Backlog
+  - Priority: P2
+  - Effort: M
+  - Owner: Platform
   - AC: Defines what must be stored/logged to replay and rebuild projections
   - DoD: Runbook outline in docs
   - Validation: Tabletop drill checklist
-  - Dependencies: OBS-060-T06
-  - Owner: platform
+  - Dependencies: EVT-010-T02
 
 - **EVT-010-T10** — Open Decision: event log system of record
+  - Status: Backlog
+  - Priority: P0
+  - Effort: S
+  - Owner: Kernel
   - AC: Choose Postgres vs JetStream vs other; include migration path
   - DoD: ADR created
   - Validation: Review
-  - Dependencies: T01
-  - Owner: kernel
+  - Dependencies: EVT-010-T01
 
 
 ### AUTH-020 — Authorization (PDP/PEP)
+
+#### Epic Status Dashboard
+- % Complete: 0%
+- Active Tasks: —
+- Blocked Tasks: —
+- Next Critical Task: AUTH-020-T01
+- Risk Level: High
+
+#### Existing Documentation
+- ADR-0003: [docs/architecture/adrs/ADR-0003-authorization-pdp-pep.md](../architecture/adrs/ADR-0003-authorization-pdp-pep.md)
+- Git-hosting RBAC progress tracker: [git-hosting/docs/08_progress_tracker.md](../../git-hosting/docs/08_progress_tracker.md)
 
 #### 1) Scope & boundaries
 - Formalize permissions. Central PDP contract. Distributed PEP enforcement points.
@@ -327,77 +617,119 @@ Conventions:
 #### 5) Stories/Tasks
 
 - **AUTH-020-T01** — Permission function definition + glossary
+  - Status: Ready
+  - Priority: P0
+  - Effort: M
+  - Owner: Kernel
   - AC: Permission = Principal × Action × Resource × Context × Scope
   - DoD: Spec section approved
   - Validation: Example cases
   - Dependencies: KRN-001-T01
-  - Owner: kernel
 
 - **AUTH-020-T02** — Action taxonomy v1 (kernel-level)
+  - Status: Backlog
+  - Priority: P0
+  - Effort: S
+  - Owner: Kernel
   - AC: Small canonical set + mapping rules for layers
   - DoD: Approved list
   - Validation: Mapping examples
-  - Dependencies: T01
-  - Owner: kernel
+  - Dependencies: AUTH-020-T01
 
 - **AUTH-020-T03** — Scope hierarchy and inheritance rules
+  - Status: Backlog
+  - Priority: P0
+  - Effort: M
+  - Owner: Kernel
   - AC: org → workspace → artifact; override semantics defined
   - DoD: Approved rules
   - Validation: Truth table
-  - Dependencies: T01
-  - Owner: kernel
+  - Dependencies: AUTH-020-T01
 
 - **AUTH-020-T04** — Conflict resolution and deny precedence
+  - Status: Backlog
+  - Priority: P0
+  - Effort: M
+  - Owner: Kernel
   - AC: Deterministic evaluation order; explicit deny wins
   - DoD: Included in invariants
   - Validation: Case suite
-  - Dependencies: T03
-  - Owner: kernel
+  - Dependencies: AUTH-020-T03
 
 - **AUTH-020-T05** — PDP API contract
+  - Status: Backlog
+  - Priority: P0
+  - Effort: M
+  - Owner: Kernel
   - AC: Inputs include principal, action, resource, context, correlation_id
   - DoD: Contract + examples published
   - Validation: Contract test plan
   - Dependencies: EVT-010-T02
-  - Owner: kernel
 
 - **AUTH-020-T06** — PEP standard (HTTP + jobs)
+  - Status: Backlog
+  - Priority: P1
+  - Effort: M
+  - Owner: Platform
   - AC: Standard middleware/enforcement points; no bypass guidelines
   - DoD: Checklist published
   - Validation: Review
-  - Dependencies: T05
-  - Owner: platform
+  - Dependencies: AUTH-020-T05
 
 - **AUTH-020-T07** — Golden-case authorization test suite definition
+  - Status: Backlog
+  - Priority: P1
+  - Effort: M
+  - Owner: Platform
   - AC: Must-pass cases for common actions across layers
   - DoD: Fixtures defined; CI integration plan
   - Validation: Review
-  - Dependencies: CI-050-T04
-  - Owner: platform
+  - Dependencies: AUTH-020-T01, AUTH-020-T05, CI-050-T01
 
 - **AUTH-020-T08** — Auditability for auth decisions
+  - Status: Backlog
+  - Priority: P1
+  - Effort: S
+  - Owner: Platform
   - AC: Log schema includes principal, action, resource, policy ids, outcome
   - DoD: Standard published
   - Validation: Review
   - Dependencies: OBS-060-T01
-  - Owner: platform
 
 - **AUTH-020-T09** — Open Decision: RBAC/ABAC/hybrid policy model
+  - Status: Backlog
+  - Priority: P0
+  - Effort: S
+  - Owner: Kernel
   - AC: Decide and document migration path
   - DoD: ADR created
   - Validation: Review
-  - Dependencies: T01
-  - Owner: kernel
+  - Dependencies: AUTH-020-T01
 
 - **AUTH-020-T10** — “No bypass” PR review gate definition
+  - Status: Backlog
+  - Priority: P1
+  - Effort: S
+  - Owner: Platform
   - AC: Enforced by checklist and CI where possible
   - DoD: Included in conformance checklist
   - Validation: Review
   - Dependencies: KRN-001-T06
-  - Owner: platform
 
 
 ### DOC-040 — Docs Topology Migration
+
+#### Epic Status Dashboard
+- % Complete: 0%
+- Active Tasks: —
+- Blocked Tasks: —
+- Next Critical Task: DOC-040-T03
+- Risk Level: Medium
+
+#### Existing Documentation
+- Root docs home: [docs/README.md](../README.md)
+- Migration plan: [docs/architecture/docs_topology_migration_plan.md](../architecture/docs_topology_migration_plan.md)
+- Legacy plans index: [docs/layers/git-hosting/legacy_plans_index.md](../layers/git-hosting/legacy_plans_index.md)
 
 #### 1) Scope & boundaries
 - Ensure platform docs live at repo root `/docs/*`.
@@ -417,77 +749,172 @@ Conventions:
 #### 5) Stories/Tasks
 
 - **DOC-040-T01** — Approve final docs tree
+  - Status: Backlog
+  - Priority: P0
+  - Effort: S
+  - Owner: Platform
   - AC: Includes `/docs/kernel`, `/docs/architecture`, `/docs/layers/*`, `/docs/runbooks`
   - DoD: Tree approved
   - Validation: Review
   - Dependencies: KRN-001-T04
-  - Owner: platform
 
 - **DOC-040-T02** — Inventory legacy docs (git-hosting)
+  - Status: Backlog
+  - Priority: P1
+  - Effort: M
+  - Owner: Platform
   - AC: Each legacy doc mapped to new location
   - DoD: Inventory table completed
   - Validation: Review
-  - Dependencies: T01
-  - Owner: platform
+  - Dependencies: DOC-040-T01
 
 - **DOC-040-T03** — Governance rules (“docs are architecture”)
+  - Status: Ready
+  - Priority: P0
+  - Effort: S
+  - Owner: Platform
   - AC: Master plans never under a layer subtree; doc classes defined
   - DoD: Governance doc approved
   - Validation: Review
-  - Dependencies: T01
-  - Owner: platform
+  - Dependencies: DOC-040-T01
 
 - **DOC-040-T04** — Create indexes and navigation
+  - Status: Backlog
+  - Priority: P0
+  - Effort: S
+  - Owner: Platform
   - AC: Root docs README links to master plan, kernel outline, ADRs
   - DoD: Navigation passes “find it fast” check
   - Validation: Manual navigation test
-  - Dependencies: T01
-  - Owner: platform
+  - Dependencies: DOC-040-T01
 
 - **DOC-040-T05** — Reference update checklist
+  - Status: Ready
+  - Priority: P0
+  - Effort: M
+  - Owner: Platform
   - AC: Lists all inbound links to legacy docs and the update approach
   - DoD: Checklist ready
   - Validation: Link check plan
-  - Dependencies: T02
-  - Owner: platform
+  - Dependencies: DOC-040-T02
 
 - **DOC-040-T06** — Migration execution plan (no moves yet)
+  - Status: Backlog
+  - Priority: P1
+  - Effort: M
+  - Owner: Platform
   - AC: Steps, order, rollback strategy defined
   - DoD: Plan approved
   - Validation: Review
-  - Dependencies: T05
-  - Owner: platform
+  - Dependencies: DOC-040-T05
 
 - **DOC-040-T07** — Open Decision: docs versioning strategy
+  - Status: Backlog
+  - Priority: P1
+  - Effort: S
+  - Owner: Kernel
   - AC: Decide docs-as-code versioning policy
   - DoD: ADR created
   - Validation: Review
   - Dependencies: KRN-001-T04
-  - Owner: kernel
 
 - **DOC-040-T08** — Legacy preservation policy
+  - Status: Backlog
+  - Priority: P1
+  - Effort: S
+  - Owner: Platform
   - AC: Legacy docs remain intact until migration PR explicitly executed
   - DoD: Policy documented
   - Validation: Review
-  - Dependencies: T06
-  - Owner: platform
+  - Dependencies: DOC-040-T06
 
 
 ### CI-050 — CI Baseline Gates
 
+#### Epic Status Dashboard
+- % Complete: 0%
+- Active Tasks: —
+- Blocked Tasks: —
+- Next Critical Task: CI-050-T01
+- Risk Level: Medium
+
+#### Existing Documentation
+- Git-hosting CI ticket pack: [git-hosting/docs/tickets/500_ci.md](../../git-hosting/docs/tickets/500_ci.md)
+- Root README dev flow: [README.md](../../README.md)
+
 Scope: Define required CI gates and conformance checks for each layer.
 
 Tasks (10)
-- **CI-050-T01** Define required commands per package (build/typecheck/lint/test)
-- **CI-050-T02** Define “smoke” checks (health endpoints + minimal flows)
-- **CI-050-T03** Define event envelope validation step in CI
-- **CI-050-T04** Define auth golden-case suite integration step
-- **CI-050-T05** Define docs/link check step (ensures docs reliability)
-- **CI-050-T06** Define release discipline gates (migrations, rollback notes)
-- **CI-050-T07** Define secrets handling in CI (no plaintext)
-- **CI-050-T08** Define dependency hygiene checks (no hidden coupling)
-- **CI-050-T09** Open Decision: monorepo tooling (npm workspaces/turbo/nx)
-- **CI-050-T10** Document “Definition of Done” enforcement via CI
+
+- **CI-050-T01** — Define required commands per package (build/typecheck/lint/test)
+  - Status: Ready
+  - Priority: P0
+  - Effort: M
+  - Owner: Platform
+  - Dependencies: DOC-040-T03
+
+- **CI-050-T02** — Define “smoke” checks (health endpoints + minimal flows)
+  - Status: Backlog
+  - Priority: P0
+  - Effort: M
+  - Owner: Platform
+  - Dependencies: CI-050-T01
+
+- **CI-050-T03** — Define event envelope validation step in CI
+  - Status: Backlog
+  - Priority: P1
+  - Effort: S
+  - Owner: Platform
+  - Dependencies: EVT-010-T02
+
+- **CI-050-T04** — Define auth golden-case suite integration step
+  - Status: Backlog
+  - Priority: P1
+  - Effort: S
+  - Owner: Platform
+  - Dependencies: AUTH-020-T07
+
+- **CI-050-T05** — Define docs/link check step (ensures docs reliability)
+  - Status: Backlog
+  - Priority: P1
+  - Effort: S
+  - Owner: Platform
+  - Dependencies: DOC-040-T04
+
+- **CI-050-T06** — Define release discipline gates (migrations, rollback notes)
+  - Status: Backlog
+  - Priority: P2
+  - Effort: M
+  - Owner: Platform
+  - Dependencies: CI-050-T01
+
+- **CI-050-T07** — Define secrets handling in CI (no plaintext)
+  - Status: Backlog
+  - Priority: P1
+  - Effort: M
+  - Owner: Platform
+  - Dependencies: SEC-065-T02
+
+- **CI-050-T08** — Define dependency hygiene checks (no hidden coupling)
+  - Status: Backlog
+  - Priority: P2
+  - Effort: M
+  - Owner: Platform
+  - Dependencies: KRN-001-T06
+
+- **CI-050-T09** — Open Decision: monorepo tooling (npm workspaces/turbo/nx)
+  - Status: Backlog
+  - Priority: P2
+  - Effort: S
+  - Owner: Platform
+  - Dependencies: CI-050-T01
+
+- **CI-050-T10** — Document “Definition of Done” enforcement via CI
+  - Status: Backlog
+  - Priority: P0
+  - Effort: S
+  - Owner: Platform
+  - Dependencies: KRN-001-T06, CI-050-T01
 
 For each CI task:
 - AC: Gate is explicitly defined and reproducible
@@ -498,95 +925,532 @@ For each CI task:
 
 ### OBS-060 — Observability + Auditability
 
+#### Epic Status Dashboard
+- % Complete: 0%
+- Active Tasks: —
+- Blocked Tasks: —
+- Next Critical Task: OBS-060-T01
+- Risk Level: Medium
+
+#### Existing Documentation
+- Git-hosting progress tracker (audit/logging items): [git-hosting/docs/08_progress_tracker.md](../../git-hosting/docs/08_progress_tracker.md)
+
 Tasks (10)
-- **OBS-060-T01** Structured log schema standard
-- **OBS-060-T02** Correlation id propagation standard (HTTP + jobs + WS)
-- **OBS-060-T03** Minimal metrics set (requests/errors/latency)
-- **OBS-060-T04** Trace posture decision (Open Decision)
-- **OBS-060-T05** Audit reconstruction limits policy
-- **OBS-060-T06** Replay/backfill runbook requirements
-- **OBS-060-T07** Incident runbook template
-- **OBS-060-T08** Tabletop drill plan (auth outage, event backlog, graph corruption)
-- **OBS-060-T09** SLO baseline per service
-- **OBS-060-T10** Log retention + privacy baseline
+
+- **OBS-060-T01** — Structured log schema standard
+  - Status: Backlog
+  - Priority: P0
+  - Effort: M
+  - Owner: Platform
+  - Dependencies: None
+
+- **OBS-060-T02** — Correlation id propagation standard (HTTP + jobs + WS)
+  - Status: Backlog
+  - Priority: P0
+  - Effort: M
+  - Owner: Platform
+  - Dependencies: OBS-060-T01
+
+- **OBS-060-T03** — Minimal metrics set (requests/errors/latency)
+  - Status: Backlog
+  - Priority: P1
+  - Effort: M
+  - Owner: Platform
+  - Dependencies: OBS-060-T01
+
+- **OBS-060-T04** — Trace posture decision (Open Decision)
+  - Status: Backlog
+  - Priority: P2
+  - Effort: S
+  - Owner: Platform
+  - Dependencies: OBS-060-T02
+
+- **OBS-060-T05** — Audit reconstruction limits policy
+  - Status: Backlog
+  - Priority: P1
+  - Effort: M
+  - Owner: Kernel
+  - Dependencies: EVT-010-T06
+
+- **OBS-060-T06** — Replay/backfill runbook requirements
+  - Status: Backlog
+  - Priority: P2
+  - Effort: M
+  - Owner: Platform
+  - Dependencies: EVT-010-T09
+
+- **OBS-060-T07** — Incident runbook template
+  - Status: Backlog
+  - Priority: P1
+  - Effort: S
+  - Owner: Platform
+  - Dependencies: DOC-040-T01
+
+- **OBS-060-T08** — Tabletop drill plan (auth outage, event backlog, graph corruption)
+  - Status: Backlog
+  - Priority: P2
+  - Effort: S
+  - Owner: Platform
+  - Dependencies: OBS-060-T07
+
+- **OBS-060-T09** — SLO baseline per service
+  - Status: Backlog
+  - Priority: P1
+  - Effort: S
+  - Owner: Platform
+  - Dependencies: OBS-060-T03
+
+- **OBS-060-T10** — Log retention + privacy baseline
+  - Status: Backlog
+  - Priority: P1
+  - Effort: M
+  - Owner: Platform
+  - Dependencies: SEC-065-T03
 
 
 ### SEC-065 — Security/Compliance Baseline
 
+#### Epic Status Dashboard
+- % Complete: 0%
+- Active Tasks: —
+- Blocked Tasks: —
+- Next Critical Task: SEC-065-T01
+- Risk Level: High
+
+#### Existing Documentation
+- Deployment notes: [DEPLOY.md](../../DEPLOY.md)
+- Git-hosting compliance/admin ticket: [git-hosting/docs/tickets/900_compliance_admin.md](../../git-hosting/docs/tickets/900_compliance_admin.md)
+
 Tasks (10)
-- **SEC-065-T01** Threat model v0 (kernel + layers)
-- **SEC-065-T02** Secrets policy (rotation, storage, CI handling)
-- **SEC-065-T03** Retention policy baseline (events, logs, derived)
-- **SEC-065-T04** Integration principal model (least privilege)
-- **SEC-065-T05** Abuse controls baseline (rate limits, quotas)
-- **SEC-065-T06** Audit log integrity requirements
-- **SEC-065-T07** Dependency vulnerability management plan
-- **SEC-065-T08** Data classification policy (PII boundaries)
-- **SEC-065-T09** Open Decision: compliance targets (SOC2, ISO) scope
-- **SEC-065-T10** Security DoD checklist per epic
+
+- **SEC-065-T01** — Threat model v0 (kernel + layers)
+  - Status: Backlog
+  - Priority: P0
+  - Effort: L
+  - Owner: Platform
+  - Dependencies: KRN-001-T03
+
+- **SEC-065-T02** — Secrets policy (rotation, storage, CI handling)
+  - Status: Backlog
+  - Priority: P0
+  - Effort: M
+  - Owner: Platform
+  - Dependencies: SEC-065-T01
+
+- **SEC-065-T03** — Retention policy baseline (events, logs, derived)
+  - Status: Backlog
+  - Priority: P0
+  - Effort: M
+  - Owner: Platform
+  - Dependencies: SEC-065-T01, EVT-010-T02
+
+- **SEC-065-T04** — Integration principal model (least privilege)
+  - Status: Backlog
+  - Priority: P1
+  - Effort: M
+  - Owner: Kernel
+  - Dependencies: AUTH-020-T01
+
+- **SEC-065-T05** — Abuse controls baseline (rate limits, quotas)
+  - Status: Backlog
+  - Priority: P1
+  - Effort: M
+  - Owner: Platform
+  - Dependencies: SEC-065-T01
+
+- **SEC-065-T06** — Audit log integrity requirements
+  - Status: Backlog
+  - Priority: P1
+  - Effort: M
+  - Owner: Kernel
+  - Dependencies: OBS-060-T01
+
+- **SEC-065-T07** — Dependency vulnerability management plan
+  - Status: Backlog
+  - Priority: P2
+  - Effort: M
+  - Owner: Platform
+  - Dependencies: CI-050-T01
+
+- **SEC-065-T08** — Data classification policy (PII boundaries)
+  - Status: Backlog
+  - Priority: P1
+  - Effort: M
+  - Owner: Platform
+  - Dependencies: SEC-065-T01
+
+- **SEC-065-T09** — Open Decision: compliance targets (SOC2, ISO) scope
+  - Status: Backlog
+  - Priority: P2
+  - Effort: S
+  - Owner: Platform
+  - Dependencies: SEC-065-T01
+
+- **SEC-065-T10** — Security DoD checklist per epic
+  - Status: Backlog
+  - Priority: P0
+  - Effort: S
+  - Owner: Platform
+  - Dependencies: KRN-001-T06, SEC-065-T01
 
 
 ### INT-070 — External Integrations Strategy
 
+#### Epic Status Dashboard
+- % Complete: 0%
+- Active Tasks: —
+- Blocked Tasks: —
+- Next Critical Task: INT-070-T01
+- Risk Level: High
+
+#### Existing Documentation
+- Git-hosting integrations ticket: [git-hosting/docs/tickets/700_webhooks_integrations.md](../../git-hosting/docs/tickets/700_webhooks_integrations.md)
+
 Tasks (10)
-- **INT-070-T01** Integration taxonomy (import/sync/mirror/bridge)
-- **INT-070-T02** Identity linking rules (external → kernel principal)
-- **INT-070-T03** Webhook/event ingestion rules (dedup/idempotency)
-- **INT-070-T04** Permissions boundary for connectors (no escalation)
-- **INT-070-T05** Choose first connector (Open Decision)
-- **INT-070-T06** Connector lifecycle (install/revoke/rotate)
-- **INT-070-T07** Conflict resolution policy (two-way sync) (Open Decision)
-- **INT-070-T08** Audit events for integration actions
-- **INT-070-T09** Failure modes for integrations (retries/outages)
-- **INT-070-T10** Backfill/reconciliation strategy
+
+- **INT-070-T01** — Integration taxonomy (import/sync/mirror/bridge)
+  - Status: Backlog
+  - Priority: P0
+  - Effort: M
+  - Owner: Platform
+  - Dependencies: KRN-001-T02
+
+- **INT-070-T02** — Identity linking rules (external → kernel principal)
+  - Status: Backlog
+  - Priority: P0
+  - Effort: M
+  - Owner: Kernel
+  - Dependencies: KRN-001-T01
+
+- **INT-070-T03** — Webhook/event ingestion rules (dedup/idempotency)
+  - Status: Backlog
+  - Priority: P0
+  - Effort: M
+  - Owner: Platform
+  - Dependencies: EVT-010-T03
+
+- **INT-070-T04** — Permissions boundary for connectors (no escalation)
+  - Status: Backlog
+  - Priority: P0
+  - Effort: M
+  - Owner: Kernel
+  - Dependencies: AUTH-020-T01
+
+- **INT-070-T05** — Choose first connector (Open Decision)
+  - Status: Backlog
+  - Priority: P1
+  - Effort: S
+  - Owner: Platform
+  - Dependencies: INT-070-T01
+
+- **INT-070-T06** — Connector lifecycle (install/revoke/rotate)
+  - Status: Backlog
+  - Priority: P1
+  - Effort: M
+  - Owner: Platform
+  - Dependencies: SEC-065-T02
+
+- **INT-070-T07** — Conflict resolution policy (two-way sync) (Open Decision)
+  - Status: Backlog
+  - Priority: P2
+  - Effort: M
+  - Owner: Kernel
+  - Dependencies: EVT-010-T07
+
+- **INT-070-T08** — Audit events for integration actions
+  - Status: Backlog
+  - Priority: P1
+  - Effort: S
+  - Owner: Platform
+  - Dependencies: EVT-010-T02
+
+- **INT-070-T09** — Failure modes for integrations (retries/outages)
+  - Status: Backlog
+  - Priority: P1
+  - Effort: M
+  - Owner: Platform
+  - Dependencies: OBS-060-T07
+
+- **INT-070-T10** — Backfill/reconciliation strategy
+  - Status: Backlog
+  - Priority: P2
+  - Effort: M
+  - Owner: Platform
+  - Dependencies: EVT-010-T09
 
 
 ### GIT-080 — Git-hosting “GA slice v0”
 
+#### Epic Status Dashboard
+- % Complete: 0%
+- Active Tasks: —
+- Blocked Tasks: —
+- Next Critical Task: GIT-080-T01
+- Risk Level: High
+
+#### Existing Documentation
+- Git-hosting overview: [git-hosting/README.md](../../git-hosting/README.md)
+- Git-hosting execution tracker: [git-hosting/docs/08_progress_tracker.md](../../git-hosting/docs/08_progress_tracker.md)
+- Git HTTPS GA ticket: [git-hosting/docs/tickets/100_git_https_ga.md](../../git-hosting/docs/tickets/100_git_https_ga.md)
+- Repo browsing ticket: [git-hosting/docs/tickets/180_repo_browsing.md](../../git-hosting/docs/tickets/180_repo_browsing.md)
+
 Tasks (10)
-- **GIT-080-T01** Define GA slice v0: HTTPS clone/push + browse + RBAC smoke
-- **GIT-080-T02** Map git-hosting resources to kernel Artifact model (contract)
-- **GIT-080-T03** Enforce PDP checks at all service boundaries (PEP checklist)
-- **GIT-080-T04** Define git-hosting event catalog (repo lifecycle)
-- **GIT-080-T05** Outbox/retry semantics for repo provisioning
-- **GIT-080-T06** Failure modes matrix (ordering, duplication, partial outage)
-- **GIT-080-T07** Operational runbooks (Cloudflare rules, smoke tests)
-- **GIT-080-T08** CI gates for git-hosting slice
-- **GIT-080-T09** Open Decision: SSH timeline vs HTTPS-first
-- **GIT-080-T10** “First shippable” acceptance checklist
+
+- **GIT-080-T01** — Define GA slice v0: HTTPS clone/push + browse + RBAC smoke
+  - Status: Backlog
+  - Priority: P0
+  - Effort: S
+  - Owner: Layer
+  - Dependencies: AUTH-020-T05, EVT-010-T02
+
+- **GIT-080-T02** — Map git-hosting resources to kernel Artifact model (contract)
+  - Status: Backlog
+  - Priority: P0
+  - Effort: M
+  - Owner: Layer
+  - Dependencies: KRN-001-T01
+
+- **GIT-080-T03** — Enforce PDP checks at all service boundaries (PEP checklist)
+  - Status: Backlog
+  - Priority: P0
+  - Effort: M
+  - Owner: Layer
+  - Dependencies: AUTH-020-T06
+
+- **GIT-080-T04** — Define git-hosting event catalog (repo lifecycle)
+  - Status: Backlog
+  - Priority: P1
+  - Effort: M
+  - Owner: Layer
+  - Dependencies: EVT-010-T02
+
+- **GIT-080-T05** — Outbox/retry semantics for repo provisioning
+  - Status: Backlog
+  - Priority: P1
+  - Effort: M
+  - Owner: Layer
+  - Dependencies: EVT-010-T04
+
+- **GIT-080-T06** — Failure modes matrix (ordering, duplication, partial outage)
+  - Status: Backlog
+  - Priority: P1
+  - Effort: M
+  - Owner: Layer
+  - Dependencies: OBS-060-T07
+
+- **GIT-080-T07** — Operational runbooks (Cloudflare rules, smoke tests)
+  - Status: Backlog
+  - Priority: P2
+  - Effort: S
+  - Owner: Layer
+  - Dependencies: DOC-040-T01
+
+- **GIT-080-T08** — CI gates for git-hosting slice
+  - Status: Backlog
+  - Priority: P0
+  - Effort: M
+  - Owner: Layer
+  - Dependencies: CI-050-T01, CI-050-T02
+
+- **GIT-080-T09** — Open Decision: SSH timeline vs HTTPS-first
+  - Status: Backlog
+  - Priority: P2
+  - Effort: S
+  - Owner: Layer
+  - Dependencies: GIT-080-T01
+
+- **GIT-080-T10** — “First shippable” acceptance checklist
+  - Status: Backlog
+  - Priority: P0
+  - Effort: S
+  - Owner: Layer
+  - Dependencies: GIT-080-T01, CI-050-T02
 
 
 ### WEB-090 — Web Layer Productization
 
+#### Epic Status Dashboard
+- % Complete: 0%
+- Active Tasks: —
+- Blocked Tasks: —
+- Next Critical Task: WEB-090-T01
+- Risk Level: Medium
+
+#### Existing Documentation
+- Root gateway README: [README.md](../../README.md)
+- Web README: [apps/web/README.md](../../apps/web/README.md)
+
 Tasks (10)
-- **WEB-090-T01** Define web standalone contract (kernel dependencies)
-- **WEB-090-T02** Auth boundary plan (NextAuth today vs kernel identity future)
-- **WEB-090-T03** Event emission plan for web domain events
-- **WEB-090-T04** Neo4j classification (derived-first) and promotion criteria
-- **WEB-090-T05** README/DX alignment plan (root vs layer)
-- **WEB-090-T06** Dev vs prod env matrix
-- **WEB-090-T07** Release discipline plan (migrations/rollback)
-- **WEB-090-T08** CI gates for web
-- **WEB-090-T09** Open Decision: multi-tenant org/workspace UX
-- **WEB-090-T10** “First shippable” acceptance checklist
+
+- **WEB-090-T01** — Define web standalone contract (kernel dependencies)
+  - Status: Backlog
+  - Priority: P0
+  - Effort: M
+  - Owner: Layer
+  - Dependencies: KRN-001-T02
+
+- **WEB-090-T02** — Auth boundary plan (NextAuth today vs kernel identity future)
+  - Status: Backlog
+  - Priority: P0
+  - Effort: M
+  - Owner: Layer
+  - Dependencies: AUTH-020-T01
+
+- **WEB-090-T03** — Event emission plan for web domain events
+  - Status: Backlog
+  - Priority: P1
+  - Effort: M
+  - Owner: Layer
+  - Dependencies: EVT-010-T02
+
+- **WEB-090-T04** — Neo4j classification (derived-first) and promotion criteria
+  - Status: Backlog
+  - Priority: P1
+  - Effort: M
+  - Owner: Platform
+  - Dependencies: KRN-001-T03
+
+- **WEB-090-T05** — README/DX alignment plan (root vs layer)
+  - Status: Backlog
+  - Priority: P1
+  - Effort: S
+  - Owner: Platform
+  - Dependencies: DOC-040-T05
+
+- **WEB-090-T06** — Dev vs prod env matrix
+  - Status: Backlog
+  - Priority: P0
+  - Effort: S
+  - Owner: Platform
+  - Dependencies: SEC-065-T02
+
+- **WEB-090-T07** — Release discipline plan (migrations/rollback)
+  - Status: Backlog
+  - Priority: P2
+  - Effort: M
+  - Owner: Platform
+  - Dependencies: CI-050-T06
+
+- **WEB-090-T08** — CI gates for web
+  - Status: Backlog
+  - Priority: P0
+  - Effort: M
+  - Owner: Layer
+  - Dependencies: CI-050-T01, CI-050-T02
+
+- **WEB-090-T09** — Open Decision: multi-tenant org/workspace UX
+  - Status: Backlog
+  - Priority: P2
+  - Effort: M
+  - Owner: Kernel
+  - Dependencies: KRN-001-T01
+
+- **WEB-090-T10** — “First shippable” acceptance checklist
+  - Status: Backlog
+  - Priority: P0
+  - Effort: S
+  - Owner: Layer
+  - Dependencies: WEB-090-T01, CI-050-T02
 
 
 ### RT-100 — Realtime Maturity
 
+#### Epic Status Dashboard
+- % Complete: 0%
+- Active Tasks: —
+- Blocked Tasks: —
+- Next Critical Task: RT-100-T01
+- Risk Level: Medium
+
+#### Existing Documentation
+- Root gateway README: [README.md](../../README.md)
+- Realtime source: [apps/realtime/src/server.ts](../../apps/realtime/src/server.ts)
+
 Tasks (10)
-- **RT-100-T01** Realtime contract (envelope + auth handshake)
-- **RT-100-T02** Backpressure/rate limiting behavior
-- **RT-100-T03** Ordering/dup semantics definition
-- **RT-100-T04** Correlation id propagation for WS messages
-- **RT-100-T05** Abuse controls (flood/connection limits)
-- **RT-100-T06** SLO baseline definition
-- **RT-100-T07** CI gates + smoke checks
-- **RT-100-T08** Deployment topology options
-- **RT-100-T09** Open Decision: persistence of realtime messages
-- **RT-100-T10** “First shippable” acceptance checklist
+
+- **RT-100-T01** — Realtime contract (envelope + auth handshake)
+  - Status: Backlog
+  - Priority: P0
+  - Effort: M
+  - Owner: Layer
+  - Dependencies: EVT-010-T02, AUTH-020-T05
+
+- **RT-100-T02** — Backpressure/rate limiting behavior
+  - Status: Backlog
+  - Priority: P1
+  - Effort: M
+  - Owner: Layer
+  - Dependencies: RT-100-T01
+
+- **RT-100-T03** — Ordering/dup semantics definition
+  - Status: Backlog
+  - Priority: P1
+  - Effort: M
+  - Owner: Layer
+  - Dependencies: EVT-010-T03
+
+- **RT-100-T04** — Correlation id propagation for WS messages
+  - Status: Backlog
+  - Priority: P0
+  - Effort: S
+  - Owner: Platform
+  - Dependencies: OBS-060-T02
+
+- **RT-100-T05** — Abuse controls (flood/connection limits)
+  - Status: Backlog
+  - Priority: P1
+  - Effort: M
+  - Owner: Layer
+  - Dependencies: SEC-065-T05
+
+- **RT-100-T06** — SLO baseline definition
+  - Status: Backlog
+  - Priority: P1
+  - Effort: S
+  - Owner: Platform
+  - Dependencies: OBS-060-T09
+
+- **RT-100-T07** — CI gates + smoke checks
+  - Status: Backlog
+  - Priority: P0
+  - Effort: M
+  - Owner: Layer
+  - Dependencies: CI-050-T01, CI-050-T02
+
+- **RT-100-T08** — Deployment topology options
+  - Status: Backlog
+  - Priority: P2
+  - Effort: M
+  - Owner: Platform
+  - Dependencies: None
+  - Notes: Informed by future DEP-120 decisions.
+
+- **RT-100-T09** — Open Decision: persistence of realtime messages
+  - Status: Backlog
+  - Priority: P2
+  - Effort: S
+  - Owner: Kernel
+  - Dependencies: EVT-010-T05
+
+- **RT-100-T10** — “First shippable” acceptance checklist
+  - Status: Backlog
+  - Priority: P0
+  - Effort: S
+  - Owner: Layer
+  - Dependencies: RT-100-T01, CI-050-T02
 
 
 ### Future layers (IDE-110, DEP-120, PKG-130, TSK-140, COM-150, DGN-160, ANL-170)
+
+#### Epic Status Dashboard
+- % Complete: 0%
+- Active Tasks: —
+- Blocked Tasks: —
+- Next Critical Task: Define each future epic’s GA slice v0
+- Risk Level: Medium
+
+#### Existing Documentation
+- Docs topology migration plan (how future layers are documented): [docs/architecture/docs_topology_migration_plan.md](../architecture/docs_topology_migration_plan.md)
 
 For each future layer epic:
 - Scope: attachment model as driver over kernel contracts
@@ -597,23 +1461,29 @@ For each future layer epic:
 
 ## D) Critical Path & Sequencing
 
+This is operational sequencing guidance. It complements (and does not override) the binding gates in [Platform Critical Path (Binding)](#platform-critical-path-binding).
+
 ### Dependency graph (text)
 
 KRN-001
 -→ (binding ADRs) EVT-010
 -→ (binding ADRs) AUTH-020
 -→ DOC-040
+
 EVT-010 + AUTH-020
 -→ OBS-060
 -→ SEC-065
 -→ INT-070
+
 DOC-040 + KRN-001
 -→ CI-050
-CI-050 + (EVT/AUTH)
+
+CI-050 + (EVT-010/AUTH-020)
 -→ GIT-080, WEB-090, RT-100 hardening tracks
 
 ### Critical path (must be done first)
-1) KRN-001 (kernel laws)
+
+1) KRN-001 (kernel laws + boundaries)
 2) ADRs: ontology + events + authorization
 3) EVT-010 envelope/outbox/idempotency
 4) AUTH-020 PDP/PEP + golden tests plan
@@ -623,10 +1493,10 @@ CI-050 + (EVT/AUTH)
 ### Suggested 90-day plan (kernel-spec-first)
 
 Days 1–14
-- KRN-001 drafted and reviewed; open decisions register created
+- KRN-001 drafted and reviewed; Open Decisions register reviewed
 
 Days 15–30
-- ADRs signed: Kernel Ontology v1; Hybrid Event Model; PDP/PEP Authorization
+- ADRs review-ready: Kernel Ontology v1; Hybrid Event Model; PDP/PEP Authorization
 
 Days 31–50
 - EVT-010 and AUTH-020 specs completed; golden-case suites defined
@@ -637,16 +1507,17 @@ Days 51–70
 Days 71–90
 - First shippable outputs defined per existing layer (GIT/Web/Realtime) aligned to kernel laws
 
+
 ---
 
 ## E) Governance Artifacts
 
-- Kernel Spec v1 outline: see `docs/kernel/kernel_spec_v1_outline.md`
-- Binding ADRs: see `docs/architecture/adrs/`
+- Kernel Spec v1 outline: [docs/kernel/kernel_spec_v1_outline.md](../kernel/kernel_spec_v1_outline.md)
+- Binding ADRs index: [docs/architecture/adrs/README.md](../architecture/adrs/README.md)
   - ADR-0001 Kernel ontology v1
   - ADR-0002 Event model (Hybrid) + envelope v1
   - ADR-0003 Authorization model (PDP/PEP)
-- Docs topology migration plan: see `docs/architecture/docs_topology_migration_plan.md`
+- Docs topology migration plan: [docs/architecture/docs_topology_migration_plan.md](../architecture/docs_topology_migration_plan.md)
 
 ---
 
