@@ -32,6 +32,8 @@ When `REQUIRE_AUTH=true`, git HTTP requests are authorized via `gh-auth`:
 
 If you want the internal actor path to work, `gh-storage` must be configured with `INTERNAL_API_KEY` so it can call `gh-auth` internal endpoints. This value must match `gh-auth`'s `INTERNAL_API_KEY`.
 
+For safety, `gh-storage` only honors `x-internal-user-id` when the incoming request also includes `x-internal-api-key` matching `INTERNAL_API_KEY`.
+
 Dev flow:
 
 1) Create a Personal Access Token (PAT) for a Codeza user id.

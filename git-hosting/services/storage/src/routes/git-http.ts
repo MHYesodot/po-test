@@ -268,8 +268,20 @@ export async function registerGitHttpRoutes(
     }
 
     if (opts.requireAuth) {
-      const internalUserId =
+      let internalUserId =
         typeof req.headers['x-internal-user-id'] === 'string' ? req.headers['x-internal-user-id'].trim() : '';
+
+      if (internalUserId) {
+        const expectedInternalKey = (opts.internalApiKey ?? '').trim();
+        const providedInternalKey =
+          typeof req.headers['x-internal-api-key'] === 'string' ? req.headers['x-internal-api-key'].trim() : '';
+
+        // Only honor internal actor headers when the request proves it is internal.
+        if (!expectedInternalKey || providedInternalKey !== expectedInternalKey) {
+          req.log?.warn({ hasInternalUserId: true }, 'git-http.internal-actor.untrusted');
+          internalUserId = '';
+        }
+      }
 
       const token = internalUserId ? undefined : (extractAccessToken(req.headers['authorization']) ?? undefined);
       if (!internalUserId && !token) {
@@ -442,8 +454,19 @@ export async function registerGitHttpRoutes(
     }
 
     if (opts.requireAuth) {
-      const internalUserId =
+      let internalUserId =
         typeof req.headers['x-internal-user-id'] === 'string' ? req.headers['x-internal-user-id'].trim() : '';
+
+      if (internalUserId) {
+        const expectedInternalKey = (opts.internalApiKey ?? '').trim();
+        const providedInternalKey =
+          typeof req.headers['x-internal-api-key'] === 'string' ? req.headers['x-internal-api-key'].trim() : '';
+
+        if (!expectedInternalKey || providedInternalKey !== expectedInternalKey) {
+          req.log?.warn({ hasInternalUserId: true }, 'git-http.internal-actor.untrusted');
+          internalUserId = '';
+        }
+      }
 
       const token = internalUserId ? undefined : (extractAccessToken(req.headers['authorization']) ?? undefined);
       if (!internalUserId && !token) {
