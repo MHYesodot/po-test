@@ -33,6 +33,12 @@ function filterRequestHeaders(headers: Headers) {
     if (value) out.set(key, value);
   }
 
+  // Defense in depth: never forward internal trust headers.
+  // (Even though the allowlist above excludes them, keep this explicit.)
+  for (const [key] of out.entries()) {
+    if (key.toLowerCase().startsWith('x-internal-')) out.delete(key);
+  }
+
   return out;
 }
 
