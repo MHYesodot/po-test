@@ -191,6 +191,7 @@ erDiagram
 - Runs a preflight that validates env (and can optionally do connectivity checks).
 - Boots git-hosting infra + services (unless you pass `--git-hosting-only`, in which case it stops before Next.js).
 - Boots web infra via Docker Compose, runs Prisma migrations, and starts Next.js.
+- Ensures `apps/realtime` dependencies are installed (realtime runs in Docker with a bind-mounted working dir).
 
 ## Local URLs & ports
 

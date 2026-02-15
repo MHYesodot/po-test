@@ -913,7 +913,8 @@ Tasks (10)
   - Effort: S
   - Owner: Platform
   - Dependencies: EVT-010-T02
-  - Evidence: [scripts/event_envelope_validate.py](../../scripts/event_envelope_validate.py)
+  - Ev
+  idence: [scripts/event_envelope_validate.py](../../scripts/event_envelope_validate.py)
   - Evidence: [GitLab CI baseline pipeline](../../.gitlab-ci.yml)
 
 - **CI-050-T04** — Define auth golden-case suite integration step
@@ -1588,6 +1589,13 @@ Days 71–90
 ## F) README & DX Track
 
 See `docs/roadmap/readme_reliability_audit.md` for the score table and “Guaranteed Working Quickstart” spec.
+
+Recently completed (DX quickstart reliability):
+
+- Align web dev Postgres defaults on `localhost:5433`.
+  - Evidence: [apps/web/.env.example](../../apps/web/.env.example)
+- Stabilize realtime startup in `docker compose` by avoiding container-side `npm install` and ensuring deps are installed host-side in `scripts/dev.sh`.
+  - Evidence: [docker-compose.yml](../../docker-compose.yml), [scripts/dev.sh](../../scripts/dev.sh)
 
 ---
 

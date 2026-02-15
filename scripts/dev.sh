@@ -393,6 +393,11 @@ set +a
 echo "Installing dependencies..." >&2
 npm install
 
+if [[ -d "$ROOT_DIR/apps/realtime" ]]; then
+  echo "Installing realtime dependencies (host)..." >&2
+  (cd "$ROOT_DIR/apps/realtime" && npm install)
+fi
+
 echo "Starting database (Docker)..." >&2
 npm run infra:up
 

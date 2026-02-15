@@ -23,7 +23,7 @@ services:
     volumes:
       - ./apps/realtime:/app
       - ./kernel:/kernel:ro
-    command: sh -c "npm install && npm run start"
+    command: sh -c "npm run start"
     environment:
       PORT: 8787
       REALTIME_SECRET: ${REALTIME_SECRET}
