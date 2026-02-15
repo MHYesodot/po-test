@@ -1,0 +1,19 @@
+# syntax=docker/dockerfile:1
+
+FROM node:20-alpine
+
+WORKDIR /repo
+
+# Copy only manifests first for better build caching.
+COPY apps/realtime/package.json apps/realtime/package-lock.json ./apps/realtime/
+COPY kernel/package.json ./kernel/
+
+# Copy sources required for file:../../kernel dependency.
+COPY kernel ./kernel
+COPY apps/realtime/src ./apps/realtime/src
+
+WORKDIR /repo/apps/realtime
+RUN npm ci --omit=dev
+
+EXPOSE 8787
+CMD ["npm", "run", "start"]

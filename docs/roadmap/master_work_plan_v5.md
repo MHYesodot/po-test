@@ -901,11 +901,15 @@ Tasks (10)
   - Evidence: [GitLab CI baseline pipeline](../../.gitlab-ci.yml)
 
 - **CI-050-T02** — Define “smoke” checks (health endpoints + minimal flows)
-  - Status: Backlog
+  - Status: Done
   - Priority: P0
   - Effort: M
   - Owner: Platform
   - Dependencies: CI-050-T01
+  - Evidence: [scripts/ci-smoke-web-prod.sh](../../scripts/ci-smoke-web-prod.sh)
+  - Evidence: [scripts/ci-smoke-dev-stack.sh](../../scripts/ci-smoke-dev-stack.sh)
+  - Evidence: [docker-compose.ci-smoke.yml](../../docker-compose.ci-smoke.yml)
+  - Evidence: [GitLab CI baseline pipeline](../../.gitlab-ci.yml)
 
 - **CI-050-T03** — Define event envelope validation step in CI
   - Status: Done
@@ -913,8 +917,7 @@ Tasks (10)
   - Effort: S
   - Owner: Platform
   - Dependencies: EVT-010-T02
-  - Ev
-  idence: [scripts/event_envelope_validate.py](../../scripts/event_envelope_validate.py)
+  - Evidence: [scripts/event_envelope_validate.py](../../scripts/event_envelope_validate.py)
   - Evidence: [GitLab CI baseline pipeline](../../.gitlab-ci.yml)
 
 - **CI-050-T04** — Define auth golden-case suite integration step
