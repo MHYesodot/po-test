@@ -2,6 +2,17 @@
 
 This folder is the git-hosting layer’s documentation area.
 
+## Internal trust headers
+
+Some git-hosting endpoints support an "internal actor" mode via `x-internal-user-id`.
+
+For safety, `x-internal-user-id` must be treated as untrusted unless the *same request* includes `x-internal-api-key` matching the receiving service's `INTERNAL_API_KEY`.
+
+Further reading:
+
+- Authorization model: [docs/architecture/adrs/ADR-0003-authorization-pdp-pep.md](../../architecture/adrs/ADR-0003-authorization-pdp-pep.md)
+- Storage service notes: [git-hosting/services/storage/README.md](../../../git-hosting/services/storage/README.md)
+
 During migration, the authoritative legacy plans remain indexed here:
 
 - Legacy plans index: [docs/layers/git-hosting/legacy_plans_index.md](legacy_plans_index.md)

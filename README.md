@@ -249,6 +249,13 @@ bash scripts/preflight.sh
 
 Each service in `git-hosting/services/*` has its own `.env.example`. The dev script auto-copies those on first run.
 
+#### Internal trust headers (git-hosting)
+
+- Some git-hosting endpoints support an "internal actor" mode via `x-internal-user-id`.
+- For safety, `x-internal-user-id` is only honored when the *same request* includes `x-internal-api-key` matching the service's `INTERNAL_API_KEY`.
+- `INTERNAL_API_KEY` is a shared secret and must match across the git-hosting services that call each other (notably `gh-auth`, `gh-storage`, `gh-browse`).
+- Never forward `x-internal-*` headers from untrusted clients.
+
 ## Common workflows
 
 ### The “one command” dev loop
