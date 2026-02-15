@@ -228,7 +228,10 @@ create_repo_internal() {
 JSON
 )
   local resp
-  resp=$(curl -sS -X POST "${META_BASE_URL}/repos" -H 'content-type: application/json' -H 'accept: application/json' --data "$payload")
+  resp=$(curl -sS -X POST "${META_BASE_URL}/repos" \
+    -H "x-internal-api-key: ${INTERNAL_KEY}" \
+    -H 'content-type: application/json' -H 'accept: application/json' \
+    --data "$payload")
   python3 -c 'import json,sys; obj=json.loads(sys.stdin.read()); print(obj["repo"]["id"])' <<<"$resp"
 }
 
@@ -360,6 +363,7 @@ RENAMED="${REPO_NAME}-renamed"
 
 # Update canonical name in metadata
 curl -sS -X PATCH "${META_BASE_URL}/repos/${REPO_ID}" \
+  -H "x-internal-api-key: ${INTERNAL_KEY}" \
   -H 'content-type: application/json' -H 'accept: application/json' \
   --data "{\"name\":\"${RENAMED}\"}" >/dev/null
 
@@ -382,6 +386,7 @@ NEW_OWNER_ID="local-conf-${NEW_OWNER_HANDLE}"
 
 # Update owner in metadata
 curl -sS -X PATCH "${META_BASE_URL}/repos/${REPO_ID}" \
+  -H "x-internal-api-key: ${INTERNAL_KEY}" \
   -H 'content-type: application/json' -H 'accept: application/json' \
   --data "{\"ownerType\":\"USER\",\"ownerId\":\"${NEW_OWNER_ID}\",\"ownerHandle\":\"${NEW_OWNER_HANDLE}\"}" >/dev/null
 

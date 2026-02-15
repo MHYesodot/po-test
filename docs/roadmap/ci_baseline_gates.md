@@ -78,6 +78,7 @@ CI gate:
 
 Local command:
 - `node ./scripts/no_bypass_check.mjs`
+- `node ./scripts/metadata_internal_key_check.mjs`
 
 ## 4) Contract validation (kernel gates)
 

@@ -247,6 +247,7 @@ JSON
 )
 
 CREATE_RESP=$(curl -sS -X POST "$META_BASE_URL/repos" \
+  -H "x-internal-api-key: $INTERNAL_KEY" \
   -H 'content-type: application/json' -H 'accept: application/json' \
   --data "$CREATE_PAYLOAD")
 
@@ -263,7 +264,7 @@ echo "==> Ensuring repo is initialized in storage" >&2
 set +e
 curl -sS -X POST "${STORAGE_HTTP_URL}/repos/${REPO_ID}/init" \
   -H 'content-type: application/json' -H 'accept: application/json' \
-  --data "{\"ownerHandle\":\"${OWNER_HANDLE}\",\"name\":\"${REPO_NAME}\"}" | json >/dev/null
+  --data "{\"ownerHandle\":\"${OWNER_HANDLE}\",\"name\":\"${REPO_NAME}\"}" >/dev/null
 set -e
 
 for _i in $(seq 1 20); do
@@ -297,11 +298,11 @@ if ! grep -qi '^www-authenticate: Basic realm="Codeza Git"' "$HDRS_FILE"; then
 fi
 
 echo "==> Creating OWNER grant" >&2
-curl -sS -X POST "$AUTH_BASE_URL/grants" \
+curl -fsS -X POST "$AUTH_BASE_URL/grants" \
   -H 'content-type: application/json' -H 'accept: application/json' \
   -H "x-internal-api-key: $INTERNAL_KEY" \
   --data "{\"userId\":\"$OWNER_ID\",\"userHandle\":\"$OWNER_HANDLE\",\"repoId\":\"$REPO_ID\",\"role\":\"OWNER\"}" \
-  | json >/dev/null
+  >/dev/null
 
 echo "==> Creating PAT (REPO_WRITE)" >&2
 PAT_RESP=$(curl -sS -X POST "$AUTH_BASE_URL/pats" \
@@ -357,11 +358,11 @@ git commit -m "init" >/dev/null
 git push origin HEAD:main >/dev/null 2>&1 || fail "git push failed"
 
 echo "==> Revoking PAT and verifying push fails" >&2
-curl -sS -X POST "$AUTH_BASE_URL/pats/$PAT_ID/revoke" \
+curl -fsS -X POST "$AUTH_BASE_URL/pats/$PAT_ID/revoke" \
   -H 'content-type: application/json' -H 'accept: application/json' \
   -H "x-internal-api-key: $INTERNAL_KEY" \
   --data "{\"userId\":\"$OWNER_ID\"}" \
-  | json >/dev/null
+  >/dev/null
 
 echo "after revoke" >> README.md
 git add README.md
