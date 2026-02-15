@@ -702,14 +702,17 @@ Task tracking fields (required for every task):
   - Dependencies: AUTH-020-T05
 
 - **AUTH-020-T07** — Golden-case authorization test suite definition
-  - Status: Backlog
+  - Status: Done
   - Priority: P1
   - Effort: M
   - Owner: Platform
   - AC: Must-pass cases for common actions across layers
-  - DoD: Fixtures defined; CI integration plan
-  - Validation: Review
+  - DoD: Fixtures defined; CI integration step exists
+  - Validation: CI job runs the suite
   - Dependencies: AUTH-020-T01, AUTH-020-T05, CI-050-T01
+  - Evidence: [docs/kernel/auth_golden_cases_v0.md](../kernel/auth_golden_cases_v0.md)
+  - Evidence: [git-hosting/scripts/auth-golden-cases.mjs](../../git-hosting/scripts/auth-golden-cases.mjs)
+  - Evidence: [GitLab CI baseline pipeline](../../.gitlab-ci.yml)
 
 - **AUTH-020-T08** — Auditability for auth decisions
   - Status: Backlog
@@ -907,11 +910,14 @@ Tasks (10)
   - Evidence: [GitLab CI baseline pipeline](../../.gitlab-ci.yml)
 
 - **CI-050-T04** — Define auth golden-case suite integration step
-  - Status: Backlog
+  - Status: Done
   - Priority: P1
   - Effort: S
   - Owner: Platform
   - Dependencies: AUTH-020-T07
+  - Evidence: [docs/kernel/auth_golden_cases_v0.md](../kernel/auth_golden_cases_v0.md)
+  - Evidence: [git-hosting/scripts/auth-golden-cases.mjs](../../git-hosting/scripts/auth-golden-cases.mjs)
+  - Evidence: [GitLab CI baseline pipeline](../../.gitlab-ci.yml)
 
 - **CI-050-T05** — Define docs/link check step (ensures docs reliability)
   - Status: Done

@@ -87,6 +87,9 @@ Initial (v0) definition + runner:
 - Definition: [docs/kernel/auth_golden_cases_v0.md](../kernel/auth_golden_cases_v0.md)
 - Runner (local): `node git-hosting/scripts/auth-golden-cases.mjs`
 
+CI gate:
+- GitLab job: `git-hosting:auth_golden_cases`
+
 ## 5) Evidence requirements
 
 Any task marked Done in the master plan should link evidence here (or in the PR):

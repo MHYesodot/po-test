@@ -75,8 +75,18 @@ Example:
 ```bash
 GH_AUTH_BASE_URL=http://localhost:7102 \
 GH_AUTH_INTERNAL_API_KEY=dev-internal-api-key-change-me \
+GH_METADATA_BASE_URL=http://localhost:7101 \
 node git-hosting/scripts/auth-golden-cases.mjs
 ```
+
+Notes:
+- The runner always executes the **contract-level** cases defined in this document.
+- If `GH_METADATA_BASE_URL` is reachable, the runner additionally executes a small **seeded RBAC** scenario that:
+  - Creates a repo in `gh-metadata`
+  - Upserts repo grants in `gh-auth` (`READ` -> `WRITE`)
+  - Validates allow/deny behavior for `repo.read`/`repo.write`
+  - Archives the repo and validates `repo.write` is denied with reason `archived`
+- The seeded scenario mutates local dev state (creates a repo and grants) and is skipped if metadata is not reachable.
 
 ---
 

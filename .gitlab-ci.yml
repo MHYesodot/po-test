@@ -102,3 +102,104 @@ realtime:install:
     - changes:
         - apps/realtime/**/*
         - .gitlab-ci.yml
+
+git-hosting:auth_golden_cases:
+  stage: build
+  services:
+    - name: postgres:16-alpine
+      alias: gh-postgres
+      variables:
+        POSTGRES_USER: gh
+        POSTGRES_PASSWORD: gh
+        POSTGRES_DB: gh_metadata
+    - name: redis:7-alpine
+      alias: gh-redis
+  variables:
+    GH_AUTH_BASE_URL: "http://localhost:7102"
+    GH_METADATA_BASE_URL: "http://localhost:7101"
+    # Non-secret CI-only values (must be >= 16 chars)
+    GH_AUTH_INTERNAL_API_KEY: "ci-internal-api-key-012345"
+    GH_AUTH_JWT_SECRET: "ci-jwt-secret-0123456789abcdef"
+    # Speed/reduce noise
+    LOG_LEVEL: "warn"
+  script:
+    # Install + migrate + start gh-auth
+    - cd git-hosting/services/auth
+    - npm ci
+    - |
+      DATABASE_URL="postgresql://gh:gh@gh-postgres:5432/gh_metadata?schema=auth" \
+      AUTH_JWT_SECRET="$GH_AUTH_JWT_SECRET" \
+      INTERNAL_API_KEY="$GH_AUTH_INTERNAL_API_KEY" \
+      METADATA_BASE_URL="$GH_METADATA_BASE_URL" \
+      REDIS_URL="redis://gh-redis:6379" \
+      PORT=7102 \
+      LOG_LEVEL="$LOG_LEVEL" \
+      npx prisma migrate deploy
+    - |
+      DATABASE_URL="postgresql://gh:gh@gh-postgres:5432/gh_metadata?schema=auth" \
+      AUTH_JWT_SECRET="$GH_AUTH_JWT_SECRET" \
+      INTERNAL_API_KEY="$GH_AUTH_INTERNAL_API_KEY" \
+      METADATA_BASE_URL="$GH_METADATA_BASE_URL" \
+      REDIS_URL="redis://gh-redis:6379" \
+      PORT=7102 \
+      LOG_LEVEL="$LOG_LEVEL" \
+      npm run start > /tmp/gh-auth.log 2>&1 &
+
+    # Install + migrate + start gh-metadata
+    - cd ../metadata
+    - npm ci
+    - |
+      DATABASE_URL="postgresql://gh:gh@gh-postgres:5432/gh_metadata?schema=public" \
+      AUTH_BASE_URL="$GH_AUTH_BASE_URL" \
+      INTERNAL_API_KEY="$GH_AUTH_INTERNAL_API_KEY" \
+      PORT=7101 \
+      LOG_LEVEL="$LOG_LEVEL" \
+      npx prisma migrate deploy
+    - |
+      DATABASE_URL="postgresql://gh:gh@gh-postgres:5432/gh_metadata?schema=public" \
+      AUTH_BASE_URL="$GH_AUTH_BASE_URL" \
+      INTERNAL_API_KEY="$GH_AUTH_INTERNAL_API_KEY" \
+      PORT=7101 \
+      LOG_LEVEL="$LOG_LEVEL" \
+      npm run start > /tmp/gh-metadata.log 2>&1 &
+
+    # Wait for both services to be ready
+    - cd ../../..
+    - |
+      node -e "
+      const urls = ['http://localhost:7102/healthz', 'http://localhost:7101/healthz'];
+      const deadline = Date.now() + 120_000;
+      const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+      (async () => {
+        while (Date.now() < deadline) {
+          const ok = [];
+          for (const u of urls) {
+            try {
+              const res = await fetch(u, { headers: { accept: 'application/json' } });
+              ok.push(res.ok);
+            } catch { ok.push(false); }
+          }
+          if (ok.every(Boolean)) {
+            console.log('[wait] gh-auth + gh-metadata ready');
+            process.exit(0);
+          }
+          await sleep(1000);
+        }
+        console.error('[wait] timeout waiting for services');
+        process.exit(1);
+      })();
+      "
+
+    # Run golden cases (contract-level + seeded RBAC)
+    - node git-hosting/scripts/auth-golden-cases.mjs
+  after_script:
+    - echo "--- gh-auth log (tail) ---"; tail -n 200 /tmp/gh-auth.log || true
+    - echo "--- gh-metadata log (tail) ---"; tail -n 200 /tmp/gh-metadata.log || true
+  rules:
+    - changes:
+        - git-hosting/services/auth/**/*
+        - git-hosting/services/metadata/**/*
+        - git-hosting/scripts/auth-golden-cases.mjs
+        - kernel/**/*
+        - docs/kernel/auth_golden_cases_v0.md
+        - .gitlab-ci.yml
