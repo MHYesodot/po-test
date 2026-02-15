@@ -125,7 +125,7 @@ sequenceDiagram
   DevSh->>GHInfra: docker compose up -d
   DevSh->>GHServices: npm install then migrate then dev
   DevSh->>WebInfra: npm run infra:up
-  DevSh->>Prisma: migrate dev + generate
+  DevSh->>Prisma: migrate deploy + generate
   DevSh->>Next: npm run dev
 ```
 
@@ -286,8 +286,15 @@ npm run infra:logs
 
 ```bash
 cd apps/web
-npx prisma migrate dev
+npx prisma migrate deploy
 npx prisma generate
+```
+
+If you changed `schema.prisma` and need to create a new migration:
+
+```bash
+cd apps/web
+npx prisma migrate dev --name <migration_name>
 ```
 
 ### Prisma Studio

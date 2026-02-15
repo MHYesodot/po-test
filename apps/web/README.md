@@ -77,7 +77,14 @@ Optional Web Push (device notifications):
 ```bash
 cd apps/web
 npm run infra:up
-npx prisma migrate dev
+npx prisma migrate deploy
+```
+
+If you changed `schema.prisma` and need to create a new migration:
+
+```bash
+cd apps/web
+npx prisma migrate dev --name <migration_name>
 ```
 
 Or one command:

@@ -158,7 +158,13 @@ if [[ -d "$GH_DIR" ]]; then
 
     npm install
     npx prisma generate
-    npx prisma migrate dev --name dev
+    echo "Applying Prisma migrations (non-interactive)..." >&2
+    if ! npx prisma migrate deploy; then
+      echo "ERROR: Prisma migrate deploy failed for git-hosting metadata." >&2
+      echo "If you changed schema.prisma, create a migration explicitly:" >&2
+      echo "  cd $GH_METADATA_DIR && npx prisma migrate dev --name <migration_name>" >&2
+      exit 1
+    fi
 
     echo "Starting git-hosting metadata service..." >&2
     (npm run dev >/tmp/gh-metadata.log 2>&1) &
@@ -198,7 +204,13 @@ if [[ -d "$GH_DIR" ]]; then
 
     npm install
     npx prisma generate
-    npx prisma migrate dev --name dev
+    echo "Applying Prisma migrations (non-interactive)..." >&2
+    if ! npx prisma migrate deploy; then
+      echo "ERROR: Prisma migrate deploy failed for git-hosting auth." >&2
+      echo "If you changed schema.prisma, create a migration explicitly:" >&2
+      echo "  cd $GH_AUTH_DIR && npx prisma migrate dev --name <migration_name>" >&2
+      exit 1
+    fi
 
     echo "Starting git-hosting auth service..." >&2
     (npm run dev >/tmp/gh-auth.log 2>&1) &
@@ -421,8 +433,13 @@ if ! curl -fsS http://localhost:8787/health >/dev/null 2>&1; then
   exit 1
 fi
 
-echo "Applying Prisma migrations..." >&2
-npx prisma migrate dev --name dev
+echo "Applying Prisma migrations (non-interactive)..." >&2
+if ! npx prisma migrate deploy; then
+  echo "ERROR: Prisma migrate deploy failed for apps/web." >&2
+  echo "If you changed schema.prisma, create a migration explicitly:" >&2
+  echo "  cd $WEB_DIR && npx prisma migrate dev --name <migration_name>" >&2
+  exit 1
+fi
 
 echo "Generating Prisma client..." >&2
 npx prisma generate
