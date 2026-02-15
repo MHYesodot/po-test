@@ -40,6 +40,7 @@ repo:hygiene:
         echo "$tracked_env_files" | head -n 50
         exit 1
       fi
+    - node ./scripts/no_bypass_check.mjs
   rules:
     - when: on_success
 

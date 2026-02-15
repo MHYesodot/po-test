@@ -739,7 +739,7 @@ Task tracking fields (required for every task):
   - Dependencies: AUTH-020-T01
 
 - **AUTH-020-T10** — “No bypass” PR review gate definition
-  - Status: Backlog
+  - Status: Done
   - Priority: P1
   - Effort: S
   - Owner: Platform
@@ -747,6 +747,9 @@ Task tracking fields (required for every task):
   - DoD: Included in conformance checklist
   - Validation: Review
   - Dependencies: KRN-001-T06
+  - Evidence: [Conformance checklist](../kernel/kernel_spec_v1_outline.md#92-conformance-checklist-for-layer-prs)
+  - Evidence: [No-bypass CI check script](../../scripts/no_bypass_check.mjs)
+  - Evidence: [GitLab CI repo hygiene job](../../.gitlab-ci.yml)
 
 
 ### DOC-040 — Docs Topology Migration

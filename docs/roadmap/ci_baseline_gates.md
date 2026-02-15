@@ -68,6 +68,17 @@ Recommended command:
 - No plaintext secrets committed.
 - CI should include a baseline secret-scan step (tool choice is an Open Decision).
 
+### 3.6 Repo hygiene + no-bypass guard
+
+- Prevent tracked `node_modules/` and tracked `.env` files.
+- Prevent internal-identity header bypasses: any use of `x-internal-user-id` must enforce the kernel no-bypass rule.
+
+CI gate:
+- GitLab job: `repo:hygiene`
+
+Local command:
+- `node ./scripts/no_bypass_check.mjs`
+
 ## 4) Contract validation (kernel gates)
 
 These are “do not regress” checks.

@@ -549,6 +549,7 @@ Minimum expectation: anything you change must remain reproducible under the plat
 - Authorization (PDP/PEP)
   - For any privileged action: is a PDP decision obtained and enforced at the boundary (HTTP handler / job / worker)?
   - Is bypass impossible (no “admin mode”, no direct DB mutation path, no alternate unauthenticated handler)?
+  - If the code reads `x-internal-user-id`, does it treat it as **untrusted** unless the request proves it is internal (use `parseInternalActorHeadersV1`)?
   - Does the system fail closed (deny) on evaluation errors/timeouts?
 - Events + audit
   - For kernel-relevant mutations: does the code emit an immutable event using envelope v1?
