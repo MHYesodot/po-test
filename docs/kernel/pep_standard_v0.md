@@ -118,3 +118,7 @@ Background workers that act on behalf of a principal must still perform PEP chec
 - HTTP routes enforcing via PDP:
   - Browse service (read paths): [git-hosting/services/browse/src/routes/browse.ts](../../git-hosting/services/browse/src/routes/browse.ts)
   - Storage service (git smart-http): [git-hosting/services/storage/src/routes/git-http.ts](../../git-hosting/services/storage/src/routes/git-http.ts)
+
+Service-local PDP decide client helpers (non-kernel):
+- Browse: [git-hosting/services/browse/src/authz/pdpClient.ts](../../git-hosting/services/browse/src/authz/pdpClient.ts)
+- Storage: [git-hosting/services/storage/src/authz/pdpClient.ts](../../git-hosting/services/storage/src/authz/pdpClient.ts)

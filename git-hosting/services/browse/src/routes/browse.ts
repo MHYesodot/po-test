@@ -3,6 +3,8 @@ import { request } from 'undici';
 import { z } from 'zod';
 import { getOrCreateCorrelationId, parseInternalActorHeadersV1, type PdpDecideResponseV1 } from '@po/kernel';
 
+import { pdpDecideV1 } from '../authz/pdpClient.js';
+
 import { normalizeGitPath, repoBarePath, resolveRepoIdFromByName, validateRef } from '../git.js';
 import { lastCommitForPath, listBranches, listCommits, listTags, looksBinary, readBlobMeta, readBlobText, readCommitDetail, readCommitDiff, readTree } from '../gitRead.js';
 
@@ -94,30 +96,27 @@ async function authorizeReadOrThrow(app: FastifyInstance, opts: { authBaseUrl: s
   const internalUserId = internalActor.kind === 'trusted' ? internalActor.principal_id : null;
 
   if (internalUserId) {
-    const correlationId = getOrCreateCorrelationId(opts.reqHeaders as any);
-    const url = new URL('/pdp/decide', opts.authBaseUrl);
-    const resp = await request(url.toString(), {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        accept: 'application/json',
-        'x-internal-api-key': opts.internalApiKey,
-        'x-correlation-id': correlationId
-      },
-      body: JSON.stringify({
-        principal_id: internalUserId,
-        action: 'repo.read',
-        org_id: repo.ownerId,
-        workspace_id: repo.id,
-        artifact_ref: { type: 'repo', id: opts.repoId },
-        correlation_id: correlationId,
-        causation_id: correlationId
-      })
-    });
-    if (resp.statusCode === 401) throw Object.assign(new Error('unauthorized'), { statusCode: 404 });
-    if (resp.statusCode < 200 || resp.statusCode >= 300) throw Object.assign(new Error('auth_error'), { statusCode: 502 });
-    const body = (await resp.body.json()) as Partial<PdpDecideResponseV1>;
-    if (!body.allowed) throw Object.assign(new Error('forbidden'), { statusCode: 404 });
+    let decision: PdpDecideResponseV1;
+    try {
+      const out = await pdpDecideV1({
+        authBaseUrl: opts.authBaseUrl,
+        internalApiKey: opts.internalApiKey,
+        reqHeaders: opts.reqHeaders,
+        body: {
+          principal_id: internalUserId,
+          action: 'repo.read',
+          org_id: repo.ownerId,
+          workspace_id: repo.id,
+          artifact_ref: { type: 'repo', id: opts.repoId }
+        }
+      });
+      decision = out.decision;
+    } catch (err: any) {
+      if (err?.kind === 'pdp_unauthorized') throw Object.assign(new Error('unauthorized'), { statusCode: 404 });
+      throw Object.assign(new Error('auth_error'), { statusCode: 502 });
+    }
+
+    if (!decision.allowed) throw Object.assign(new Error('forbidden'), { statusCode: 404 });
     return repo;
   }
 

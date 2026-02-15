@@ -6,6 +6,8 @@ import { repoBarePath, pathExists, repoByNamePath, resolveRepoIdFromByName } fro
 import { request } from 'undici';
 import { getOrCreateCorrelationId, parseInternalActorHeadersV1 } from '@po/kernel';
 
+import { pdpDecideV1 } from '../authz/pdpClient.js';
+
 async function ensureGitHttpServicesEnabled(repoPath: string): Promise<void> {
   // Git disables push over HTTP by default unless http.receivepack is enabled.
   // Some repos may have been created before we started enforcing these settings,
@@ -78,44 +80,31 @@ async function authorizeOrThrow(opts: {
       throw Object.assign(new Error('missing_internal_api_key'), { statusCode: 502 });
     }
 
-    const correlationId = getOrCreateCorrelationId((opts.reqHeaders ?? {}) as any);
-
-    const url = new URL('/pdp/decide', opts.authBaseUrl);
-    const resp = await request(url.toString(), {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        accept: 'application/json',
-        'x-internal-api-key': opts.internalApiKey,
-        'x-correlation-id': correlationId,
-        ...(opts.forwardedFor ? { 'x-forwarded-for': opts.forwardedFor } : {}),
-        ...(opts.realIp ? { 'x-real-ip': opts.realIp } : {}),
-        ...(opts.cfConnectingIp ? { 'cf-connecting-ip': opts.cfConnectingIp } : {})
-      },
-      body: JSON.stringify({
-        principal_id: opts.internalUserId,
-        action: opts.action,
-        // Placeholders until org/workspace mapping is defined.
-        org_id: 'local',
-        workspace_id: opts.repoId,
-        artifact_ref: { type: 'repo', id: opts.repoId },
-        correlation_id: correlationId,
-        causation_id: correlationId
-      })
-    });
-
-    if (resp.statusCode === 401) {
-      throw Object.assign(new Error('unauthorized'), { statusCode: 502 });
+    let decision: { allowed?: boolean; reason?: string };
+    try {
+      const out = await pdpDecideV1({
+        authBaseUrl: opts.authBaseUrl,
+        internalApiKey: opts.internalApiKey,
+        reqHeaders: opts.reqHeaders,
+        body: {
+          principal_id: opts.internalUserId,
+          action: opts.action,
+          // Placeholders until org/workspace mapping is defined.
+          org_id: 'local',
+          workspace_id: opts.repoId,
+          artifact_ref: { type: 'repo', id: opts.repoId }
+        }
+      });
+      decision = out.decision;
+    } catch (err: any) {
+      if (err?.kind === 'pdp_unauthorized') {
+        throw Object.assign(new Error('unauthorized'), { statusCode: 502 });
+      }
+      throw Object.assign(new Error('auth_error'), { statusCode: 502 });
     }
 
-    if (resp.statusCode < 200 || resp.statusCode >= 300) {
-      const text = await resp.body.text();
-      throw Object.assign(new Error(`auth_error:${resp.statusCode}:${text}`), { statusCode: 502 });
-    }
-
-    const body = (await resp.body.json()) as { allowed?: boolean; reason?: string };
-    if (!body.allowed) {
-      const reason = body.reason || 'forbidden';
+    if (!decision.allowed) {
+      const reason = decision.reason || 'forbidden';
       const statusCode = reason === 'deleted' ? 404 : 403;
       throw Object.assign(new Error(reason), { statusCode });
     }
