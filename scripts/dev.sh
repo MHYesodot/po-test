@@ -15,15 +15,17 @@ GH_PROVISIONER_DIR="$GH_DIR/services/provisioner"
 BG_PIDS=()
 
 MODE="all"
+DETACH="0"
 
 usage() {
   cat <<'EOF'
-Usage: bash scripts/dev.sh [--git-hosting-only] [--help]
+Usage: bash scripts/dev.sh [--git-hosting-only] [--detach] [--help]
 
 Starts local dev stack.
 
 Modes:
   --git-hosting-only   Start git-hosting infra + services only (no Next.js)
+  --detach             Start services in background and exit (no interactive wait)
   --help               Show this help
 EOF
 }
@@ -35,6 +37,11 @@ fi
 
 if [[ "${1:-}" == "--git-hosting-only" ]]; then
   MODE="git-hosting-only"
+  shift
+fi
+
+if [[ "${1:-}" == "--detach" ]]; then
+  DETACH="1"
   shift
 fi
 
@@ -52,6 +59,7 @@ PIDFILES=(
   "/tmp/gh-storage.pid"
   "/tmp/gh-browse.pid"
   "/tmp/gh-provisioner.pid"
+  "/tmp/web-next.pid"
 )
 
 cleanup() {
@@ -348,6 +356,11 @@ if [[ "$MODE" == "git-hosting-only" ]]; then
   echo "- router:   http://localhost:7103/healthz" >&2
   echo "- storage:  http://localhost:7104/healthz" >&2
   echo "- browse:   http://localhost:7105/healthz" >&2
+  if [[ "$DETACH" == "1" ]]; then
+    echo "Detached: services running in background." >&2
+    echo "Logs: /tmp/gh-*.log" >&2
+    exit 0
+  fi
   echo "Press Ctrl+C to stop background services." >&2
   wait
 fi
@@ -359,6 +372,11 @@ if [[ -f "$WEB_DIR/.next/dev/lock" ]]; then
   echo "NOTE: Next dev lock exists at $WEB_DIR/.next/dev/lock" >&2
   echo "It looks like another 'next dev' is already running. Not starting Next.js again." >&2
   echo "You can stop it, remove the lock if appropriate, then rerun scripts/dev.sh." >&2
+  if [[ "$DETACH" == "1" ]]; then
+    echo "Detached: git-hosting services are still running in background." >&2
+    echo "Logs: /tmp/gh-*.log" >&2
+    exit 0
+  fi
   wait
 fi
 
@@ -445,4 +463,13 @@ echo "Generating Prisma client..." >&2
 npx prisma generate
 
 echo "Starting Next.js dev server..." >&2
+if [[ "$DETACH" == "1" ]]; then
+  (nohup npm run dev >/tmp/web-next.log 2>&1) &
+  BG_PIDS+=("$!")
+  echo "$!" >/tmp/web-next.pid
+  echo "Detached: Next.js is starting in background." >&2
+  echo "Logs: /tmp/web-next.log" >&2
+  exit 0
+fi
+
 npm run dev

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { spawn } from 'node:child_process';
 import { repoBarePath, pathExists, repoByNamePath, resolveRepoIdFromByName } from '../git.js';
 import { request } from 'undici';
+import { getOrCreateCorrelationId } from '@po/kernel';
 
 async function ensureGitHttpServicesEnabled(repoPath: string): Promise<void> {
   // Git disables push over HTTP by default unless http.receivepack is enabled.
@@ -62,13 +63,69 @@ function extractAccessToken(authHeader: unknown): string | null {
 
 async function authorizeOrThrow(opts: {
   authBaseUrl: string;
-  token: string;
+  internalApiKey?: string;
+  token?: string;
   repoId: string;
   action: 'repo.read' | 'repo.write';
+  internalUserId?: string;
+  reqHeaders?: Record<string, any>;
   forwardedFor?: string;
   realIp?: string;
   cfConnectingIp?: string;
 }) {
+  if (opts.internalUserId) {
+    if (!opts.internalApiKey) {
+      throw Object.assign(new Error('missing_internal_api_key'), { statusCode: 502 });
+    }
+
+    const correlationId = getOrCreateCorrelationId((opts.reqHeaders ?? {}) as any);
+
+    const url = new URL('/pdp/decide', opts.authBaseUrl);
+    const resp = await request(url.toString(), {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json',
+        'x-internal-api-key': opts.internalApiKey,
+        'x-correlation-id': correlationId,
+        ...(opts.forwardedFor ? { 'x-forwarded-for': opts.forwardedFor } : {}),
+        ...(opts.realIp ? { 'x-real-ip': opts.realIp } : {}),
+        ...(opts.cfConnectingIp ? { 'cf-connecting-ip': opts.cfConnectingIp } : {})
+      },
+      body: JSON.stringify({
+        principal_id: opts.internalUserId,
+        action: opts.action,
+        // Placeholders until org/workspace mapping is defined.
+        org_id: 'local',
+        workspace_id: opts.repoId,
+        artifact_ref: { type: 'repo', id: opts.repoId },
+        correlation_id: correlationId,
+        causation_id: correlationId
+      })
+    });
+
+    if (resp.statusCode === 401) {
+      throw Object.assign(new Error('unauthorized'), { statusCode: 502 });
+    }
+
+    if (resp.statusCode < 200 || resp.statusCode >= 300) {
+      const text = await resp.body.text();
+      throw Object.assign(new Error(`auth_error:${resp.statusCode}:${text}`), { statusCode: 502 });
+    }
+
+    const body = (await resp.body.json()) as { allowed?: boolean; reason?: string };
+    if (!body.allowed) {
+      const reason = body.reason || 'forbidden';
+      const statusCode = reason === 'deleted' ? 404 : 403;
+      throw Object.assign(new Error(reason), { statusCode });
+    }
+    return;
+  }
+
+  if (!opts.token) {
+    throw Object.assign(new Error('missing_token'), { statusCode: 401 });
+  }
+
   const url = new URL('/authorize', opts.authBaseUrl);
   const resp = await request(url.toString(), {
     method: 'POST',
@@ -165,6 +222,7 @@ export async function registerGitHttpRoutes(
     gitProjectRoot: string;
     publicBaseUrl: string;
     authBaseUrl: string;
+    internalApiKey: string;
     requireAuth: boolean;
     allowPush: boolean;
     rateLimit: { readMax: number; writeMax: number; missingAuthMax: number; timeWindow: number } | null;
@@ -210,17 +268,24 @@ export async function registerGitHttpRoutes(
     }
 
     if (opts.requireAuth) {
-      const token = extractAccessToken(req.headers['authorization']);
-      if (!token) {
+      const internalUserId =
+        typeof req.headers['x-internal-user-id'] === 'string' ? req.headers['x-internal-user-id'].trim() : '';
+
+      const token = internalUserId ? undefined : (extractAccessToken(req.headers['authorization']) ?? undefined);
+      if (!internalUserId && !token) {
         reply.header('www-authenticate', 'Basic realm="Codeza Git"');
         return reply.code(401).send({ error: 'missing_token' });
       }
+
       try {
         await authorizeOrThrow({
           authBaseUrl: opts.authBaseUrl,
+          internalApiKey: opts.internalApiKey,
           token,
           repoId,
           action,
+          internalUserId: internalUserId || undefined,
+          reqHeaders: req.headers as any,
           forwardedFor: typeof req.headers['x-forwarded-for'] === 'string' ? req.headers['x-forwarded-for'] : undefined,
           realIp: typeof req.headers['x-real-ip'] === 'string' ? req.headers['x-real-ip'] : undefined,
           cfConnectingIp: typeof req.headers['cf-connecting-ip'] === 'string' ? req.headers['cf-connecting-ip'] : undefined
@@ -377,17 +442,23 @@ export async function registerGitHttpRoutes(
     }
 
     if (opts.requireAuth) {
-      const token = extractAccessToken(req.headers['authorization']);
-      if (!token) {
+      const internalUserId =
+        typeof req.headers['x-internal-user-id'] === 'string' ? req.headers['x-internal-user-id'].trim() : '';
+
+      const token = internalUserId ? undefined : (extractAccessToken(req.headers['authorization']) ?? undefined);
+      if (!internalUserId && !token) {
         reply.header('www-authenticate', 'Basic realm="Codeza Git"');
         return reply.code(401).send({ error: 'missing_token' });
       }
       try {
         await authorizeOrThrow({
           authBaseUrl: opts.authBaseUrl,
+          internalApiKey: opts.internalApiKey,
           token,
           repoId,
           action,
+          internalUserId: internalUserId || undefined,
+          reqHeaders: req.headers as any,
           forwardedFor: typeof req.headers['x-forwarded-for'] === 'string' ? req.headers['x-forwarded-for'] : undefined,
           realIp: typeof req.headers['x-real-ip'] === 'string' ? req.headers['x-real-ip'] : undefined,
           cfConnectingIp: typeof req.headers['cf-connecting-ip'] === 'string' ? req.headers['cf-connecting-ip'] : undefined

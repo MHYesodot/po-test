@@ -943,7 +943,7 @@ Tasks (10)
   - Priority: P2
   - Effort: M
   - Owner: Platform
-  - Dependencies: KRN-001-T06
+   - Dependencies: KRN-001-T06
   - Evidence: [Root .gitignore](../../.gitignore)
   - Evidence: [GitLab CI hygiene gate](../../.gitlab-ci.yml)
 

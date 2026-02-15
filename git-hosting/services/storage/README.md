@@ -25,13 +25,16 @@ This service hosts **real bare Git repositories** on local disk and serves **Git
 
 ## Auth (v0)
 
-When `REQUIRE_AUTH=true`, all git HTTP requests require a token that passes `gh-auth POST /authorize`.
+When `REQUIRE_AUTH=true`, git HTTP requests are authorized via `gh-auth`:
+
+- Token-based Git clients use `POST /authorize`.
+- Internal actor requests (when `x-internal-user-id` is present) use `POST /pdp/decide`.
 
 Dev flow:
 
 1) Create a Personal Access Token (PAT) for a Codeza user id.
 
-If `INTERNAL_API_KEY` is set on `gh-auth`, you must pass `-H 'x-internal-api-key: ...'`.
+If `INTERNAL_API_KEY` is set on `gh-auth`, you must pass `-H 'x-internal-api-key: ...'` for internal endpoints (including `POST /pdp/decide`).
 
 - `curl -sS -XPOST http://localhost:7102/pats -H 'content-type: application/json' -d '{"userId":"<codezaUserId>","name":"local","scopes":["REPO_WRITE"]}'`
 
@@ -47,5 +50,5 @@ If `INTERNAL_API_KEY` is set on `gh-auth`, you must pass `-H 'x-internal-api-key
 
 ## Notes
 
-- This is **v0**: no auth yet. Next milestone is enforcing read/write via `auth-service` tokens.
+- This is **v0**: repo permissions are enforced via `gh-auth`.
 - The storage layout is local-disk for now; later we can move to sharded storage with replication and object-storage packfiles.
