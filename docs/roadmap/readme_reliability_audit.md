@@ -36,6 +36,11 @@ Scores: 1 (low) → 5 (high)
 - TypeScript production-only config: keep `.next/*` generated artifacts out of the TypeScript program (prevents “file not found” after cleaning `.next`).
   - Evidence: [apps/web/tsconfig.json](../../apps/web/tsconfig.json)
 
+- Git-hosting CI smoke reliability: avoid fixed host port collisions and make the smoke gate safe for concurrent CI jobs.
+  - Evidence: [docker-compose.git-hosting.ci-smoke.yml](../../docker-compose.git-hosting.ci-smoke.yml)
+  - Evidence: [scripts/ci-smoke-git-hosting.sh](../../scripts/ci-smoke-git-hosting.sh)
+  - Evidence: [GitLab CI baseline pipeline](../../.gitlab-ci.yml)
+
 ---
 
 ## “Guaranteed Working Quickstart” spec

@@ -81,8 +81,16 @@ CI gate:
 
 - Ensure core git-hosting services boot in production-like mode and answer `/healthz`.
 
+Implementation notes (to avoid CI flakiness):
+- Uses ephemeral published ports (no fixed `7101..7105` on the CI runner).
+- Uses a unique Compose project name in CI to avoid cross-job collisions on networks/volumes.
+
 CI gate:
 - GitLab job: `git-hosting:smoke` runs `scripts/ci-smoke-git-hosting.sh`
+
+Artifacts:
+- Compose file: [docker-compose.git-hosting.ci-smoke.yml](../../docker-compose.git-hosting.ci-smoke.yml)
+- Smoke script: [scripts/ci-smoke-git-hosting.sh](../../scripts/ci-smoke-git-hosting.sh)
 
 ### 3.8 Secrets discipline
 

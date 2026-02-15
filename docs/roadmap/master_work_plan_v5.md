@@ -909,6 +909,8 @@ Tasks (10)
   - Evidence: [scripts/ci-smoke-web-prod.sh](../../scripts/ci-smoke-web-prod.sh)
   - Evidence: [scripts/ci-smoke-dev-stack.sh](../../scripts/ci-smoke-dev-stack.sh)
   - Evidence: [docker-compose.ci-smoke.yml](../../docker-compose.ci-smoke.yml)
+  - Evidence: [scripts/ci-smoke-git-hosting.sh](../../scripts/ci-smoke-git-hosting.sh)
+  - Evidence: [docker-compose.git-hosting.ci-smoke.yml](../../docker-compose.git-hosting.ci-smoke.yml)
   - Evidence: [GitLab CI baseline pipeline](../../.gitlab-ci.yml)
 
 - **CI-050-T03** — Define event envelope validation step in CI
@@ -960,7 +962,7 @@ Tasks (10)
   - Priority: P2
   - Effort: M
   - Owner: Platform
-   - Dependencies: KRN-001-T06
+  - Dependencies: KRN-001-T06
   - Evidence: [Root .gitignore](../../.gitignore)
   - Evidence: [GitLab CI hygiene gate](../../.gitlab-ci.yml)
 
