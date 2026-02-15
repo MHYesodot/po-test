@@ -82,6 +82,11 @@ These are “do not regress” checks.
 - Maintain a set of must-pass authorization fixtures for common actions.
 - CI runs the fixture suite against the PDP implementation (or a reference evaluator).
 
+Initial (v0) definition + runner:
+
+- Definition: [docs/kernel/auth_golden_cases_v0.md](../kernel/auth_golden_cases_v0.md)
+- Runner (local): `node git-hosting/scripts/auth-golden-cases.mjs`
+
 ## 5) Evidence requirements
 
 Any task marked Done in the master plan should link evidence here (or in the PR):

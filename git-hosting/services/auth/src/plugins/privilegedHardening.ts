@@ -3,6 +3,7 @@ import rateLimit from '@fastify/rate-limit';
 import fastifyRedis from '@fastify/redis';
 
 import type { Env } from '../env.js';
+import { checkInternalApiKey } from '../internalKey.js';
 
 function getInternalActorId(headers: Record<string, any>): string | null {
   const v = headers['x-internal-actor-user-id'];
@@ -33,7 +34,9 @@ export async function registerPrivilegedHardening(app: FastifyInstance, env: Env
     max: env.PRIVILEGED_RATE_LIMIT_MAX_PER_MINUTE,
     timeWindow: '1 minute',
     keyGenerator: (req) => {
-      const actorId = getInternalActorId(req.headers as any);
+      // Treat internal actor header as untrusted unless the internal API key is valid.
+      const internalOk = checkInternalApiKey(req.headers as any).ok;
+      const actorId = internalOk ? getInternalActorId(req.headers as any) : null;
       const base = actorId ?? req.ip;
       // Include method+path to avoid cross-endpoint interference.
       return `${base}:${req.method}:${req.url}`;
