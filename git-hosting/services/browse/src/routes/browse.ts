@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { request } from 'undici';
 import { z } from 'zod';
+import { getOrCreateCorrelationId, type PdpDecideResponseV1 } from '@po/kernel';
 
 import { normalizeGitPath, repoBarePath, resolveRepoIdFromByName, validateRef } from '../git.js';
 import { lastCommitForPath, listBranches, listCommits, listTags, looksBinary, readBlobMeta, readBlobText, readCommitDetail, readCommitDiff, readTree } from '../gitRead.js';
@@ -91,20 +92,30 @@ async function authorizeReadOrThrow(app: FastifyInstance, opts: { authBaseUrl: s
 
   const internalUserId = headerString(opts.reqHeaders, 'x-internal-user-id');
   if (internalUserId) {
-    const url = new URL('/authorize/internal', opts.authBaseUrl);
+    const correlationId = getOrCreateCorrelationId(opts.reqHeaders as any);
+    const url = new URL('/pdp/decide', opts.authBaseUrl);
     const resp = await request(url.toString(), {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
         accept: 'application/json',
-        'x-internal-api-key': opts.internalApiKey
+        'x-internal-api-key': opts.internalApiKey,
+        'x-correlation-id': correlationId
       },
-      body: JSON.stringify({ userId: internalUserId, repoId: opts.repoId, action: 'repo.read' })
+      body: JSON.stringify({
+        principal_id: internalUserId,
+        action: 'repo.read',
+        org_id: repo.ownerId,
+        workspace_id: repo.id,
+        artifact_ref: { type: 'repo', id: opts.repoId },
+        correlation_id: correlationId,
+        causation_id: correlationId
+      })
     });
     if (resp.statusCode === 401) throw Object.assign(new Error('unauthorized'), { statusCode: 404 });
     if (resp.statusCode < 200 || resp.statusCode >= 300) throw Object.assign(new Error('auth_error'), { statusCode: 502 });
-    const body = (await resp.body.json()) as { allow?: boolean };
-    if (!body.allow) throw Object.assign(new Error('forbidden'), { statusCode: 404 });
+    const body = (await resp.body.json()) as Partial<PdpDecideResponseV1>;
+    if (!body.allowed) throw Object.assign(new Error('forbidden'), { statusCode: 404 });
     return repo;
   }
 

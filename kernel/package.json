@@ -1,0 +1,12 @@
+{
+  "name": "@po/kernel",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./correlation": "./src/correlation.ts",
+    "./event/envelopeV1": "./src/event/envelopeV1.ts",
+    "./authz/pdpV1": "./src/authz/pdpV1.ts"
+  }
+}

@@ -1,7 +1,7 @@
 import http from "node:http";
 import crypto from "node:crypto";
 import { WebSocket, WebSocketServer } from "ws";
-import { getOrCreateCorrelationId } from "../kernel/src/correlation";
+import { getOrCreateCorrelationId } from "@po/kernel";
 
 type LogLevel = "debug" | "info" | "warn" | "error";
 

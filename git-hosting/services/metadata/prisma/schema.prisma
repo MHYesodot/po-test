@@ -68,6 +68,14 @@ model OutboxEvent {
   version       Int          @default(1)
   occurredAt    DateTime     @default(now())
 
+  // Kernel envelope fields (v1). Defaults preserve backward compatibility for existing rows.
+  principalId   String       @default("system")
+  orgId         String       @default("local")
+  workspaceId   String       @default("local")
+  correlationId String       @default("local")
+  causationId   String       @default("local")
+  payloadSchema String       @default("v0")
+
   aggregateType String?
   aggregateId   String?
 
