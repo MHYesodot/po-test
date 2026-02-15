@@ -167,7 +167,10 @@ async function main() {
     // Probe metadata service. If it isn't reachable, skip seeded tests.
     let metadataOk = false;
     try {
-      const probe = await requestJson(metadataBaseUrl, '/repos?ownerType=USER&ownerId=probe', { method: 'GET' });
+      const probe = await requestJson(metadataBaseUrl, '/repos?ownerType=USER&ownerId=probe', {
+        method: 'GET',
+        headers: { 'x-internal-api-key': internalApiKey }
+      });
       metadataOk = probe.res.ok;
     } catch {
       metadataOk = false;
@@ -183,6 +186,7 @@ async function main() {
       // Create repo in metadata.
       const createRepo = await requestJson(metadataBaseUrl, '/repos', {
         method: 'POST',
+        headers: { 'x-internal-api-key': internalApiKey },
         body: {
           ownerType: 'USER',
           ownerId: ownerUserId,
@@ -311,6 +315,7 @@ async function main() {
       {
         const archiveRes = await requestJson(metadataBaseUrl, `/repos/${encodeURIComponent(repoId)}`, {
           method: 'PATCH',
+          headers: { 'x-internal-api-key': internalApiKey },
           body: {
             archived: true,
             actorUserId: ownerUserId,

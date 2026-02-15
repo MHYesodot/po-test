@@ -98,6 +98,11 @@ Initial (v0) definition + runner:
 - Definition: [docs/kernel/auth_golden_cases_v0.md](../kernel/auth_golden_cases_v0.md)
 - Runner (local): `node git-hosting/scripts/auth-golden-cases.mjs`
 
+Notes:
+- The runner always executes contract-level PDP cases.
+- If `GH_METADATA_BASE_URL` is reachable, it also runs a small seeded RBAC scenario against `gh-metadata`.
+- `gh-metadata` is internal-only; seeded RBAC calls require `x-internal-api-key`.
+
 CI gate:
 - GitLab job: `git-hosting:auth_golden_cases`
 

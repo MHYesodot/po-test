@@ -8,6 +8,13 @@ Some git-hosting endpoints support an "internal actor" mode via `x-internal-user
 
 For safety, `x-internal-user-id` must be treated as untrusted unless the *same request* includes `x-internal-api-key` matching the receiving service's `INTERNAL_API_KEY`.
 
+## Internal-only control plane endpoints
+
+`gh-metadata` is treated as an internal control plane service.
+
+- All non-health endpoints (e.g. `/repos`, `/repos/:id`, `/events`) require `x-internal-api-key`.
+- Any service calling `gh-metadata` must include `x-internal-api-key` and must have `INTERNAL_API_KEY` configured.
+
 Further reading:
 
 - Authorization model: [docs/architecture/adrs/ADR-0003-authorization-pdp-pep.md](../../architecture/adrs/ADR-0003-authorization-pdp-pep.md)

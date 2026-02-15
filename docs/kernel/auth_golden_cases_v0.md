@@ -86,6 +86,7 @@ Notes:
   - Upserts repo grants in `gh-auth` (`READ` -> `WRITE`)
   - Validates allow/deny behavior for `repo.read`/`repo.write`
   - Archives the repo and validates `repo.write` is denied with reason `archived`
+- `gh-metadata` is internal-only: the seeded scenario authenticates to metadata with `x-internal-api-key` (using `GH_AUTH_INTERNAL_API_KEY`).
 - The seeded scenario mutates local dev state (creates a repo and grants) and is skipped if metadata is not reachable.
 
 Local CI-like smoke helper:

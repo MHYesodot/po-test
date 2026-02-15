@@ -224,6 +224,7 @@ services:
       PORT: 7103
       LOG_LEVEL: info
       METADATA_BASE_URL: "http://gh-metadata:7101"
+      INTERNAL_API_KEY: ${GH_AUTH_INTERNAL_API_KEY:-replace-me}
       STORAGE_BASE_URL: "http://gh-storage:7104"
       # Make clone URLs use the main domain
       PUBLIC_GIT_HTTP_BASE_URL: ${NEXTAUTH_URL}
