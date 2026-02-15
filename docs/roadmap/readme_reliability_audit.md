@@ -30,6 +30,12 @@ Scores: 1 (low) → 5 (high)
 - Realtime startup reliability: avoid container-side `npm install` during `docker compose up` (was crashing) and install realtime deps on the host during `scripts/dev.sh`.
   - Evidence: [docker-compose.yml](../../docker-compose.yml), [scripts/dev.sh](../../scripts/dev.sh)
 
+- Next.js dev stability: avoid missing `vendor-chunks/*` server modules in dev (observed with Neo4j driver) by disabling server-side chunk splitting in dev and externalizing Neo4j packages.
+  - Evidence: [apps/web/next.config.ts](../../apps/web/next.config.ts)
+
+- TypeScript production-only config: keep `.next/*` generated artifacts out of the TypeScript program (prevents “file not found” after cleaning `.next`).
+  - Evidence: [apps/web/tsconfig.json](../../apps/web/tsconfig.json)
+
 ---
 
 ## “Guaranteed Working Quickstart” spec

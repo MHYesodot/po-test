@@ -1597,6 +1597,12 @@ Recently completed (DX quickstart reliability):
 - Stabilize realtime startup in `docker compose` by avoiding container-side `npm install` and ensuring deps are installed host-side in `scripts/dev.sh`.
   - Evidence: [docker-compose.yml](../../docker-compose.yml), [scripts/dev.sh](../../scripts/dev.sh)
 
+- Fix Next.js dev runtime instability caused by missing `vendor-chunks/*` server modules (observed with Neo4j driver).
+  - Evidence: [apps/web/next.config.ts](../../apps/web/next.config.ts)
+
+- Make web TypeScript config production-only by excluding `.next/*` generated artifacts.
+  - Evidence: [apps/web/tsconfig.json](../../apps/web/tsconfig.json)
+
 ---
 
 ## G) Risk Register
