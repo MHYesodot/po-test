@@ -163,6 +163,33 @@ git-hosting:smoke:
         - git-hosting/services/**/*
         - kernel/**/*
         - scripts/ci-smoke-git-hosting.sh
+        - scripts/ci-smoke-git-hosting-flow.sh
+        - .gitlab-ci.yml
+
+git-hosting:flow_smoke:
+  stage: build
+  image: docker:27
+  services:
+    - name: docker:27-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: "tcp://docker:2375"
+    DOCKER_TLS_CERTDIR: ""
+    # Avoid cross-job name/volume/network collisions when multiple pipelines/jobs run concurrently.
+    COMPOSE_PROJECT_NAME: "${CI_PROJECT_PATH_SLUG}-gh-flow-smoke-${CI_PIPELINE_ID}-${CI_JOB_ID}"
+    GH_AUTH_INTERNAL_API_KEY: "ci-gh-auth-internal-api-key-012345"
+    GH_AUTH_JWT_SECRET: "ci-gh-auth-jwt-secret-0123456789abcdef"
+  before_script:
+    - apk add --no-cache bash curl git
+    - chmod +x ./scripts/ci-smoke-git-hosting-flow.sh
+  script:
+    - bash ./scripts/ci-smoke-git-hosting-flow.sh
+  rules:
+    - changes:
+        - docker-compose.git-hosting.ci-smoke.yml
+        - git-hosting/services/**/*
+        - kernel/**/*
+        - scripts/ci-smoke-git-hosting-flow.sh
         - .gitlab-ci.yml
 
 git-hosting:auth_golden_cases:

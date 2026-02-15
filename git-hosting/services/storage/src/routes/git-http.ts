@@ -338,6 +338,16 @@ export async function registerGitHttpRoutes(
 
     let headerBuffer = Buffer.alloc(0);
     let headersSent = false;
+    let responseFinalized = false;
+
+    const send502Once = (payload: unknown) => {
+      if (responseFinalized) return;
+      responseFinalized = true;
+      if (!reply.raw.headersSent) {
+        reply.raw.writeHead(502, { 'content-type': 'application/json' });
+      }
+      reply.raw.end(JSON.stringify(payload));
+    };
 
     const sendHeadersIfReady = (chunk: Buffer) => {
       headerBuffer = Buffer.concat([headerBuffer, chunk]);
@@ -366,6 +376,7 @@ export async function registerGitHttpRoutes(
     };
 
     child.stdout.on('data', (chunk: Buffer) => {
+      if (responseFinalized) return;
       if (!headersSent) {
         sendHeadersIfReady(chunk);
         if (!headersSent) return;
@@ -375,26 +386,20 @@ export async function registerGitHttpRoutes(
     });
 
     child.stdout.on('end', () => {
-      if (!headersSent) {
-        reply.raw.writeHead(502, { 'content-type': 'application/json' });
-        reply.raw.end(JSON.stringify({ error: 'git_backend_no_response' }));
-        return;
-      }
+      if (responseFinalized) return;
+      if (!headersSent) return send502Once({ error: 'git_backend_no_response' });
+      responseFinalized = true;
       reply.raw.end();
     });
 
     child.on('close', (code: number | null) => {
-      if (!headersSent) {
-        reply.raw.writeHead(502, { 'content-type': 'application/json' });
-        reply.raw.end(JSON.stringify({ error: 'git_backend_closed', code }));
-      }
+      if (responseFinalized) return;
+      if (!headersSent) return send502Once({ error: 'git_backend_closed', code });
     });
 
     child.on('error', (err: Error) => {
-      if (!headersSent) {
-        reply.raw.writeHead(502, { 'content-type': 'application/json' });
-        reply.raw.end(JSON.stringify({ error: 'git_backend_error', message: err.message }));
-      }
+      if (responseFinalized) return;
+      if (!headersSent) return send502Once({ error: 'git_backend_error', message: err.message });
     });
   }
 
