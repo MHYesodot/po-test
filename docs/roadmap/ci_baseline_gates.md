@@ -90,6 +90,9 @@ Initial (v0) definition + runner:
 CI gate:
 - GitLab job: `git-hosting:auth_golden_cases`
 
+Local CI-like smoke helper:
+- `git-hosting/scripts/ci-smoke-auth-golden.sh`
+
 ## 5) Evidence requirements
 
 Any task marked Done in the master plan should link evidence here (or in the PR):
