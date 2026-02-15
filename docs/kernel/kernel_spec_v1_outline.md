@@ -534,24 +534,36 @@ See the binding contract section: [PDP API contract (v1)](#57-pdp-api-contract-v
 
 ### 9.2 Conformance checklist (for layer PRs)
 
-Use this checklist in PR reviews for any layer change:
+Use this checklist in PR reviews for any layer change that can affect cross-layer sync, authZ, or auditability.
 
-- Contracts
-  - Does this change introduce/modify a kernel contract? If yes: ADR required.
-  - Are contract versions handled explicitly?
-- Authorization
-  - Is there a PDP decision for privileged actions?
-  - Is bypass impossible (PEP exists at boundary)?
-- Events
-  - Are kernel-relevant mutations emitting events with envelope v1?
-  - Is idempotency considered for retries?
+Applies when the PR touches any of:
+- `apps/**`, `git-hosting/**`, `infra/**`
+- `scripts/**` that change validation, envelope rules, or runtime env
+- `docs/**` that define or revise kernel rules/contracts
+
+Minimum expectation: anything you change must remain reproducible under the platform CI gates: [docs/roadmap/ci_baseline_gates.md](../roadmap/ci_baseline_gates.md).
+
+- Contracts (kernel-facing)
+  - Does this change introduce or modify a kernel contract (entities/invariants/envelope/auth contract)? If yes: ADR required.
+  - Are versions explicit (no silent breaking changes)?
+- Authorization (PDP/PEP)
+  - For any privileged action: is a PDP decision obtained and enforced at the boundary (HTTP handler / job / worker)?
+  - Is bypass impossible (no “admin mode”, no direct DB mutation path, no alternate unauthenticated handler)?
+  - Does the system fail closed (deny) on evaluation errors/timeouts?
+- Events + audit
+  - For kernel-relevant mutations: does the code emit an immutable event using envelope v1?
+  - If events/examples are changed: does `scripts/event_envelope_validate.py` still pass?
+  - Are retries safe (idempotency key / dedup strategy considered where applicable)?
+- Observability (minimum)
+  - Is a correlation id propagated across layer boundaries (HTTP + jobs + WS where applicable)?
+  - Are logs structured enough to reconstruct: principal, action, scope (org/workspace/artifact), decision id?
 - Truth vs derived
-  - Does derived knowledge influence authorization or identity? (must be no)
-- Docs
-  - Are docs/README links updated and stable?
-  - Is the change documented in the right docs class (kernel vs layer)?
-- Evidence
-  - Does the PR link evidence (tests/CI run/docs) to satisfy DoD?
+  - Does derived knowledge influence authorization or identity? (must be **no**)
+- Docs / topology
+  - If docs are changed: does `./scripts/docs_link_scan.sh` pass?
+  - Is the change documented in the correct doc class (kernel vs layer) and linked from the appropriate index?
+- Evidence (DoD)
+  - Does the PR link evidence for the claim of “Done” (CI run, validation output, and/or spec/ADR section link)?
 
 ## 10) Appendices
 - Glossary
