@@ -5,8 +5,6 @@ services:
       POSTGRES_USER: gh
       POSTGRES_PASSWORD: gh
       POSTGRES_DB: gh_metadata
-    ports:
-      - "54329:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U gh -d gh_metadata"]
       interval: 5s
@@ -15,8 +13,6 @@ services:
 
   gh-redis:
     image: redis:7-alpine
-    ports:
-      - "6381:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -25,8 +21,8 @@ services:
 
   gh-metadata:
     build:
-      context: ./git-hosting/services/metadata
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: git-hosting/services/metadata/Dockerfile.ci
     depends_on:
       gh-postgres:
         condition: service_healthy
@@ -38,12 +34,15 @@ services:
       INTERNAL_API_KEY: ${GH_AUTH_INTERNAL_API_KEY}
     command: sh -lc "npx prisma migrate deploy && npm run start"
     ports:
-      - "7101:7101"
+      - target: 7101
+        published: 0
+        protocol: tcp
+        host_ip: 127.0.0.1
 
   gh-auth:
     build:
-      context: ./git-hosting/services/auth
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: git-hosting/services/auth/Dockerfile.ci
     depends_on:
       gh-postgres:
         condition: service_healthy
@@ -62,19 +61,22 @@ services:
       METADATA_BASE_URL: "http://gh-metadata:7101"
     command: sh -lc "npx prisma migrate deploy && npm run start"
     ports:
-      - "7102:7102"
+      - target: 7102
+        published: 0
+        protocol: tcp
+        host_ip: 127.0.0.1
 
   gh-storage:
     build:
-      context: ./git-hosting/services/storage
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: git-hosting/services/storage/Dockerfile.ci
     depends_on:
       - gh-auth
     environment:
       PORT: 7104
       LOG_LEVEL: warn
       GIT_PROJECT_ROOT: "/data/repos"
-      PUBLIC_BASE_URL: "http://localhost:7104"
+      PUBLIC_BASE_URL: "http://gh-storage:7104"
       AUTH_BASE_URL: "http://gh-auth:7102"
       INTERNAL_API_KEY: ${GH_AUTH_INTERNAL_API_KEY}
       REQUIRE_AUTH: "true"
@@ -83,12 +85,15 @@ services:
     volumes:
       - gh_ci_repos:/data/repos
     ports:
-      - "7104:7104"
+      - target: 7104
+        published: 0
+        protocol: tcp
+        host_ip: 127.0.0.1
 
   gh-router:
     build:
-      context: ./git-hosting/services/router
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: git-hosting/services/router/Dockerfile.ci
     depends_on:
       - gh-redis
       - gh-metadata
@@ -99,16 +104,19 @@ services:
       METADATA_BASE_URL: "http://gh-metadata:7101"
       INTERNAL_API_KEY: ${GH_AUTH_INTERNAL_API_KEY}
       STORAGE_BASE_URL: "http://gh-storage:7104"
-      PUBLIC_GIT_HTTP_BASE_URL: "http://localhost:3000"
+      PUBLIC_GIT_HTTP_BASE_URL: "http://gh-router:7103"
       REDIS_URL: "redis://gh-redis:6379"
       ROUTE_CACHE_TTL_SECONDS: 10
     ports:
-      - "7103:7103"
+      - target: 7103
+        published: 0
+        protocol: tcp
+        host_ip: 127.0.0.1
 
   gh-browse:
     build:
-      context: ./git-hosting/services/browse
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: git-hosting/services/browse/Dockerfile.ci
     depends_on:
       - gh-auth
       - gh-metadata
@@ -123,7 +131,10 @@ services:
     volumes:
       - gh_ci_repos:/data/repos
     ports:
-      - "7105:7105"
+      - target: 7105
+        published: 0
+        protocol: tcp
+        host_ip: 127.0.0.1
 
 volumes:
   gh_ci_repos:

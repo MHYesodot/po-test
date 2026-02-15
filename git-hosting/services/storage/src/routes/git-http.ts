@@ -589,11 +589,19 @@ export async function registerGitHttpRoutes(
         }
       : undefined;
 
-  app.all('/git/:owner/:name.git', gitRouteOpts as any, handlerByOwnerName);
-  app.all('/git/:owner/:name.git/*', gitRouteOpts as any, handlerByOwnerName);
+  if (gitRouteOpts) {
+    app.all('/git/:owner/:name.git', gitRouteOpts as any, handlerByOwnerName);
+    app.all('/git/:owner/:name.git/*', gitRouteOpts as any, handlerByOwnerName);
 
-  app.all('/git/:repoId', gitRouteOpts as any, handlerByRepoId);
-  app.all('/git/:repoId/*', gitRouteOpts as any, handlerByRepoId);
+    app.all('/git/:repoId', gitRouteOpts as any, handlerByRepoId);
+    app.all('/git/:repoId/*', gitRouteOpts as any, handlerByRepoId);
+  } else {
+    app.all('/git/:owner/:name.git', handlerByOwnerName);
+    app.all('/git/:owner/:name.git/*', handlerByOwnerName);
+
+    app.all('/git/:repoId', handlerByRepoId);
+    app.all('/git/:repoId/*', handlerByRepoId);
+  }
 
   // Convenience endpoint for humans
   app.get('/git', async () => {

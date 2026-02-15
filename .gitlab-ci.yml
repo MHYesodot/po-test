@@ -148,6 +148,8 @@ git-hosting:smoke:
   variables:
     DOCKER_HOST: "tcp://docker:2375"
     DOCKER_TLS_CERTDIR: ""
+    # Avoid cross-job name/volume/network collisions when multiple pipelines/jobs run concurrently.
+    COMPOSE_PROJECT_NAME: "${CI_PROJECT_PATH_SLUG}-gh-smoke-${CI_PIPELINE_ID}-${CI_JOB_ID}"
     GH_AUTH_INTERNAL_API_KEY: "ci-gh-auth-internal-api-key-012345"
     GH_AUTH_JWT_SECRET: "ci-gh-auth-jwt-secret-0123456789abcdef"
   before_script:

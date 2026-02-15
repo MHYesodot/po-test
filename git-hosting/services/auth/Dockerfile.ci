@@ -1,0 +1,26 @@
+# syntax=docker/dockerfile:1
+
+FROM node:20-bookworm-slim
+
+WORKDIR /repo
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ca-certificates openssl \
+  && rm -rf /var/lib/apt/lists/*
+
+COPY git-hosting/services/auth/package.json git-hosting/services/auth/package-lock.json ./git-hosting/services/auth/
+COPY git-hosting/services/auth/prisma ./git-hosting/services/auth/prisma
+COPY git-hosting/services/auth/prisma.config.ts ./git-hosting/services/auth/
+COPY kernel/package.json ./kernel/
+
+COPY kernel ./kernel
+COPY git-hosting/services/auth/tsconfig.json ./git-hosting/services/auth/
+COPY git-hosting/services/auth/src ./git-hosting/services/auth/src
+
+WORKDIR /repo/git-hosting/services/auth
+RUN npm ci
+RUN npx prisma generate
+
+ENV NODE_ENV=production
+EXPOSE 7102
+CMD ["npm","run","start"]

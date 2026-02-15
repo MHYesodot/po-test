@@ -48,6 +48,27 @@ trap cleanup EXIT
 echo "[smoke] bringing up git-hosting services (build)" >&2
 docker compose -f "$COMPOSE_FILE" up -d --build
 
+get_host_port() {
+  local service="$1"
+  local target_port="$2"
+  local deadline=$((SECONDS + TIMEOUT_SECS))
+
+  while (( SECONDS < deadline )); do
+    local mapping
+    if mapping="$(docker compose -f "$COMPOSE_FILE" port "$service" "$target_port" 2>/dev/null)"; then
+      if [[ -n "$mapping" ]]; then
+        # mapping looks like: 127.0.0.1:49157
+        echo "$mapping" | awk -F: '{print $NF}'
+        return 0
+      fi
+    fi
+    sleep "$SLEEP_SECS"
+  done
+
+  echo "ERROR: timeout waiting for published port for ${service}:${target_port}" >&2
+  return 1
+}
+
 wait_for_ok() {
   local url="$1"
   local deadline=$((SECONDS + TIMEOUT_SECS))
@@ -64,10 +85,19 @@ wait_for_ok() {
 }
 
 echo "[smoke] waiting for /healthz endpoints" >&2
-wait_for_ok "http://127.0.0.1:7101/healthz"
-wait_for_ok "http://127.0.0.1:7102/healthz"
-wait_for_ok "http://127.0.0.1:7104/healthz"
-wait_for_ok "http://127.0.0.1:7103/healthz"
-wait_for_ok "http://127.0.0.1:7105/healthz"
+
+gh_metadata_port="$(get_host_port gh-metadata 7101)"
+gh_auth_port="$(get_host_port gh-auth 7102)"
+gh_storage_port="$(get_host_port gh-storage 7104)"
+gh_router_port="$(get_host_port gh-router 7103)"
+gh_browse_port="$(get_host_port gh-browse 7105)"
+
+echo "[smoke] published ports: metadata=${gh_metadata_port} auth=${gh_auth_port} storage=${gh_storage_port} router=${gh_router_port} browse=${gh_browse_port}" >&2
+
+wait_for_ok "http://127.0.0.1:${gh_metadata_port}/healthz"
+wait_for_ok "http://127.0.0.1:${gh_auth_port}/healthz"
+wait_for_ok "http://127.0.0.1:${gh_storage_port}/healthz"
+wait_for_ok "http://127.0.0.1:${gh_router_port}/healthz"
+wait_for_ok "http://127.0.0.1:${gh_browse_port}/healthz"
 
 echo "[smoke] ok: gh-auth + gh-metadata + gh-router + gh-storage + gh-browse" >&2

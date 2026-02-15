@@ -1,0 +1,23 @@
+# syntax=docker/dockerfile:1
+
+FROM node:20-alpine
+
+RUN apk add --no-cache git
+
+WORKDIR /repo
+
+# Copy manifests first for caching
+COPY git-hosting/services/browse/package.json git-hosting/services/browse/package-lock.json ./git-hosting/services/browse/
+COPY kernel/package.json ./kernel/
+
+# Copy sources (needed for file:../../../kernel)
+COPY kernel ./kernel
+COPY git-hosting/services/browse/tsconfig.json ./git-hosting/services/browse/
+COPY git-hosting/services/browse/src ./git-hosting/services/browse/src
+
+WORKDIR /repo/git-hosting/services/browse
+RUN npm ci
+
+ENV NODE_ENV=production
+EXPOSE 7105
+CMD ["npm","run","start"]
