@@ -80,12 +80,20 @@ web:lint_typecheck_build:
     # CI doesn't have an .env file, so provide a non-secret placeholder to
     # prevent build-time crashes. Runtime deployments should set a real value.
     DATABASE_URL: "postgresql://placeholder:placeholder@localhost:5432/portfolio_network?schema=public"
+    # Non-secret CI-only values (must not be placeholders; runtime env validator enforces this in production).
+    NEXTAUTH_SECRET: "ci-nextauth-secret-0123456789abcdef"
+    REALTIME_SECRET: "ci-realtime-secret-0123456789abcdef"
+    REALTIME_PUBLISH_SECRET: "ci-realtime-publish-secret-0123456789abcdef"
+    GH_AUTH_INTERNAL_API_KEY: "ci-gh-auth-internal-api-key-012345"
+    GH_AUTH_JWT_SECRET: "ci-gh-auth-jwt-secret-0123456789abcdef"
   script:
     - cd apps/web
     - npm ci
     - npm run lint
     - npm run typecheck
     - npm run build
+    - chmod +x ../../scripts/ci-smoke-web-prod.sh
+    - PORT=3010 BASE_URL=http://127.0.0.1:3010 ../../scripts/ci-smoke-web-prod.sh
   rules:
     - changes:
         - apps/web/**/*

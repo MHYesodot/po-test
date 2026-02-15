@@ -63,12 +63,19 @@ Recommended command:
 
 - `./scripts/docs_link_scan.sh`
 
-### 3.5 Secrets discipline
+### 3.5 Web runtime smoke (production)
+
+- Ensure the web layer can boot in production mode (`next start`) and serve a minimal set of endpoints.
+
+CI gate:
+- GitLab job: `web:lint_typecheck_build` runs `scripts/ci-smoke-web-prod.sh`
+
+### 3.6 Secrets discipline
 
 - No plaintext secrets committed.
 - CI should include a baseline secret-scan step (tool choice is an Open Decision).
 
-### 3.6 Repo hygiene + no-bypass guard
+### 3.7 Repo hygiene + no-bypass guard
 
 - Prevent tracked `node_modules/` and tracked `.env` files.
 - Prevent internal-identity header bypasses: any use of `x-internal-user-id` must enforce the kernel no-bypass rule.
