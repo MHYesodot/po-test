@@ -1,5 +1,3 @@
-/* eslint-disable no-restricted-globals */
-
 self.addEventListener("push", (event) => {
   let data = {};
   try {
