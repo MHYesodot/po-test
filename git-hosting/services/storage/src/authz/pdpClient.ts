@@ -18,6 +18,9 @@ export async function pdpDecideV1(opts: {
   reqHeaders?: Record<string, unknown>;
   body: Omit<PdpDecideRequestV1, 'correlation_id' | 'causation_id'> & Partial<Pick<PdpDecideRequestV1, 'correlation_id' | 'causation_id'>>;
   timeoutMs?: number;
+  forwardedFor?: string;
+  realIp?: string;
+  cfConnectingIp?: string;
 }): Promise<{ correlationId: string; decision: PdpDecideResponseV1 }> {
   const correlationId = getOrCreateCorrelationId((opts.reqHeaders ?? {}) as any);
   const url = new URL('/pdp/decide', opts.authBaseUrl);
@@ -34,7 +37,10 @@ export async function pdpDecideV1(opts: {
       'content-type': 'application/json',
       accept: 'application/json',
       'x-internal-api-key': opts.internalApiKey,
-      'x-correlation-id': correlationId
+      'x-correlation-id': correlationId,
+      ...(opts.forwardedFor ? { 'x-forwarded-for': opts.forwardedFor } : {}),
+      ...(opts.realIp ? { 'x-real-ip': opts.realIp } : {}),
+      ...(opts.cfConnectingIp ? { 'cf-connecting-ip': opts.cfConnectingIp } : {})
     },
     body: JSON.stringify(body),
     headersTimeout: opts.timeoutMs ?? 5000,

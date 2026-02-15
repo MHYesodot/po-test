@@ -51,6 +51,10 @@ Headers:
 - `accept: application/json`
 - `x-internal-api-key: <EXPECTED_INTERNAL_API_KEY>` (required)
 - `x-correlation-id: <correlationId>` (required)
+Optional (propagate when available):
+- `x-forwarded-for`
+- `x-real-ip`
+- `cf-connecting-ip`
 
 Body (`PdpDecideRequestV1`):
 - `principal_id`: user/service principal id

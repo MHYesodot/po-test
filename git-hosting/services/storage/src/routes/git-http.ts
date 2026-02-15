@@ -86,6 +86,9 @@ async function authorizeOrThrow(opts: {
         authBaseUrl: opts.authBaseUrl,
         internalApiKey: opts.internalApiKey,
         reqHeaders: opts.reqHeaders,
+        forwardedFor: opts.forwardedFor,
+        realIp: opts.realIp,
+        cfConnectingIp: opts.cfConnectingIp,
         body: {
           principal_id: opts.internalUserId,
           action: opts.action,
