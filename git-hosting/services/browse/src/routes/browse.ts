@@ -67,9 +67,14 @@ type RepoMeta = {
   defaultBranch: string;
 };
 
-async function getRepoMetaById(opts: { metadataBaseUrl: string; repoId: string }): Promise<RepoMeta | null> {
+async function getRepoMetaById(opts: { metadataBaseUrl: string; internalApiKey: string; repoId: string }): Promise<RepoMeta | null> {
   const url = new URL(`/repos/${encodeURIComponent(opts.repoId)}`, opts.metadataBaseUrl);
-  const res = await fetch(url.toString(), { headers: { accept: 'application/json' } });
+  const res = await fetch(url.toString(), {
+    headers: {
+      accept: 'application/json',
+      'x-internal-api-key': opts.internalApiKey
+    }
+  });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`metadata_error:${res.status}`);
   const data = (await res.json()) as { repo?: any };
@@ -87,7 +92,11 @@ async function getRepoMetaById(opts: { metadataBaseUrl: string; repoId: string }
 }
 
 async function authorizeReadOrThrow(app: FastifyInstance, opts: { authBaseUrl: string; internalApiKey: string; repoId: string; reqHeaders: Record<string, any> }) {
-  const repo = await getRepoMetaById({ metadataBaseUrl: (app as any).env.METADATA_BASE_URL, repoId: opts.repoId });
+  const repo = await getRepoMetaById({
+    metadataBaseUrl: (app as any).env.METADATA_BASE_URL,
+    internalApiKey: opts.internalApiKey,
+    repoId: opts.repoId
+  });
   if (!repo) throw Object.assign(new Error('not_found'), { statusCode: 404 });
 
   if (repo.visibility === 'PUBLIC') return repo;

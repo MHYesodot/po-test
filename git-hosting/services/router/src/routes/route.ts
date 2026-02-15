@@ -44,6 +44,7 @@ export async function registerRouteRoutes(
   app: FastifyInstance,
   opts: {
     metadataBaseUrl: string;
+    internalApiKey: string;
     storageBaseUrl: string;
     publicGitHttpBaseUrl?: string;
     cacheTtlSeconds: number;
@@ -87,7 +88,10 @@ export async function registerRouteRoutes(
     }
 
     const url = new URL(`/repos/${encodeURIComponent(parsed.data.repoId)}`, opts.metadataBaseUrl);
-    const resp = await request(url.toString(), { method: 'GET' });
+    const resp = await request(url.toString(), {
+      method: 'GET',
+      headers: { accept: 'application/json', 'x-internal-api-key': opts.internalApiKey }
+    });
 
     if (resp.statusCode === 404) {
       return reply.code(404).send({ error: 'not_found' });

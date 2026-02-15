@@ -31,6 +31,7 @@ app.addHook('onClose', async (instance: FastifyInstance) => {
 await registerHealthRoutes(app);
 await registerRouteRoutes(app, {
   metadataBaseUrl: env.METADATA_BASE_URL,
+  internalApiKey: env.INTERNAL_API_KEY,
   storageBaseUrl: env.STORAGE_BASE_URL,
   publicGitHttpBaseUrl: env.PUBLIC_GIT_HTTP_BASE_URL,
   cacheTtlSeconds: env.ROUTE_CACHE_TTL_SECONDS

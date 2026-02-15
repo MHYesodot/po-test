@@ -55,14 +55,17 @@ await registerPatRoutes(app, {
 await registerAuthorizeRoutes(app, {
   jwtSecret: env.AUTH_JWT_SECRET,
   metadataBaseUrl: env.METADATA_BASE_URL,
+  internalApiKey: env.INTERNAL_API_KEY,
   rateLimit: { max: env.AUTHORIZE_RATE_LIMIT_MAX_PER_MINUTE, timeWindow: '1 minute' }
 });
 await registerAuthorizeInternalRoutes(app, {
   metadataBaseUrl: env.METADATA_BASE_URL,
+  internalApiKey: env.INTERNAL_API_KEY,
   rateLimit: { max: env.PRIVILEGED_RATE_LIMIT_MAX_PER_MINUTE, timeWindow: '1 minute' }
 });
 await registerPdpDecideRoutes(app, {
   metadataBaseUrl: env.METADATA_BASE_URL,
+  internalApiKey: env.INTERNAL_API_KEY,
   rateLimit: { max: env.PRIVILEGED_RATE_LIMIT_MAX_PER_MINUTE, timeWindow: '1 minute' }
 });
 await registerAuditRoutes(app, {

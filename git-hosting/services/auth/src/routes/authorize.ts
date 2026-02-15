@@ -62,12 +62,14 @@ function roleAllows(role: RepoRole, action: AuthorizeBody['action']): boolean {
 }
 
 async function ownerFallbackAllow(
-  opts: { metadataBaseUrl: string; repoId: string; userId: string },
+  opts: { metadataBaseUrl: string; internalApiKey: string; repoId: string; userId: string },
   app: FastifyInstance
 ): Promise<{ allow: true; ownerHandle: string | null } | { allow: false }> {
   try {
     const url = new URL(`/repos/${encodeURIComponent(opts.repoId)}`, opts.metadataBaseUrl);
-    const res = await fetch(url.toString(), { headers: { accept: 'application/json' } });
+    const res = await fetch(url.toString(), {
+      headers: { accept: 'application/json', 'x-internal-api-key': opts.internalApiKey }
+    });
     if (!res.ok) return { allow: false };
 
     const data = (await res.json()) as { repo?: { ownerId?: string; ownerHandle?: string | null } };
@@ -81,9 +83,9 @@ async function ownerFallbackAllow(
   return { allow: false };
 }
 
-async function getRepoState(opts: { metadataBaseUrl: string; repoId: string }): Promise<RepoMeta> {
+async function getRepoState(opts: { metadataBaseUrl: string; internalApiKey: string; repoId: string }): Promise<RepoMeta> {
   const url = new URL(`/repos/${encodeURIComponent(opts.repoId)}`, opts.metadataBaseUrl);
-  const res = await fetch(url.toString(), { headers: { accept: 'application/json' } });
+  const res = await fetch(url.toString(), { headers: { accept: 'application/json', 'x-internal-api-key': opts.internalApiKey } });
   if (res.status === 404) {
     return { deletedAt: new Date(0).toISOString() };
   }
@@ -100,7 +102,7 @@ async function getRepoState(opts: { metadataBaseUrl: string; repoId: string }): 
 
 export async function registerAuthorizeRoutes(
   app: FastifyInstance,
-  opts: { jwtSecret: string; metadataBaseUrl: string; rateLimit: { max: number; timeWindow: string } }
+  opts: { jwtSecret: string; metadataBaseUrl: string; internalApiKey: string; rateLimit: { max: number; timeWindow: string } }
 ) {
   app.post<{ Body: AuthorizeBody }>(
     '/authorize',
@@ -180,7 +182,7 @@ export async function registerAuthorizeRoutes(
     // - archived => deny writes (read-only)
     let repoState: RepoMeta | null = null;
     try {
-      repoState = await getRepoState({ metadataBaseUrl: opts.metadataBaseUrl, repoId: parsed.data.repoId });
+      repoState = await getRepoState({ metadataBaseUrl: opts.metadataBaseUrl, internalApiKey: opts.internalApiKey, repoId: parsed.data.repoId });
     } catch (err: any) {
       req.log?.warn(
         { repoId: parsed.data.repoId, action: parsed.data.action, userId: principal.userId, kind: principal.kind, err },
@@ -221,7 +223,7 @@ export async function registerAuthorizeRoutes(
     const allowByGrant = grant ? roleAllows(grant.role, parsed.data.action) : false;
     if (!grant || !allowByGrant) {
       const owner = await ownerFallbackAllow(
-        { metadataBaseUrl: opts.metadataBaseUrl, repoId: parsed.data.repoId, userId: principal.userId },
+        { metadataBaseUrl: opts.metadataBaseUrl, internalApiKey: opts.internalApiKey, repoId: parsed.data.repoId, userId: principal.userId },
         app
       );
       if (owner.allow) {

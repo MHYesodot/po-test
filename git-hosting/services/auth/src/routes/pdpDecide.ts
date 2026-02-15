@@ -36,19 +36,21 @@ function roleAllows(role: import('@prisma/client').RepoRole, action: RepoAction)
   return rank[role] >= required;
 }
 
-async function getRepoState(opts: { metadataBaseUrl: string; repoId: string }): Promise<RepoState | null> {
+async function getRepoState(opts: { metadataBaseUrl: string; internalApiKey: string; repoId: string }): Promise<RepoState | null> {
   const url = new URL(`/repos/${encodeURIComponent(opts.repoId)}`, opts.metadataBaseUrl);
-  const res = await fetch(url.toString(), { headers: { accept: 'application/json' } });
+  const res = await fetch(url.toString(), { headers: { accept: 'application/json', 'x-internal-api-key': opts.internalApiKey } });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`metadata_error:${res.status}`);
   const data = (await res.json()) as { repo?: RepoState };
   return data?.repo ?? null;
 }
 
-async function ownerFallbackAllow(opts: { metadataBaseUrl: string; repoId: string; userId: string }): Promise<boolean> {
+async function ownerFallbackAllow(opts: { metadataBaseUrl: string; internalApiKey: string; repoId: string; userId: string }): Promise<boolean> {
   try {
     const url = new URL(`/repos/${encodeURIComponent(opts.repoId)}`, opts.metadataBaseUrl);
-    const res = await fetch(url.toString(), { headers: { accept: 'application/json' } });
+    const res = await fetch(url.toString(), {
+      headers: { accept: 'application/json', 'x-internal-api-key': opts.internalApiKey }
+    });
     if (!res.ok) return false;
 
     const data = (await res.json()) as { repo?: RepoMeta };
@@ -68,7 +70,7 @@ function requireInternalKey(req: { headers: Record<string, any> }, reply: any): 
 
 export async function registerPdpDecideRoutes(
   app: FastifyInstance,
-  opts: { metadataBaseUrl: string; rateLimit: { max: number; timeWindow: string } }
+  opts: { metadataBaseUrl: string; internalApiKey: string; rateLimit: { max: number; timeWindow: string } }
 ) {
   app.post(
     '/pdp/decide',
@@ -98,7 +100,7 @@ export async function registerPdpDecideRoutes(
       // Enforce repo lifecycle constraints via metadata.
       let state: RepoState | null = null;
       try {
-        state = await getRepoState({ metadataBaseUrl: opts.metadataBaseUrl, repoId: body.artifact_ref.id });
+        state = await getRepoState({ metadataBaseUrl: opts.metadataBaseUrl, internalApiKey: opts.internalApiKey, repoId: body.artifact_ref.id });
         if (!state) {
           const out = { allowed: false, decision_id: decisionId, policy_ids: [] as string[], reason: 'deleted' };
           return reply.send(out);
@@ -131,7 +133,12 @@ export async function registerPdpDecideRoutes(
         return reply.send(out);
       }
 
-      const allowByOwner = await ownerFallbackAllow({ metadataBaseUrl: opts.metadataBaseUrl, repoId: body.artifact_ref.id, userId: body.principal_id });
+      const allowByOwner = await ownerFallbackAllow({
+        metadataBaseUrl: opts.metadataBaseUrl,
+        internalApiKey: opts.internalApiKey,
+        repoId: body.artifact_ref.id,
+        userId: body.principal_id
+      });
       if (!allowByOwner) {
         const out = { allowed: false, decision_id: decisionId, policy_ids: [] as string[], reason: 'forbidden' };
         return reply.send(out);
