@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { request } from 'undici';
 import { z } from 'zod';
-import { getOrCreateCorrelationId, type PdpDecideResponseV1 } from '@po/kernel';
+import { getOrCreateCorrelationId, parseInternalActorHeadersV1, type PdpDecideResponseV1 } from '@po/kernel';
 
 import { normalizeGitPath, repoBarePath, resolveRepoIdFromByName, validateRef } from '../git.js';
 import { lastCommitForPath, listBranches, listCommits, listTags, looksBinary, readBlobMeta, readBlobText, readCommitDetail, readCommitDiff, readTree } from '../gitRead.js';
@@ -90,16 +90,8 @@ async function authorizeReadOrThrow(app: FastifyInstance, opts: { authBaseUrl: s
 
   if (repo.visibility === 'PUBLIC') return repo;
 
-  let internalUserId = headerString(opts.reqHeaders, 'x-internal-user-id');
-  if (internalUserId) {
-    const expectedInternalKey = (opts.internalApiKey ?? '').trim();
-    const providedInternalKey = headerString(opts.reqHeaders, 'x-internal-api-key');
-
-    // Only honor internal actor identity when the caller proves it is internal.
-    if (!expectedInternalKey || !providedInternalKey || providedInternalKey !== expectedInternalKey) {
-      internalUserId = null;
-    }
-  }
+  const internalActor = parseInternalActorHeadersV1(opts.reqHeaders as any, opts.internalApiKey);
+  const internalUserId = internalActor.kind === 'trusted' ? internalActor.principal_id : null;
 
   if (internalUserId) {
     const correlationId = getOrCreateCorrelationId(opts.reqHeaders as any);

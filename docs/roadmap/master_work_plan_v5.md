@@ -692,7 +692,7 @@ Task tracking fields (required for every task):
   - Evidence: [ADR-0003 (Decision)](../architecture/adrs/ADR-0003-authorization-pdp-pep.md#decision)
 
 - **AUTH-020-T06** — PEP standard (HTTP + jobs)
-  - Status: Backlog
+  - Status: Done
   - Priority: P1
   - Effort: M
   - Owner: Platform
@@ -700,6 +700,10 @@ Task tracking fields (required for every task):
   - DoD: Checklist published
   - Validation: Review
   - Dependencies: AUTH-020-T05
+  - Evidence: [docs/kernel/pep_standard_v0.md](../kernel/pep_standard_v0.md)
+  - Evidence: [kernel PEP helper](../../kernel/src/authz/pepV1.ts)
+  - Evidence: [Browse PEP usage](../../git-hosting/services/browse/src/routes/browse.ts)
+  - Evidence: [Storage PEP usage](../../git-hosting/services/storage/src/routes/git-http.ts)
 
 - **AUTH-020-T07** — Golden-case authorization test suite definition
   - Status: Done

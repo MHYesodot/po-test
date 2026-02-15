@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { spawn } from 'node:child_process';
 import { repoBarePath, pathExists, repoByNamePath, resolveRepoIdFromByName } from '../git.js';
 import { request } from 'undici';
-import { getOrCreateCorrelationId } from '@po/kernel';
+import { getOrCreateCorrelationId, parseInternalActorHeadersV1 } from '@po/kernel';
 
 async function ensureGitHttpServicesEnabled(repoPath: string): Promise<void> {
   // Git disables push over HTTP by default unless http.receivepack is enabled.
@@ -268,19 +268,14 @@ export async function registerGitHttpRoutes(
     }
 
     if (opts.requireAuth) {
-      let internalUserId =
-        typeof req.headers['x-internal-user-id'] === 'string' ? req.headers['x-internal-user-id'].trim() : '';
-
-      if (internalUserId) {
-        const expectedInternalKey = (opts.internalApiKey ?? '').trim();
-        const providedInternalKey =
-          typeof req.headers['x-internal-api-key'] === 'string' ? req.headers['x-internal-api-key'].trim() : '';
-
-        // Only honor internal actor headers when the request proves it is internal.
-        if (!expectedInternalKey || providedInternalKey !== expectedInternalKey) {
-          req.log?.warn({ hasInternalUserId: true }, 'git-http.internal-actor.untrusted');
-          internalUserId = '';
-        }
+      const internalActor = parseInternalActorHeadersV1(req.headers as any, opts.internalApiKey);
+      let internalUserId = internalActor.kind === 'trusted' ? internalActor.principal_id : '';
+      if (internalActor.kind === 'untrusted') {
+        req.log?.warn(
+          { hasInternalUserId: true, reason: internalActor.reason },
+          'git-http.internal-actor.untrusted'
+        );
+        internalUserId = '';
       }
 
       const token = internalUserId ? undefined : (extractAccessToken(req.headers['authorization']) ?? undefined);
