@@ -22,6 +22,14 @@ This folder contains the backend platform work for a GitHub/GitLab-class system,
 - Start everything (git-hosting-only): `bash scripts/dev.sh --git-hosting-only`
 - Verify installs + typechecks: `bash scripts/gh-verify.sh`
 
+## Internal trust headers
+
+Some service endpoints support an "internal actor" mode via `x-internal-user-id`.
+
+For safety, `x-internal-user-id` is only honored when the *same request* includes `x-internal-api-key` matching the receiving service's `INTERNAL_API_KEY`.
+
+Never forward `x-internal-*` headers from untrusted clients.
+
 E2E Git HTTPS (public domain): `bash git-hosting/scripts/run-git-e2e-public.sh`
 
 RBAC smoke test (grant ADMIN => push OK; revoke => push denied): `bash git-hosting/scripts/run-smoke-rbac-public.sh`
