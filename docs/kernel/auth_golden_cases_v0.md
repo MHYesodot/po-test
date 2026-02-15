@@ -88,6 +88,9 @@ Notes:
   - Archives the repo and validates `repo.write` is denied with reason `archived`
 - The seeded scenario mutates local dev state (creates a repo and grants) and is skipped if metadata is not reachable.
 
+Local CI-like smoke helper:
+- `git-hosting/scripts/ci-smoke-auth-golden.sh`
+
 ---
 
 ## CI integration (planned)
