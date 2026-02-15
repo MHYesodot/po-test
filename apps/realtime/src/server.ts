@@ -1,6 +1,7 @@
 import http from "node:http";
 import crypto from "node:crypto";
 import { WebSocket, WebSocketServer } from "ws";
+import { getOrCreateCorrelationId } from "../kernel/src/correlation";
 
 type LogLevel = "debug" | "info" | "warn" | "error";
 
@@ -25,11 +26,8 @@ function log(level: LogLevel, msg: string, extra?: Record<string, unknown>) {
   console.log(JSON.stringify(entry));
 }
 
-function getOrCreateCorrelationId(req: http.IncomingMessage): string {
-  const header = req.headers["x-correlation-id"] ?? req.headers["x-request-id"];
-  const raw = Array.isArray(header) ? header[0] : header;
-  if (raw && raw.trim().length > 0) return raw.trim();
-  return crypto.randomUUID();
+function getOrCreateCorrelationIdForRequest(req: http.IncomingMessage): string {
+  return getOrCreateCorrelationId(req.headers);
 }
 
 type AuthPayload = {
@@ -120,7 +118,7 @@ type Conn = {
 
 const server = http.createServer(async (req, res) => {
   const start = process.hrtime.bigint();
-  const correlationId = getOrCreateCorrelationId(req);
+  const correlationId = getOrCreateCorrelationIdForRequest(req);
   res.setHeader("x-correlation-id", correlationId);
 
   if (!req.url) {
