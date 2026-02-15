@@ -73,7 +73,11 @@ export async function GET(
 
   const headers = filterRequestHeaders(req.headers);
   headers.set("accept", headers.get("accept") ?? "application/octet-stream");
-  if (me?.id) headers.set("x-internal-user-id", me.id);
+  if (me?.id) {
+    headers.set("x-internal-user-id", me.id);
+    const internalApiKey = (process.env.GH_AUTH_INTERNAL_API_KEY ?? "").trim();
+    if (internalApiKey) headers.set("x-internal-api-key", internalApiKey);
+  }
 
   const resp = await fetch(upstream, {
     method: "GET",

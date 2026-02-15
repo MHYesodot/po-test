@@ -90,7 +90,17 @@ async function authorizeReadOrThrow(app: FastifyInstance, opts: { authBaseUrl: s
 
   if (repo.visibility === 'PUBLIC') return repo;
 
-  const internalUserId = headerString(opts.reqHeaders, 'x-internal-user-id');
+  let internalUserId = headerString(opts.reqHeaders, 'x-internal-user-id');
+  if (internalUserId) {
+    const expectedInternalKey = (opts.internalApiKey ?? '').trim();
+    const providedInternalKey = headerString(opts.reqHeaders, 'x-internal-api-key');
+
+    // Only honor internal actor identity when the caller proves it is internal.
+    if (!expectedInternalKey || !providedInternalKey || providedInternalKey !== expectedInternalKey) {
+      internalUserId = null;
+    }
+  }
+
   if (internalUserId) {
     const correlationId = getOrCreateCorrelationId(opts.reqHeaders as any);
     const url = new URL('/pdp/decide', opts.authBaseUrl);
