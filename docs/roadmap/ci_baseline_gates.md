@@ -77,12 +77,19 @@ CI gate:
 CI gate:
 - GitLab job: `dev-stack:smoke` runs `scripts/ci-smoke-dev-stack.sh`
 
-### 3.7 Secrets discipline
+### 3.7 Git-hosting smoke (core services)
+
+- Ensure core git-hosting services boot in production-like mode and answer `/healthz`.
+
+CI gate:
+- GitLab job: `git-hosting:smoke` runs `scripts/ci-smoke-git-hosting.sh`
+
+### 3.8 Secrets discipline
 
 - No plaintext secrets committed.
 - CI should include a baseline secret-scan step (tool choice is an Open Decision).
 
-### 3.8 Repo hygiene + no-bypass guard
+### 3.9 Repo hygiene + no-bypass guard
 
 - Prevent tracked `node_modules/` and tracked `.env` files.
 - Prevent internal-identity header bypasses: any use of `x-internal-user-id` must enforce the kernel no-bypass rule.

@@ -1,0 +1,129 @@
+services:
+  gh-postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: gh
+      POSTGRES_PASSWORD: gh
+      POSTGRES_DB: gh_metadata
+    ports:
+      - "54329:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gh -d gh_metadata"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  gh-redis:
+    image: redis:7-alpine
+    ports:
+      - "6381:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  gh-metadata:
+    build:
+      context: ./git-hosting/services/metadata
+      dockerfile: Dockerfile
+    depends_on:
+      gh-postgres:
+        condition: service_healthy
+    environment:
+      PORT: 7101
+      LOG_LEVEL: warn
+      DATABASE_URL: "postgresql://gh:gh@gh-postgres:5432/gh_metadata?schema=public"
+      AUTH_BASE_URL: "http://gh-auth:7102"
+      INTERNAL_API_KEY: ${GH_AUTH_INTERNAL_API_KEY}
+    command: sh -lc "npx prisma migrate deploy && npm run start"
+    ports:
+      - "7101:7101"
+
+  gh-auth:
+    build:
+      context: ./git-hosting/services/auth
+      dockerfile: Dockerfile
+    depends_on:
+      gh-postgres:
+        condition: service_healthy
+      gh-redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 7102
+      LOG_LEVEL: warn
+      DATABASE_URL: "postgresql://gh:gh@gh-postgres:5432/gh_metadata?schema=auth"
+      AUTH_JWT_SECRET: ${GH_AUTH_JWT_SECRET}
+      PAT_HMAC_SECRET: ${GH_AUTH_JWT_SECRET}
+      AUTH_ACCESS_TOKEN_TTL_SECONDS: 3600
+      INTERNAL_API_KEY: ${GH_AUTH_INTERNAL_API_KEY}
+      REDIS_URL: "redis://gh-redis:6379"
+      METADATA_BASE_URL: "http://gh-metadata:7101"
+    command: sh -lc "npx prisma migrate deploy && npm run start"
+    ports:
+      - "7102:7102"
+
+  gh-storage:
+    build:
+      context: ./git-hosting/services/storage
+      dockerfile: Dockerfile
+    depends_on:
+      - gh-auth
+    environment:
+      PORT: 7104
+      LOG_LEVEL: warn
+      GIT_PROJECT_ROOT: "/data/repos"
+      PUBLIC_BASE_URL: "http://localhost:7104"
+      AUTH_BASE_URL: "http://gh-auth:7102"
+      INTERNAL_API_KEY: ${GH_AUTH_INTERNAL_API_KEY}
+      REQUIRE_AUTH: "true"
+      ALLOW_PUSH: "true"
+      RATE_LIMIT_ENABLED: "false"
+    volumes:
+      - gh_ci_repos:/data/repos
+    ports:
+      - "7104:7104"
+
+  gh-router:
+    build:
+      context: ./git-hosting/services/router
+      dockerfile: Dockerfile
+    depends_on:
+      - gh-redis
+      - gh-metadata
+      - gh-storage
+    environment:
+      PORT: 7103
+      LOG_LEVEL: warn
+      METADATA_BASE_URL: "http://gh-metadata:7101"
+      INTERNAL_API_KEY: ${GH_AUTH_INTERNAL_API_KEY}
+      STORAGE_BASE_URL: "http://gh-storage:7104"
+      PUBLIC_GIT_HTTP_BASE_URL: "http://localhost:3000"
+      REDIS_URL: "redis://gh-redis:6379"
+      ROUTE_CACHE_TTL_SECONDS: 10
+    ports:
+      - "7103:7103"
+
+  gh-browse:
+    build:
+      context: ./git-hosting/services/browse
+      dockerfile: Dockerfile
+    depends_on:
+      - gh-auth
+      - gh-metadata
+      - gh-storage
+    environment:
+      PORT: 7105
+      LOG_LEVEL: warn
+      GIT_PROJECT_ROOT: "/data/repos"
+      METADATA_BASE_URL: "http://gh-metadata:7101"
+      AUTH_BASE_URL: "http://gh-auth:7102"
+      INTERNAL_API_KEY: ${GH_AUTH_INTERNAL_API_KEY}
+    volumes:
+      - gh_ci_repos:/data/repos
+    ports:
+      - "7105:7105"
+
+volumes:
+  gh_ci_repos:
