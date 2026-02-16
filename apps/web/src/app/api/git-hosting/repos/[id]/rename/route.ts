@@ -6,12 +6,9 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { type GhRepo } from "@/lib/gitHosting";
 import { ghMetadataFetchJson } from "@/lib/gitHostingMetadataClient";
+import { ghStorageFetchJson } from "@/lib/gitHostingStorageClient";
 
 export const runtime = "nodejs";
-
-function getStorageBaseUrl() {
-  return process.env.GH_STORAGE_INTERNAL_BASE_URL ?? "http://localhost:7104";
-}
 
 function normalizeRepoName(value: string) {
   return value
@@ -103,12 +100,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   // Ensure the *new* pretty URL exists in storage.
   // This is idempotent and does not remove any prior symlinks, so old URLs keep working as aliases.
   try {
-    const storageBaseUrl = getStorageBaseUrl();
-    await fetch(new URL(`/repos/${encodeURIComponent(repo.id)}/init`, storageBaseUrl), {
+    await ghStorageFetchJson({
+      req,
       method: "POST",
-      headers: { "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify({ ownerHandle: me.username, name: nextName }),
-      cache: "no-store",
+      path: `/repos/${encodeURIComponent(repo.id)}/init`,
+      body: { ownerHandle: me.username, name: nextName },
     });
   } catch {
     // Best-effort; routing will also self-heal via gh-router.

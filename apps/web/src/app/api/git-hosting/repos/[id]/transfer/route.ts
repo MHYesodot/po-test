@@ -8,6 +8,7 @@ import { type GhRepo } from "@/lib/gitHosting";
 import { getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
 import { ghAuthFetchJson, getGitHostingAuthBaseUrl } from "@/lib/gitHostingAuthClient";
 import { ghMetadataFetchJson } from "@/lib/gitHostingMetadataClient";
+import { ghStorageFetchJson } from "@/lib/gitHostingStorageClient";
 
 export const runtime = "nodejs";
 
@@ -17,10 +18,6 @@ function getGhAuthBaseUrl() {
 
 function getGhAuthInternalApiKey() {
   return getGitHostingInternalApiKey();
-}
-
-function getStorageBaseUrl() {
-  return process.env.GH_STORAGE_INTERNAL_BASE_URL ?? "http://localhost:7104";
 }
 
 function normalizeHandle(value: string) {
@@ -157,11 +154,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   // Create the *new* pretty URL in storage (keep old URLs as aliases).
   try {
-    await fetch(new URL(`/repos/${encodeURIComponent(repo.id)}/init`, getStorageBaseUrl()), {
+    await ghStorageFetchJson({
+      req,
       method: "POST",
-      headers: { "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify({ ownerHandle: target.username, name: (updated.repo?.name ?? repo.name) as string }),
-      cache: "no-store",
+      path: `/repos/${encodeURIComponent(repo.id)}/init`,
+      body: { ownerHandle: target.username, name: (updated.repo?.name ?? repo.name) as string },
     });
   } catch {
     // Best-effort; router can also self-heal.

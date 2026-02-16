@@ -6,12 +6,9 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { type GhRepo } from "@/lib/gitHosting";
 import { ghMetadataFetchJson } from "@/lib/gitHostingMetadataClient";
+import { ghStorageFetchJson } from "@/lib/gitHostingStorageClient";
 
 export const runtime = "nodejs";
-
-function getStorageBaseUrl() {
-  return process.env.GH_STORAGE_INTERNAL_BASE_URL ?? "http://localhost:7104";
-}
 
 async function fetchRepo(repoId: string): Promise<GhRepo | null> {
   try {
@@ -74,11 +71,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   // Best-effort: update bare repo HEAD to match defaultBranch.
   try {
-    await fetch(new URL(`/repos/${encodeURIComponent(repo.id)}/default-branch`, getStorageBaseUrl()), {
+    await ghStorageFetchJson({
+      req,
       method: "POST",
-      headers: { "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify({ defaultBranch: parsed.data.defaultBranch }),
-      cache: "no-store",
+      path: `/repos/${encodeURIComponent(repo.id)}/default-branch`,
+      body: { defaultBranch: parsed.data.defaultBranch },
     });
   } catch {
     // ignore; browse uses metadata defaultBranch anyway
