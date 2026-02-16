@@ -175,6 +175,37 @@ fi
 
 remote_url="http://127.0.0.1:${storage_port}/git/${owner_handle}/${repo_name}.git"
 
+# 3.5) Negative test: internal identity headers must be ignored unless the internal API key is valid.
+# Without x-internal-api-key, x-internal-user-id must not bypass auth.
+tmp_headers="$(mktemp)"
+tmp_body="$(mktemp)"
+trap 'rm -f "$tmp_headers" "$tmp_body"' RETURN
+
+unauth_url="${remote_url}/info/refs?service=git-upload-pack"
+unauth_code="$(
+  curl -sS -o "$tmp_body" -D "$tmp_headers" -w '%{http_code}' \
+    -H "x-internal-user-id: ${owner_id}" \
+    "$unauth_url" || true
+)"
+
+if [[ "$unauth_code" != "401" ]]; then
+  echo "ERROR: expected 401 when sending x-internal-user-id without internal key; got ${unauth_code}" >&2
+  echo "url: $unauth_url" >&2
+  echo "--- response headers ---" >&2
+  cat "$tmp_headers" >&2 || true
+  echo "--- response body (head) ---" >&2
+  head -c 400 "$tmp_body" >&2 || true
+  echo >&2
+  exit 1
+fi
+
+if ! grep -qi '^www-authenticate: Basic realm="Codeza Git"' "$tmp_headers"; then
+  echo "ERROR: expected WWW-Authenticate header on 401 for git smart http" >&2
+  echo "--- response headers ---" >&2
+  cat "$tmp_headers" >&2 || true
+  exit 1
+fi
+
 # 4) Create a local repo, commit, push via Git Smart HTTP
 workdir="$(mktemp -d)"
 trap 'rm -rf "$workdir"' RETURN
