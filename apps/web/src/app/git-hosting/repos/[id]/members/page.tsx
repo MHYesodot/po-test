@@ -6,11 +6,8 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { RepoMembersPanel } from "@/components/RepoMembersPanel";
 import { getGitHostingMetadataBaseUrl, type GhRepo } from "@/lib/gitHosting";
-import { buildGitHostingInternalHeaders, getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
-
-function getGhAuthBaseUrl() {
-  return process.env.GH_AUTH_BASE_URL ?? "http://localhost:7102";
-}
+import { getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
+import { ghAuthFetchJson } from "@/lib/gitHostingAuthClient";
 
 function getInternalApiKey() {
   return getGitHostingInternalApiKey();
@@ -34,19 +31,13 @@ async function canManageMembers(meId: string, repo: GhRepo): Promise<boolean> {
   if (!apiKey) return false;
 
   try {
-    const upstream = new URL("/grants", getGhAuthBaseUrl());
-    upstream.searchParams.set("repoId", repo.id);
-
-    const res = await fetch(upstream.toString(), {
+    const data = await ghAuthFetchJson<{ grants?: Array<{ userId: string; role: string }> }>({
       method: "GET",
-      headers: {
-        accept: "application/json",
-        ...buildGitHostingInternalHeaders({ apiKey }),
+      path: "/grants",
+      searchParams: {
+        repoId: repo.id,
       },
-      cache: "no-store",
     });
-    if (!res.ok) return false;
-    const data = (await res.json()) as { grants?: Array<{ userId: string; role: string }> };
     const grants = Array.isArray(data.grants) ? data.grants : [];
     const mine = grants.find((g) => g.userId === meId);
     return Boolean(mine && (mine.role === "OWNER" || mine.role === "ADMIN"));

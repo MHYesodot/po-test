@@ -5,12 +5,13 @@ import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getGitHostingMetadataBaseUrl, type GhRepo } from "@/lib/gitHosting";
-import { buildGitHostingInternalHeaders, getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
+import { getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
+import { ghAuthFetchJson, getGitHostingAuthBaseUrl } from "@/lib/gitHostingAuthClient";
 
 export const runtime = "nodejs";
 
 function getGhAuthBaseUrl() {
-  return process.env.GH_AUTH_BASE_URL ?? "http://localhost:7102";
+  return getGitHostingAuthBaseUrl();
 }
 
 function getGhAuthInternalApiKey() {
@@ -127,38 +128,36 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     // - Ensure new owner has an OWNER grant
     // - Best-effort revoke old owner's explicit grant (metadata owner fallback will also stop applying)
     try {
-      await fetch(new URL("/grants", getGhAuthBaseUrl()), {
+      await ghAuthFetchJson({
+        req,
         method: "POST",
-        headers: {
-          "content-type": "application/json",
-          accept: "application/json",
-          ...buildGitHostingInternalHeaders({ apiKey: internalApiKey, req, actorUserId: me.id }),
-        },
-        body: JSON.stringify({
+        path: "/grants",
+        actorUserId: me.id,
+        body: {
           userId: target.id,
           userHandle: target.username,
           repoId: repo.id,
           role: "OWNER",
           actorUserId: me.id,
           actorUserHandle: me.username,
-        }),
-        cache: "no-store",
+        },
       });
     } catch {
       // ignore
     }
 
     try {
-      const del = new URL("/grants", getGhAuthBaseUrl());
-      del.searchParams.set("repoId", repo.id);
-      del.searchParams.set("userId", me.id);
-      del.searchParams.set("actorUserId", me.id);
-      del.searchParams.set("actorUserHandle", me.username);
-
-      await fetch(del.toString(), {
+      await ghAuthFetchJson({
+        req,
         method: "DELETE",
-        headers: { accept: "application/json", ...buildGitHostingInternalHeaders({ apiKey: internalApiKey, req, actorUserId: me.id }) },
-        cache: "no-store",
+        path: "/grants",
+        actorUserId: me.id,
+        searchParams: {
+          repoId: repo.id,
+          userId: me.id,
+          actorUserId: me.id,
+          actorUserHandle: me.username,
+        },
       });
     } catch {
       // ignore

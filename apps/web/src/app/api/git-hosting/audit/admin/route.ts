@@ -5,17 +5,17 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isSiteAdminEmail } from "@/lib/admin";
 import { createApiResponder } from "@/lib/observability/http";
-import { buildGitHostingInternalHeaders, getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
+import { ghAuthFetchJson, getGitHostingAuthBaseUrl } from "@/lib/gitHostingAuthClient";
 
 export const runtime = "nodejs";
 
 function getGhAuthBaseUrl() {
-  return process.env.GH_AUTH_BASE_URL ?? "http://localhost:7102";
+  return getGitHostingAuthBaseUrl();
 }
 
 
 function getInternalApiKey() {
-  return getGitHostingInternalApiKey();
+  return (process.env.GH_AUTH_INTERNAL_API_KEY ?? "").trim() || null;
 }
 
 const querySchema = z.object({
@@ -63,36 +63,21 @@ export async function GET(req: Request) {
     const parsed = querySchema.safeParse(Object.fromEntries(searchParams.entries()));
     if (!parsed.success) return api.json({ error: "invalid_request", details: parsed.error.issues }, 400);
 
-    const url = new URL("/audit/admin", getGhAuthBaseUrl());
-    for (const [k, v] of Object.entries(parsed.data)) {
-      if (v === undefined) continue;
-      url.searchParams.set(k, String(v));
-    }
-
-    let res: Response;
     try {
-      res = await fetch(url.toString(), {
+      const data = await ghAuthFetchJson({
+        req,
         method: "GET",
-        headers: {
-          accept: "application/json",
-          ...buildGitHostingInternalHeaders({ apiKey, req, actorUserId: me.id }),
-        },
-        cache: "no-store",
+        path: "/audit/admin",
+        actorUserId: me.id,
+        searchParams: parsed.data,
       });
+      return api.json(data, 200);
     } catch (err) {
       return api.error(err, 502, {
         error: "upstream_unreachable",
         baseUrl: getGhAuthBaseUrl(),
         details: err instanceof Error ? err.message : String(err),
       });
-    }
-
-    const text = await res.text();
-    if (!res.ok) return api.json({ error: "upstream_error", details: text }, 502);
-    try {
-      return api.json(JSON.parse(text), 200);
-    } catch {
-      return api.json({ error: "upstream_invalid_json" }, 502);
     }
   } catch (err: unknown) {
     return api.error(err, 500, { error: "internal_error" });

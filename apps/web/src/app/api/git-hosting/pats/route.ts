@@ -1,16 +1,16 @@
 import { createApiResponder } from "@/lib/observability/http";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { buildGitHostingInternalHeaders, getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
+import { ghAuthFetchJson, getGitHostingAuthBaseUrl } from "@/lib/gitHostingAuthClient";
 import { getServerSession } from "next-auth";
 import { z } from "zod";
 
 export const runtime = "nodejs";
 function getGhAuthBaseUrl() {
-  return process.env.GH_AUTH_BASE_URL ?? "http://localhost:7102";
+  return getGitHostingAuthBaseUrl();
 }
 function getInternalApiKey() {
-  return getGitHostingInternalApiKey();
+  return (process.env.GH_AUTH_INTERNAL_API_KEY ?? "").trim() || null;
 }
 const createBodySchema = z.object({
   name: z.string().min(1).max(100).optional(),
@@ -33,35 +33,21 @@ export async function GET(req: Request) {
   const apiKey = getInternalApiKey();
   if (!apiKey) return api.json({ error: "missing_config" }, 500);
 
-  const url = new URL("/pats", getGhAuthBaseUrl());
-  url.searchParams.set("userId", me.id);
-
-  let res: Response;
   try {
-    res = await fetch(url.toString(), {
+    const data = await ghAuthFetchJson({
+      req,
       method: "GET",
-      headers: {
-        accept: "application/json",
-        ...buildGitHostingInternalHeaders({ apiKey, req, actorUserId: me.id }),
-      },
-      cache: "no-store",
+      path: "/pats",
+      searchParams: { userId: me.id },
+      actorUserId: me.id,
     });
+    return api.json(data, 200);
   } catch (err) {
     return api.error(err, 502, {
       error: "upstream_unreachable",
       baseUrl: getGhAuthBaseUrl(),
       details: err instanceof Error ? err.message : String(err),
     });
-  }
-  const text = await res.text();
-  if (!res.ok) {
-    return api.json({ error: "upstream_error", details: text }, 502);
-  }
-
-  try {
-    return api.json(JSON.parse(text), 200);
-  } catch {
-    return api.json({ error: "upstream_invalid_json" }, 502);
   }
 // end GET
 }
@@ -85,7 +71,6 @@ export async function POST(req: Request) {
     return api.json({ error: "invalid_request" }, 400);
   }
 
-  const url = new URL("/pats", getGhAuthBaseUrl());
   const name = body.name?.trim() || "Codeza Git";
   // Least-privilege default: read-only unless explicitly requested.
   const scopes = body.scopes && body.scopes.length > 0 ? body.scopes : (["REPO_READ"] as const);
@@ -98,31 +83,21 @@ export async function POST(req: Request) {
     expiresAt: body.expiresAt,
   };
 
-  let res: Response;
   try {
-    res = await fetch(url.toString(), {
+    const data = await ghAuthFetchJson({
+      req,
       method: "POST",
-      headers: {
-        accept: "application/json",
-        "content-type": "application/json",
-        ...buildGitHostingInternalHeaders({ apiKey, req, actorUserId: me.id }),
-      },
-      body: JSON.stringify(upstreamBody),
+      path: "/pats",
+      actorUserId: me.id,
+      body: upstreamBody,
     });
+    return api.json(data, 200);
   } catch (err) {
     return api.error(err, 502, {
       error: "upstream_unreachable",
       baseUrl: getGhAuthBaseUrl(),
       details: err instanceof Error ? err.message : String(err),
     });
-  }
-
-  const text = await res.text();
-  if (!res.ok) return api.json({ error: "upstream_error", details: text }, 502);
-  try {
-    return api.json(JSON.parse(text), 200);
-  } catch {
-    return api.json({ error: "upstream_invalid_json" }, 502);
   }
 // end POST
 }

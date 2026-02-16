@@ -43,6 +43,7 @@ repo:hygiene:
     - node ./scripts/no_bypass_check.mjs
     - node ./scripts/web_internal_header_guard.mjs
     - node ./scripts/web_internal_headers_centralization_guard.mjs
+    - node ./scripts/web_gh_auth_wrapper_guard.mjs
     - node ./scripts/observability_log_schema_guard.mjs
     - node ./scripts/web_observability_field_case_guard.mjs
     - node ./scripts/web_env_var_contract_guard.mjs

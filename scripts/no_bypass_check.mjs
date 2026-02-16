@@ -24,10 +24,10 @@ function readsInternalUserIdHeader(content) {
   // Outgoing header construction (e.g. setting x-internal-user-id for internal calls)
   // is not a trust boundary and should not be forced to use the parsing helper.
   const patterns = [
+    /\bheaders\(\)\.get\(\s*['"]x-internal-user-id['"]\s*\)/g,
     /\.headers\.get\(\s*['"]x-internal-user-id['"]\s*\)/g,
     /\breq\.headers\s*\[\s*['"]x-internal-user-id['"]\s*\]/g,
     /\brequest\.headers\s*\[\s*['"]x-internal-user-id['"]\s*\]/g,
-    /\bheaders\s*\[\s*['"]x-internal-user-id['"]\s*\]/g,
   ];
 
   return patterns.some((re) => re.test(content));

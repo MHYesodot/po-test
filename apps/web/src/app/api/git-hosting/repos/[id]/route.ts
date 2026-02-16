@@ -4,16 +4,16 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getGitHostingMetadataBaseUrl, type GhRepo } from "@/lib/gitHosting";
-import { buildGitHostingInternalHeaders, getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
+import { ghAuthFetchJson, getGitHostingAuthBaseUrl } from "@/lib/gitHostingAuthClient";
 
 export const runtime = "nodejs";
 
 function getGhAuthBaseUrl() {
-  return process.env.GH_AUTH_BASE_URL ?? "http://localhost:7102";
+  return getGitHostingAuthBaseUrl();
 }
 
 function getInternalApiKey() {
-  return getGitHostingInternalApiKey();
+  return (process.env.GH_AUTH_INTERNAL_API_KEY ?? "").trim() || null;
 }
 
 async function fetchRepo(repoId: string): Promise<GhRepo | null> {
@@ -32,23 +32,15 @@ async function userHasAnyGrant(req: Request, userId: string, repoId: string): Pr
   if (!apiKey) return false;
 
   try {
-    const upstream = new URL("/grants", getGhAuthBaseUrl());
-    upstream.searchParams.set("repoId", repoId);
-
-    const res = await fetch(upstream.toString(), {
-      method: "GET",
-      headers: {
-        accept: "application/json",
-        ...buildGitHostingInternalHeaders({ apiKey, req }),
-      },
-      cache: "no-store",
-    });
-
-    if (!res.ok) return false;
-
-    const data = (await res.json()) as {
+    const data = await ghAuthFetchJson<{
       grants?: Array<{ userId: string; role: string }>;
-    };
+    }>({
+      req,
+      method: "GET",
+      path: "/grants",
+      actorUserId: userId,
+      searchParams: { repoId },
+    });
     const grants = Array.isArray(data.grants) ? data.grants : [];
     return grants.some((g) => g.userId === userId);
   } catch {

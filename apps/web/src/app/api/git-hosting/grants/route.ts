@@ -4,16 +4,18 @@ import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { createApiResponder } from "@/lib/observability/http";
-import { buildGitHostingInternalHeaders, getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
+import { ghAuthFetchJson, getGitHostingAuthBaseUrl } from "@/lib/gitHostingAuthClient";
 
 export const runtime = "nodejs";
 
 function getGhAuthBaseUrl() {
-  return process.env.GH_AUTH_BASE_URL ?? "http://localhost:7102";
+  return getGitHostingAuthBaseUrl();
 }
 
 function getInternalApiKey() {
-  return getGitHostingInternalApiKey() ?? "";
+  // Kept for compatibility with existing error payloads.
+  // ghAuthFetchJson requires the key and will throw if missing.
+  return (process.env.GH_AUTH_INTERNAL_API_KEY ?? "").trim();
 }
 
 const listQuerySchema = z.object({
@@ -49,34 +51,25 @@ export async function GET(req: Request) {
     const parsed = listQuerySchema.safeParse({ repoId: urlObj.searchParams.get("repoId") ?? "" });
     if (!parsed.success) return api.json({ error: "invalid_request" }, 400);
 
-    const upstream = new URL("/grants", getGhAuthBaseUrl());
-    upstream.searchParams.set("repoId", parsed.data.repoId);
-    upstream.searchParams.set("actorUserId", me.id);
-    if (me.username) upstream.searchParams.set("actorUserHandle", me.username);
-
-    let res: Response;
     try {
-      res = await fetch(upstream.toString(), {
+      const data = await ghAuthFetchJson({
+        req,
         method: "GET",
-        headers: {
-          accept: "application/json",
-          ...buildGitHostingInternalHeaders({ apiKey, req, actorUserId: me.id }),
+        path: "/grants",
+        searchParams: {
+          repoId: parsed.data.repoId,
+          actorUserId: me.id,
+          actorUserHandle: me.username ?? undefined,
         },
+        actorUserId: me.id,
       });
+      return api.json(data, 200);
     } catch (err) {
       return api.error(err, 502, {
         error: "upstream_unreachable",
         baseUrl: getGhAuthBaseUrl(),
         details: err instanceof Error ? err.message : String(err),
       });
-    }
-
-    const text = await res.text();
-    if (!res.ok) return api.json({ error: "upstream_error", details: text }, 502);
-    try {
-      return api.json(JSON.parse(text), 200);
-    } catch {
-      return api.json({ error: "upstream_invalid_json" }, 502);
     }
   } catch (err: unknown) {
     return api.error(err, 500, { error: "internal_error" });
@@ -105,39 +98,27 @@ export async function POST(req: Request) {
 
     const parsed = upsertBodySchema.safeParse(raw);
     if (!parsed.success) return api.json({ error: "invalid_request" }, 400);
-
-    const upstream = new URL("/grants", getGhAuthBaseUrl());
     const bodyWithActor = {
       ...parsed.data,
       actorUserId: me.id,
       actorUserHandle: me.username,
     };
 
-    let res: Response;
     try {
-      res = await fetch(upstream.toString(), {
+      const data = await ghAuthFetchJson({
+        req,
         method: "POST",
-        headers: {
-          accept: "application/json",
-          ...buildGitHostingInternalHeaders({ apiKey, req, actorUserId: me.id }),
-          "content-type": "application/json",
-        },
-        body: JSON.stringify(bodyWithActor),
+        path: "/grants",
+        actorUserId: me.id,
+        body: bodyWithActor,
       });
+      return api.json(data, 200);
     } catch (err) {
       return api.error(err, 502, {
         error: "upstream_unreachable",
         baseUrl: getGhAuthBaseUrl(),
         details: err instanceof Error ? err.message : String(err),
       });
-    }
-
-    const text = await res.text();
-    if (!res.ok) return api.json({ error: "upstream_error", details: text }, 502);
-    try {
-      return api.json(JSON.parse(text), 200);
-    } catch {
-      return api.json({ error: "upstream_invalid_json" }, 502);
     }
   } catch (err: unknown) {
     return api.error(err, 500, { error: "internal_error" });
@@ -164,35 +145,26 @@ export async function DELETE(req: Request) {
     });
     if (!parsed.success) return api.json({ error: "invalid_request" }, 400);
 
-    const upstream = new URL("/grants", getGhAuthBaseUrl());
-    upstream.searchParams.set("repoId", parsed.data.repoId);
-    upstream.searchParams.set("userId", parsed.data.userId);
-    upstream.searchParams.set("actorUserId", me.id);
-    if (me.username) upstream.searchParams.set("actorUserHandle", me.username);
-
-    let res: Response;
     try {
-      res = await fetch(upstream.toString(), {
+      const data = await ghAuthFetchJson({
+        req,
         method: "DELETE",
-        headers: {
-          accept: "application/json",
-          ...buildGitHostingInternalHeaders({ apiKey, req, actorUserId: me.id }),
+        path: "/grants",
+        searchParams: {
+          repoId: parsed.data.repoId,
+          userId: parsed.data.userId,
+          actorUserId: me.id,
+          actorUserHandle: me.username ?? undefined,
         },
+        actorUserId: me.id,
       });
+      return api.json(data, 200);
     } catch (err) {
       return api.error(err, 502, {
         error: "upstream_unreachable",
         baseUrl: getGhAuthBaseUrl(),
         details: err instanceof Error ? err.message : String(err),
       });
-    }
-
-    const text = await res.text();
-    if (!res.ok) return api.json({ error: "upstream_error", details: text }, 502);
-    try {
-      return api.json(JSON.parse(text), 200);
-    } catch {
-      return api.json({ error: "upstream_invalid_json" }, 502);
     }
   } catch (err: unknown) {
     return api.error(err, 500, { error: "internal_error" });

@@ -7,11 +7,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getGitHostingMetadataBaseUrl, repoVisibilitySchema } from "@/lib/gitHosting";
-import { buildGitHostingInternalHeaders, getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
-
-function getGhAuthBaseUrl() {
-  return process.env.GH_AUTH_BASE_URL ?? "http://localhost:7102";
-}
+import { ghAuthFetchJson } from "@/lib/gitHostingAuthClient";
 
 function normalizeRepoName(value: string) {
   return value
@@ -73,31 +69,19 @@ export async function createGitHostingRepo(formData: FormData) {
 
   // Ensure the repo owner has an explicit grant for Git operations.
   // This makes pushes work even if the /authorize owner fallback can't reach metadata.
-  const authUrl = new URL("/grants", getGhAuthBaseUrl());
-  const apiKey = getGitHostingInternalApiKey();
-  const internalHeaders = apiKey
-    ? buildGitHostingInternalHeaders({ apiKey })
-    : {};
-
-  const grantRes = await fetch(authUrl, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      accept: "application/json",
-      ...internalHeaders,
-    },
-    body: JSON.stringify({
-      userId: me.id,
-      userHandle: me.username,
-      repoId,
-      role: "OWNER",
-    }),
-    cache: "no-store",
-  });
-
-  if (!grantRes.ok) {
-    const text = await grantRes.text();
-    throw new Error(`auth grant error: ${grantRes.status}: ${text}`);
+  try {
+    await ghAuthFetchJson({
+      method: "POST",
+      path: "/grants",
+      body: {
+        userId: me.id,
+        userHandle: me.username,
+        repoId,
+        role: "OWNER",
+      },
+    });
+  } catch (err) {
+    throw new Error(`auth grant error: ${err instanceof Error ? err.message : String(err)}`);
   }
 
   revalidatePath("/git-hosting/repos");

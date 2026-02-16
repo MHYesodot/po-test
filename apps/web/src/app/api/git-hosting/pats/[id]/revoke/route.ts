@@ -3,16 +3,16 @@ import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { buildGitHostingInternalHeaders, getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
+import { ghAuthFetchJson, getGitHostingAuthBaseUrl } from "@/lib/gitHostingAuthClient";
 
 export const runtime = "nodejs";
 
 function getGhAuthBaseUrl() {
-  return process.env.GH_AUTH_BASE_URL ?? "http://localhost:7102";
+  return getGitHostingAuthBaseUrl();
 }
 
 function getInternalApiKey() {
-  return getGitHostingInternalApiKey();
+  return (process.env.GH_AUTH_INTERNAL_API_KEY ?? "").trim() || null;
 }
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
@@ -34,18 +34,15 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     return NextResponse.json({ error: "missing_config" }, { status: 500 });
   }
 
-  const url = new URL(`/pats/${encodeURIComponent(id)}/revoke`, getGhAuthBaseUrl());
-  let res: Response;
   try {
-    res = await fetch(url.toString(), {
+    const data = await ghAuthFetchJson({
+      req,
       method: "POST",
-      headers: {
-        accept: "application/json",
-        "content-type": "application/json",
-        ...buildGitHostingInternalHeaders({ apiKey, req, actorUserId: me.id }),
-      },
-      body: JSON.stringify({ userId: me.id, userHandle: me.username }),
+      path: `/pats/${encodeURIComponent(id)}/revoke`,
+      actorUserId: me.id,
+      body: { userId: me.id, userHandle: me.username },
     });
+    return NextResponse.json(data);
   } catch (err) {
     return NextResponse.json(
       {
@@ -55,16 +52,5 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       },
       { status: 502 },
     );
-  }
-
-  const text = await res.text();
-  if (!res.ok) {
-    return NextResponse.json({ error: "upstream_error", details: text }, { status: 502 });
-  }
-
-  try {
-    return NextResponse.json(JSON.parse(text));
-  } catch {
-    return NextResponse.json({ error: "upstream_invalid_json" }, { status: 502 });
   }
 }
