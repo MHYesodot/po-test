@@ -106,7 +106,7 @@
 
 ## איך לזהות 401 vs 403
 - **401**: חסר token / token לא תקין / token פג תוקף → Git יבקש סיסמה או ייכשל עם unauthorized.
-- **403**: token תקין אבל אין הרשאה (grants/role) או policy חסם.
+- **403**: token תקין אבל אין הרשאה (grants/role) או שהבקשה נדחתה ע"י כללי authorization.
 
 ## Runbook לפיתוח מקומי
 

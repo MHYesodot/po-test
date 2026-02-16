@@ -91,22 +91,7 @@ Create a third **Rate limiting rule**:
 
 Tip: keep this strict; legit Git clients should send `Authorization` once credentials are configured.
 
-## 5) Allowlist (optional)
-
-If you have trusted egress IPs (CI runners, office IPs), add an allowlist rule so they never hit edge rate limits.
-
-Create a **WAF custom rule** (or add an exception in the rate limiting rule UI):
-
-- Cloudflare Dashboard → your zone → **Security** → **WAF** → **Custom rules** → **Create rule**
-
-- Expression:
-  - `(ip.src in {203.0.113.10 203.0.113.11}) and http.request.uri.path contains "/git/"`
-- Action:
-  - Skip / Bypass (depending on Cloudflare UI)
-
-Keep the allowlist short.
-
-## 6) Verification
+## 5) Verification
 
 - Confirm `/git/*` still works without logging into the web UI:
   - `curl -i https://<host>/git/<owner>/<repo>.git/info/refs?service=git-upload-pack`
