@@ -73,7 +73,7 @@ Working ticket (legacy location): `git-hosting/docs/tickets/100_git_https_ga.md`
 
 ### Rate limiting / abuse
 - [x] Storage-level rate limit plugin
-- [x] Cloudflare edge rules for `/git/*` (Free plan: push rule in dashboard + cache bypass rule enabled)
+- [x] Cloudflare edge rules for `/git/*` (Free plan: push rule in dashboard + cache rule enabled: "Bypass cache")
 
 **Blockers/Notes**
 - E2E (real domain) passed end-to-end: clone + commit + push.

@@ -14,7 +14,7 @@ Optional (automation):
 
 - You can apply the rate limiting rules via API (instead of clicking in the dashboard): `scripts/cloudflare_apply_git_ratelimits.sh`.
 - Requires `CF_API_TOKEN` + `CF_ZONE_ID`.
-- You can also apply the cache bypass rule via API: `scripts/cloudflare_apply_git_cache_bypass.sh`.
+- You can also apply the cache rule ("Bypass cache") via API: `scripts/cloudflare_apply_git_cache_bypass.sh`.
 
 Plan note:
 
@@ -102,7 +102,7 @@ Tip: keep this strict; legit Git clients should send `Authorization` once creden
 
 ## Copy/paste (expressions)
 
-- Cache bypass: `http.request.uri.path contains "/git/"`
+- Cache rule ("Bypass cache"): `http.request.uri.path contains "/git/"`
 - Rate limit (reads): `http.request.uri.path contains "/git/" and (http.request.method eq "GET" or http.request.method eq "HEAD")`
 - Rate limit (writes): `http.request.method eq "POST" and http.request.uri.path contains "/git/" and http.request.uri.path contains "/git-receive-pack"`
 - Rate limit (missing auth): `http.request.uri.path contains "/git/" and len(http.request.headers["authorization"]) eq 0`
