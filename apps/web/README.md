@@ -19,6 +19,8 @@ One command from repo root:
 bash scripts/dev.sh
 ```
 
+Note: `apps/web` infra npm scripts (`infra:*`, `db:*`) are thin wrappers around the canonical repo scripts (see `scripts/web_infra.sh`).
+
 1) Install deps
 
 ```bash

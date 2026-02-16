@@ -407,7 +407,7 @@ if [[ -d "$ROOT_DIR/apps/realtime" ]]; then
 fi
 
 echo "Starting database (Docker)..." >&2
-npm run infra:up
+bash "$ROOT_DIR/scripts/web_infra.sh" up
 
 echo "Waiting for database health..." >&2
 for i in {1..30}; do
