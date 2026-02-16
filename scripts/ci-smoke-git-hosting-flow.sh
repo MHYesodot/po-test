@@ -34,17 +34,34 @@ load_dotenv_if_present() {
   fi
 }
 
+generate_ephemeral_secret() {
+  # 64 hex chars (~256-bit) from /dev/urandom; avoids extra deps like openssl.
+  od -An -N32 -tx1 /dev/urandom | tr -d ' \n'
+}
+
 if ! docker compose version >/dev/null 2>&1; then
   echo "ERROR: docker compose (v2) is required" >&2
   exit 1
 fi
 
-if [[ -z "${GH_AUTH_INTERNAL_API_KEY:-}" ]]; then
+if [[ -z "${GH_AUTH_INTERNAL_API_KEY:-}" || -z "${GH_AUTH_JWT_SECRET:-}" ]]; then
   load_dotenv_if_present
+fi
+
+if [[ -z "${CI:-}" ]] && [[ "${SMOKE_STRICT_SECRETS:-0}" != "1" ]]; then
+  echo "[flow-smoke] using ephemeral internal secrets for local run (set SMOKE_STRICT_SECRETS=1 to disable)" >&2
+  export GH_AUTH_INTERNAL_API_KEY GH_AUTH_JWT_SECRET
+  GH_AUTH_INTERNAL_API_KEY="$(generate_ephemeral_secret)"
+  GH_AUTH_JWT_SECRET="$(generate_ephemeral_secret)"
 fi
 
 if [[ -z "${GH_AUTH_INTERNAL_API_KEY:-}" ]]; then
   echo "ERROR: GH_AUTH_INTERNAL_API_KEY must be set" >&2
+  exit 1
+fi
+
+if [[ -z "${GH_AUTH_JWT_SECRET:-}" ]]; then
+  echo "ERROR: GH_AUTH_JWT_SECRET must be set" >&2
   exit 1
 fi
 
