@@ -21,13 +21,17 @@ const ALLOWLIST = new Set([
 const BAD_PATTERNS = [
   // Constructing gh-metadata URLs using the base URL getter.
   /\bnew URL\(\s*(['"`])\/(repos|events)([^'"`]*?)\1\s*,\s*getGitHostingMetadataBaseUrl\s*\(/g,
+  /\bnew URL\(\s*(['"`])\/healthz\1\s*,\s*getGitHostingMetadataBaseUrl\s*\(/g,
 
   // Common direct fetch pattern.
   /\bfetch\s*\(\s*new URL\(\s*(['"`])\/(repos|events)([^'"`]*?)\1\s*,\s*getGitHostingMetadataBaseUrl\s*\(/g,
+  /\bfetch\s*\(\s*new URL\(\s*(['"`])\/healthz\1\s*,\s*getGitHostingMetadataBaseUrl\s*\(/g,
 
   // Template string or concatenation based URL building.
   /\bfetch\s*\(\s*`[^`]*\$\{\s*getGitHostingMetadataBaseUrl\s*\(\s*\)\s*\}[^`]*\/(repos|events)\b/g,
   /\bfetch\s*\(\s*getGitHostingMetadataBaseUrl\s*\(\s*\)\s*\+\s*['"]\/(repos|events)\b/g,
+  /\bfetch\s*\(\s*`[^`]*\$\{\s*getGitHostingMetadataBaseUrl\s*\(\s*\)\s*\}[^`]*\/healthz\b/g,
+  /\bfetch\s*\(\s*getGitHostingMetadataBaseUrl\s*\(\s*\)\s*\+\s*['"]\/healthz\b/g,
 ];
 
 async function main() {

@@ -22,8 +22,14 @@ const BAD_PATTERNS = [
   /\bnew URL\(\s*(['"`])\/route\/([^'"`]*?)\1\s*,\s*getGitHostingRouterBaseUrl\s*\(/g,
   /\bfetch\s*\(\s*new URL\(\s*(['"`])\/route\/([^'"`]*?)\1\s*,\s*getGitHostingRouterBaseUrl\s*\(/g,
 
+  /\bnew URL\(\s*(['"`])\/healthz\1\s*,\s*getGitHostingRouterBaseUrl\s*\(/g,
+  /\bfetch\s*\(\s*new URL\(\s*(['"`])\/healthz\1\s*,\s*getGitHostingRouterBaseUrl\s*\(/g,
+
   /\bfetch\s*\(\s*`[^`]*\$\{\s*getGitHostingRouterBaseUrl\s*\(\s*\)\s*\}[^`]*\/route\/\b/g,
   /\bfetch\s*\(\s*getGitHostingRouterBaseUrl\s*\(\s*\)\s*\+\s*['"]\/route\/\b/g,
+
+  /\bfetch\s*\(\s*`[^`]*\$\{\s*getGitHostingRouterBaseUrl\s*\(\s*\)\s*\}[^`]*\/healthz\b/g,
+  /\bfetch\s*\(\s*getGitHostingRouterBaseUrl\s*\(\s*\)\s*\+\s*['"]\/healthz\b/g,
 ];
 
 async function main() {

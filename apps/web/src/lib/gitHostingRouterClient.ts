@@ -72,3 +72,13 @@ export async function ghRouterFetchJson<T = unknown>(opts: RouterFetchJsonOpts):
     throw e;
   }
 }
+
+export async function ghRouterFetchHealthz(opts?: { signal?: AbortSignal }): Promise<Response> {
+  const url = new URL("/healthz", getGitHostingRouterBaseUrl());
+  return await fetch(url, {
+    method: "GET",
+    headers: { accept: "application/json" },
+    cache: "no-store",
+    signal: opts?.signal,
+  });
+}

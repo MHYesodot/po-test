@@ -24,13 +24,23 @@ const BAD_PATTERNS = [
   /\bfetch\s*\(\s*new URL\(\s*(['"`])\/(grants|pats|audit)([^'"`]*?)\1\s*,\s*(getGhAuthBaseUrl|getGitHostingAuthBaseUrl)\s*\(/g,
   /\bnew URL\(\s*(['"`])\/(grants|pats|audit)([^'"`]*?)\1\s*,\s*(getGhAuthBaseUrl|getGitHostingAuthBaseUrl)\s*\(/g,
 
+  // Health checks should also be centralized.
+  /\bfetch\s*\(\s*new URL\(\s*(['"`])\/healthz\1\s*,\s*(getGhAuthBaseUrl|getGitHostingAuthBaseUrl)\s*\(/g,
+  /\bnew URL\(\s*(['"`])\/healthz\1\s*,\s*(getGhAuthBaseUrl|getGitHostingAuthBaseUrl)\s*\(/g,
+
   // Base URL via env directly
   /\bfetch\s*\(\s*new URL\(\s*(['"`])\/(grants|pats|audit)([^'"`]*?)\1\s*,\s*process\.env\.GH_AUTH_BASE_URL\b/g,
   /\bnew URL\(\s*(['"`])\/(grants|pats|audit)([^'"`]*?)\1\s*,\s*process\.env\.GH_AUTH_BASE_URL\b/g,
 
+  /\bfetch\s*\(\s*new URL\(\s*(['"`])\/healthz\1\s*,\s*process\.env\.GH_AUTH_BASE_URL\b/g,
+  /\bnew URL\(\s*(['"`])\/healthz\1\s*,\s*process\.env\.GH_AUTH_BASE_URL\b/g,
+
   // Template string or concatenation URL building
   /\bfetch\s*\(\s*`[^`]*\$\{\s*(getGhAuthBaseUrl|getGitHostingAuthBaseUrl)\s*\(\s*\)\s*\}[^`]*\/(grants|pats|audit)\b/g,
   /\bfetch\s*\(\s*(getGhAuthBaseUrl|getGitHostingAuthBaseUrl)\s*\(\s*\)\s*\+\s*['"]\/(grants|pats|audit)\b/g,
+
+  /\bfetch\s*\(\s*`[^`]*\$\{\s*(getGhAuthBaseUrl|getGitHostingAuthBaseUrl)\s*\(\s*\)\s*\}[^`]*\/healthz\b/g,
+  /\bfetch\s*\(\s*(getGhAuthBaseUrl|getGitHostingAuthBaseUrl)\s*\(\s*\)\s*\+\s*['"]\/healthz\b/g,
 ];
 
 async function main() {

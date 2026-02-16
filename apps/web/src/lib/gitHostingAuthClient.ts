@@ -137,3 +137,13 @@ export async function ghAuthFetchJson<T = unknown>(opts: GhAuthFetchJsonOpts): P
     throw e;
   }
 }
+
+export async function ghAuthFetchHealthz(opts?: { signal?: AbortSignal }): Promise<Response> {
+  const url = new URL("/healthz", getGitHostingAuthBaseUrl());
+  return await fetch(url, {
+    method: "GET",
+    headers: { accept: "application/json" },
+    cache: "no-store",
+    signal: opts?.signal,
+  });
+}
