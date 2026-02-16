@@ -10,7 +10,7 @@ export function createApiResponder(req: Request, methodOverride?: string) {
   const method = methodOverride ?? req.method;
 
   const service = "web";
-  const env = process.env.NODE_ENV === "production" ? "prod" : process.env.NODE_ENV === "test" ? "ci" : "dev";
+  const env = process.env.CI ? "ci" : process.env.NODE_ENV === "production" ? "prod" : "dev";
 
   const json = (payload: unknown, status = 200) => {
     logJson("info", "http.api", {
