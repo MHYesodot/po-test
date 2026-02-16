@@ -173,6 +173,7 @@ run_step_if_selected "repo:hygiene (CI-equivalent)" bash -lc '
   node ./scripts/metadata_internal_key_check.mjs
   node ./scripts/no_allowlists_guard.mjs
   node ./scripts/git_hosting_docs_governance_guard.mjs
+  node ./scripts/git_hosting_internal_header_trust_guard.mjs
 '
 
 # ------------------------
