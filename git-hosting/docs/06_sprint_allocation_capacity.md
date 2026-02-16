@@ -1,5 +1,8 @@
 # הקצאת ספרינטים + קיבולת — 8 Full‑Stack + 10 Data (ספרינט = שבועיים)
 
+Note: this document lives under `git-hosting/docs/**` as a legacy/working planning artifact. Platform-wide standards and contracts are authoritative under `docs/**`.
+See: `docs/architecture/docs_topology_migration_plan.md`.
+
 מטרה: להפוך את ה־backlog ל״בר־הרצה״ ע"י מיפוי workstreams, סדרי עדיפויות ותלויות.
 
 ## הנחות קיבולת

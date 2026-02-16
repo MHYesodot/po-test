@@ -1,5 +1,8 @@
 # PRD / אפיון מלא — GitHub/GitLab‑class Git Hosting בתוך Codeza
 
+Note: this document lives under `git-hosting/docs/**` as a legacy/working planning artifact. Platform-wide standards and contracts are authoritative under `docs/**`.
+See: `docs/architecture/docs_topology_migration_plan.md`.
+
 ## 0) תקציר מנהלים
 
 **מטרה**: להרחיב את Codeza לפלטפורמת פיתוח בסגנון GitHub/GitLab: אירוח Git מלא (HTTPS+SSH), ניהול ריפואים והרשאות, Pull Requests/Code Review, Issues, CI/CD, Webhooks/Integrations, Search, Audit/Compliance — תוך אינטגרציה מלאה לדומיין ולזהויות של Codeza.

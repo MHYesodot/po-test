@@ -1,5 +1,8 @@
 # טיקטים ברמת מימוש (Execution‑Level) — GitHub/GitLab‑class בתוך Codeza
 
+Note: this document lives under `git-hosting/docs/**` as a legacy/working planning artifact. Platform-wide standards and contracts are authoritative under `docs/**`.
+See: `docs/architecture/docs_topology_migration_plan.md`.
+
 מטרה: לפרק את כל האפיקים לטיקטים “מוכנים לביצוע” כמו צוות פרודקט+UI/UX בכירים — כולל:
 - **אילו נתיבים/מסכים** ב־Next.js
 - **אילו APIs** בין web↔services

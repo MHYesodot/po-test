@@ -1,5 +1,8 @@
 # Backlog (Jira-style) — GitHub/GitLab‑class בתוך Codeza
 
+Note: this document lives under `git-hosting/docs/**` as a legacy/working planning artifact. Platform-wide standards and contracts are authoritative under `docs/**`.
+See: `docs/architecture/docs_topology_migration_plan.md`.
+
 מוסכמה:
 - Key: `CZGIT-###`
 - Type: Epic/Story/Task/Bug
