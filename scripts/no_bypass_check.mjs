@@ -10,13 +10,28 @@ function gitLsFiles() {
 }
 
 function isTargetSourceFile(path) {
-  if (!path.startsWith('git-hosting/services/')) return false;
-  if (!path.includes('/src/')) return false;
-  return path.endsWith('.ts') || path.endsWith('.js') || path.endsWith('.mjs');
+  const isGitHostingServiceSrc = path.startsWith('git-hosting/services/') && path.includes('/src/');
+  const isWebSrc = path.startsWith('apps/web/src/');
+  if (!isGitHostingServiceSrc && !isWebSrc) return false;
+  return path.endsWith('.ts') || path.endsWith('.js') || path.endsWith('.mjs') || path.endsWith('.tsx');
 }
 
 const INTERNAL_USER_ID_LITERAL = 'x-internal-user-id';
 const TRUST_HELPER_TOKEN = 'parseInternalActorHeadersV1';
+
+function readsInternalUserIdHeader(content) {
+  // Gate should only apply when code *reads* the header from an incoming request.
+  // Outgoing header construction (e.g. setting x-internal-user-id for internal calls)
+  // is not a trust boundary and should not be forced to use the parsing helper.
+  const patterns = [
+    /\.headers\.get\(\s*['"]x-internal-user-id['"]\s*\)/g,
+    /\breq\.headers\s*\[\s*['"]x-internal-user-id['"]\s*\]/g,
+    /\brequest\.headers\s*\[\s*['"]x-internal-user-id['"]\s*\]/g,
+    /\bheaders\s*\[\s*['"]x-internal-user-id['"]\s*\]/g,
+  ];
+
+  return patterns.some((re) => re.test(content));
+}
 
 async function main() {
   const files = gitLsFiles().filter(isTargetSourceFile);
@@ -26,6 +41,8 @@ async function main() {
     const content = await fs.readFile(file, 'utf8');
 
     if (!content.includes(INTERNAL_USER_ID_LITERAL)) continue;
+
+    if (!readsInternalUserIdHeader(content)) continue;
 
     // Gate rule: any code that reads/mentions x-internal-user-id must use the
     // kernel helper to ensure internal actor headers are not trusted unless
