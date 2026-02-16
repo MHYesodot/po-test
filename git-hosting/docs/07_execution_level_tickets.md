@@ -54,7 +54,7 @@ See: `docs/architecture/docs_topology_migration_plan.md`.
 
 ### 1.1 Web (Next.js)
 - Git proxy: `apps/web/src/app/git/[...path]/route.ts`
-- Public routing exceptions: `apps/web/src/middleware.ts`
+- Public routing rules (public paths): `apps/web/src/middleware.ts`
 - Internal proxies:
   - PATs: `apps/web/src/app/api/git-hosting/pats/route.ts`
   - Revoke: `apps/web/src/app/api/git-hosting/pats/[id]/revoke/route.ts`
@@ -84,7 +84,7 @@ See: `docs/architecture/docs_topology_migration_plan.md`.
   - CI job שמריץ `git clone` + `git push` מול stack מקומי (`bash scripts/dev.sh --git-hosting-only`).
 
 ### CZGIT-101B — Git proxy header correctness + compatibility (FS)
-- **מה עושים**: להרחיב header allowlist/denylist לפי Git clients שונים.
+- **מה עושים**: להרחיב תמיכת headers (normalize + preserve required headers; strip hop-by-hop only) לפי Git clients שונים.
 - **איפה**: `apps/web/src/app/git/[...path]/route.ts`
 - **דרישות**:
   - להעביר `range` אם צריך fetches גדולים.

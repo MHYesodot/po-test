@@ -38,7 +38,7 @@
 
 ## CZGIT-105 — Proxy correctness (Next.js)
 
-### CZGIT-105-S1 (FS) — Harden header allowlist
+### CZGIT-105-S1 (FS) — Harden header forwarding rules
 - **Paths**: `apps/web/src/app/git/[...path]/route.ts`
 - **Changes**:
   - Forward `range` header if present

@@ -153,7 +153,7 @@ See: `docs/architecture/docs_topology_migration_plan.md`.
 ### 7.2 Threats עיקריים
 - Token leakage (logs, headers) → redaction + no echo.
 - Repo enumeration (private repos) → constant-time-ish responses + 404/401 policy.
-- SSRF ב־webhooks → allowlist/egress policy, DNS pinning.
+- SSRF ב־webhooks → deny-by-default egress policy (only approved destinations), DNS pinning.
 
 ---
 

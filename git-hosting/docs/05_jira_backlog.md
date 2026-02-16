@@ -254,7 +254,7 @@ See: `docs/architecture/docs_topology_migration_plan.md`.
 
 ### CZGIT-702 (P1, Task, SEC/OPS) — Webhook SSRF protections
 - **Deps**: CZGIT-701
-- **AC**: block private IP ranges; DNS pinning; allowlist option.
+- **AC**: block private IP ranges; DNS pinning; deny-by-default egress controls (approved destinations only).
 
 ### CZGIT-703 (P1, Task, DATA) — Webhook delivery analytics
 - **Deps**: CZGIT-701
