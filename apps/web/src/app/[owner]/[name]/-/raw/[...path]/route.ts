@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getGitHostingBrowseBaseUrl } from "@/lib/gitHosting";
+import { buildGitHostingInternalHeaders, getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
 
 export const runtime = "nodejs";
 
@@ -73,10 +74,12 @@ export async function GET(
 
   const headers = filterRequestHeaders(req.headers);
   headers.set("accept", headers.get("accept") ?? "application/octet-stream");
-  if (me?.id) {
-    headers.set("x-internal-user-id", me.id);
-    const internalApiKey = (process.env.GH_AUTH_INTERNAL_API_KEY ?? "").trim();
-    if (internalApiKey) headers.set("x-internal-api-key", internalApiKey);
+  const internalApiKey = getGitHostingInternalApiKey();
+  if (me?.id && internalApiKey) {
+    const internalHeaders = buildGitHostingInternalHeaders({ apiKey: internalApiKey, req, internalUserId: me.id });
+    for (const [k, v] of Object.entries(internalHeaders)) {
+      headers.set(k, v);
+    }
   }
 
   const resp = await fetch(upstream, {

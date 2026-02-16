@@ -6,13 +6,14 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { RepoMembersPanel } from "@/components/RepoMembersPanel";
 import { getGitHostingMetadataBaseUrl, type GhRepo } from "@/lib/gitHosting";
+import { buildGitHostingInternalHeaders, getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
 
 function getGhAuthBaseUrl() {
   return process.env.GH_AUTH_BASE_URL ?? "http://localhost:7102";
 }
 
 function getInternalApiKey() {
-  return process.env.GH_AUTH_INTERNAL_API_KEY ?? null;
+  return getGitHostingInternalApiKey();
 }
 
 async function getRepo(repoId: string): Promise<GhRepo | null> {
@@ -40,7 +41,7 @@ async function canManageMembers(meId: string, repo: GhRepo): Promise<boolean> {
       method: "GET",
       headers: {
         accept: "application/json",
-        "x-internal-api-key": apiKey,
+        ...buildGitHostingInternalHeaders({ apiKey }),
       },
       cache: "no-store",
     });

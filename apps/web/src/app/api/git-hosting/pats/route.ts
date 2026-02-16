@@ -1,6 +1,7 @@
 import { createApiResponder } from "@/lib/observability/http";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { buildGitHostingInternalHeaders, getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
 import { getServerSession } from "next-auth";
 import { z } from "zod";
 
@@ -9,7 +10,7 @@ function getGhAuthBaseUrl() {
   return process.env.GH_AUTH_BASE_URL ?? "http://localhost:7102";
 }
 function getInternalApiKey() {
-  return process.env.GH_AUTH_INTERNAL_API_KEY ?? null;
+  return getGitHostingInternalApiKey();
 }
 const createBodySchema = z.object({
   name: z.string().min(1).max(100).optional(),
@@ -41,8 +42,7 @@ export async function GET(req: Request) {
       method: "GET",
       headers: {
         accept: "application/json",
-        "x-internal-api-key": apiKey,
-        "x-internal-actor-user-id": me.id,
+        ...buildGitHostingInternalHeaders({ apiKey, req, actorUserId: me.id }),
       },
       cache: "no-store",
     });
@@ -105,8 +105,7 @@ export async function POST(req: Request) {
       headers: {
         accept: "application/json",
         "content-type": "application/json",
-        "x-internal-api-key": apiKey,
-        "x-internal-actor-user-id": me.id,
+        ...buildGitHostingInternalHeaders({ apiKey, req, actorUserId: me.id }),
       },
       body: JSON.stringify(upstreamBody),
     });

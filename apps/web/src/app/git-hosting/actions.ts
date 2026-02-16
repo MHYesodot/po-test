@@ -7,13 +7,10 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getGitHostingMetadataBaseUrl, repoVisibilitySchema } from "@/lib/gitHosting";
+import { buildGitHostingInternalHeaders, getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
 
 function getGhAuthBaseUrl() {
   return process.env.GH_AUTH_BASE_URL ?? "http://localhost:7102";
-}
-
-function getGhAuthInternalApiKey() {
-  return process.env.GH_AUTH_INTERNAL_API_KEY ?? null;
 }
 
 function normalizeRepoName(value: string) {
@@ -77,14 +74,17 @@ export async function createGitHostingRepo(formData: FormData) {
   // Ensure the repo owner has an explicit grant for Git operations.
   // This makes pushes work even if the /authorize owner fallback can't reach metadata.
   const authUrl = new URL("/grants", getGhAuthBaseUrl());
-  const apiKey = getGhAuthInternalApiKey();
+  const apiKey = getGitHostingInternalApiKey();
+  const internalHeaders = apiKey
+    ? buildGitHostingInternalHeaders({ apiKey })
+    : {};
 
   const grantRes = await fetch(authUrl, {
     method: "POST",
     headers: {
       "content-type": "application/json",
       accept: "application/json",
-      ...(apiKey ? { "x-internal-api-key": apiKey } : {}),
+      ...internalHeaders,
     },
     body: JSON.stringify({
       userId: me.id,

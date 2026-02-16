@@ -4,6 +4,7 @@ import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { createApiResponder } from "@/lib/observability/http";
+import { buildGitHostingInternalHeaders, getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
 
 export const runtime = "nodejs";
 
@@ -12,7 +13,7 @@ function getGhAuthBaseUrl() {
 }
 
 function getInternalApiKey() {
-  return (process.env.GH_AUTH_INTERNAL_API_KEY ?? "").trim();
+  return getGitHostingInternalApiKey() ?? "";
 }
 
 const listQuerySchema = z.object({
@@ -59,8 +60,7 @@ export async function GET(req: Request) {
         method: "GET",
         headers: {
           accept: "application/json",
-          "x-internal-api-key": apiKey,
-          "x-internal-actor-user-id": me.id,
+          ...buildGitHostingInternalHeaders({ apiKey, req, actorUserId: me.id }),
         },
       });
     } catch (err) {
@@ -119,8 +119,7 @@ export async function POST(req: Request) {
         method: "POST",
         headers: {
           accept: "application/json",
-          "x-internal-api-key": apiKey,
-          "x-internal-actor-user-id": me.id,
+          ...buildGitHostingInternalHeaders({ apiKey, req, actorUserId: me.id }),
           "content-type": "application/json",
         },
         body: JSON.stringify(bodyWithActor),
@@ -177,8 +176,7 @@ export async function DELETE(req: Request) {
         method: "DELETE",
         headers: {
           accept: "application/json",
-          "x-internal-api-key": apiKey,
-          "x-internal-actor-user-id": me.id,
+          ...buildGitHostingInternalHeaders({ apiKey, req, actorUserId: me.id }),
         },
       });
     } catch (err) {

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getGitHostingMetadataBaseUrl, type GhRepo } from "@/lib/gitHosting";
+import { buildGitHostingInternalHeaders, getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
 
 export const runtime = "nodejs";
 
@@ -13,7 +14,7 @@ function getGhAuthBaseUrl() {
 }
 
 function getGhAuthInternalApiKey() {
-  return (process.env.GH_AUTH_INTERNAL_API_KEY ?? "").trim() || null;
+  return getGitHostingInternalApiKey();
 }
 
 function getStorageBaseUrl() {
@@ -131,7 +132,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         headers: {
           "content-type": "application/json",
           accept: "application/json",
-          "x-internal-api-key": internalApiKey,
+          ...buildGitHostingInternalHeaders({ apiKey: internalApiKey, req, actorUserId: me.id }),
         },
         body: JSON.stringify({
           userId: target.id,
@@ -156,7 +157,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
       await fetch(del.toString(), {
         method: "DELETE",
-        headers: { accept: "application/json", "x-internal-api-key": internalApiKey },
+        headers: { accept: "application/json", ...buildGitHostingInternalHeaders({ apiKey: internalApiKey, req, actorUserId: me.id }) },
         cache: "no-store",
       });
     } catch {

@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getGitHostingMetadataBaseUrl, getGitHostingRouterBaseUrl, type GhRepo, type GhRoute } from "@/lib/gitHosting";
+import { buildGitHostingInternalHeaders, getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
 import { GitAccessTokenBox } from "@/components/GitAccessTokenBox";
 import { CopyToClipboardButton } from "@/components/CopyToClipboardButton";
 
@@ -14,7 +15,7 @@ function getGhAuthBaseUrl() {
 }
 
 function getGhAuthInternalApiKey() {
-  return process.env.GH_AUTH_INTERNAL_API_KEY ?? null;
+  return getGitHostingInternalApiKey();
 }
 
 async function getPublicOriginFromRequest(): Promise<string | null> {
@@ -105,12 +106,13 @@ export default async function GitHostingRepoDetailsPage({ params }: { params: Pr
   // This supports repos created before we added the grant-upsert step.
   try {
     const apiKey = getGhAuthInternalApiKey();
+    const internalHeaders = apiKey ? buildGitHostingInternalHeaders({ apiKey }) : {};
     const res = await fetch(new URL("/grants", getGhAuthBaseUrl()), {
       method: "POST",
       headers: {
         "content-type": "application/json",
         accept: "application/json",
-        ...(apiKey ? { "x-internal-api-key": apiKey } : {}),
+        ...internalHeaders,
       },
       body: JSON.stringify({
         userId: me.id,

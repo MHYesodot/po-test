@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { buildGitHostingInternalHeaders, getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
 
 export const runtime = "nodejs";
 
@@ -11,10 +12,10 @@ function getGhAuthBaseUrl() {
 }
 
 function getInternalApiKey() {
-  return process.env.GH_AUTH_INTERNAL_API_KEY ?? null;
+  return getGitHostingInternalApiKey();
 }
 
-export async function POST(_: Request, ctx: { params: Promise<{ id: string }> }) {
+export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
 
   const session = await getServerSession(authOptions);
@@ -41,8 +42,7 @@ export async function POST(_: Request, ctx: { params: Promise<{ id: string }> })
       headers: {
         accept: "application/json",
         "content-type": "application/json",
-        "x-internal-api-key": apiKey,
-        "x-internal-actor-user-id": me.id,
+        ...buildGitHostingInternalHeaders({ apiKey, req, actorUserId: me.id }),
       },
       body: JSON.stringify({ userId: me.id, userHandle: me.username }),
     });

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { getGitHostingBrowseBaseUrl } from "@/lib/gitHosting";
+import { buildGitHostingInternalHeaders, getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
 
 export const commitItemSchema = z.object({
   oid: z.string(),
@@ -149,23 +150,21 @@ async function fetchJson(input: URL, init: RequestInit): Promise<unknown> {
   return res.json();
 }
 
-function getInternalApiKey(): string | null {
-  const k = (process.env.GH_AUTH_INTERNAL_API_KEY ?? '').trim();
-  return k || null;
-}
-
 export async function browseLookupByName(opts: { owner: string; name: string; internalUserId?: string | null }) {
   const baseUrl = getGitHostingBrowseBaseUrl();
   const url = new URL(`/by-name/${encodeURIComponent(opts.owner)}/${encodeURIComponent(opts.name)}`, baseUrl);
 
-  const internalApiKey = getInternalApiKey();
+  const internalApiKey = getGitHostingInternalApiKey();
+  const internalHeaders = opts.internalUserId && internalApiKey ? buildGitHostingInternalHeaders({
+    apiKey: internalApiKey,
+    internalUserId: opts.internalUserId,
+  }) : {};
 
   const data = await fetchJson(url, {
     method: "GET",
     headers: {
       accept: "application/json",
-      ...(opts.internalUserId ? { "x-internal-user-id": opts.internalUserId } : {}),
-      ...(opts.internalUserId && internalApiKey ? { "x-internal-api-key": internalApiKey } : {}),
+      ...internalHeaders,
     },
   });
 
@@ -186,14 +185,17 @@ export async function browseTree(opts: {
   if (opts.path) url.searchParams.set("path", opts.path);
   if (opts.withLastCommit === false) url.searchParams.set("withLastCommit", "0");
 
-  const internalApiKey = getInternalApiKey();
+  const internalApiKey = getGitHostingInternalApiKey();
+  const internalHeaders = opts.internalUserId && internalApiKey ? buildGitHostingInternalHeaders({
+    apiKey: internalApiKey,
+    internalUserId: opts.internalUserId,
+  }) : {};
 
   const data = await fetchJson(url, {
     method: "GET",
     headers: {
       accept: "application/json",
-      ...(opts.internalUserId ? { "x-internal-user-id": opts.internalUserId } : {}),
-      ...(opts.internalUserId && internalApiKey ? { "x-internal-api-key": internalApiKey } : {}),
+      ...internalHeaders,
     },
   });
 
@@ -206,14 +208,17 @@ export async function browseBlob(opts: { owner: string; name: string; ref?: stri
   if (opts.ref) url.searchParams.set("ref", opts.ref);
   url.searchParams.set("path", opts.path);
 
-  const internalApiKey = getInternalApiKey();
+  const internalApiKey = getGitHostingInternalApiKey();
+  const internalHeaders = opts.internalUserId && internalApiKey ? buildGitHostingInternalHeaders({
+    apiKey: internalApiKey,
+    internalUserId: opts.internalUserId,
+  }) : {};
 
   const data = await fetchJson(url, {
     method: "GET",
     headers: {
       accept: "application/json",
-      ...(opts.internalUserId ? { "x-internal-user-id": opts.internalUserId } : {}),
-      ...(opts.internalUserId && internalApiKey ? { "x-internal-api-key": internalApiKey } : {}),
+      ...internalHeaders,
     },
   });
 
@@ -226,14 +231,17 @@ export async function browseBranches(opts: { owner: string; name: string; limit?
   if (opts.limit) url.searchParams.set("limit", String(opts.limit));
   if (opts.cursor) url.searchParams.set("cursor", opts.cursor);
 
-  const internalApiKey = getInternalApiKey();
+  const internalApiKey = getGitHostingInternalApiKey();
+  const internalHeaders = opts.internalUserId && internalApiKey ? buildGitHostingInternalHeaders({
+    apiKey: internalApiKey,
+    internalUserId: opts.internalUserId,
+  }) : {};
 
   const data = await fetchJson(url, {
     method: "GET",
     headers: {
       accept: "application/json",
-      ...(opts.internalUserId ? { "x-internal-user-id": opts.internalUserId } : {}),
-      ...(opts.internalUserId && internalApiKey ? { "x-internal-api-key": internalApiKey } : {}),
+      ...internalHeaders,
     },
   });
 
@@ -246,14 +254,17 @@ export async function browseTags(opts: { owner: string; name: string; limit?: nu
   if (opts.limit) url.searchParams.set("limit", String(opts.limit));
   if (opts.cursor) url.searchParams.set("cursor", opts.cursor);
 
-  const internalApiKey = getInternalApiKey();
+  const internalApiKey = getGitHostingInternalApiKey();
+  const internalHeaders = opts.internalUserId && internalApiKey ? buildGitHostingInternalHeaders({
+    apiKey: internalApiKey,
+    internalUserId: opts.internalUserId,
+  }) : {};
 
   const data = await fetchJson(url, {
     method: "GET",
     headers: {
       accept: "application/json",
-      ...(opts.internalUserId ? { "x-internal-user-id": opts.internalUserId } : {}),
-      ...(opts.internalUserId && internalApiKey ? { "x-internal-api-key": internalApiKey } : {}),
+      ...internalHeaders,
     },
   });
 
@@ -276,14 +287,17 @@ export async function browseCommits(opts: {
   if (opts.limit) url.searchParams.set("limit", String(opts.limit));
   if (opts.cursor) url.searchParams.set("cursor", opts.cursor);
 
-  const internalApiKey = getInternalApiKey();
+  const internalApiKey = getGitHostingInternalApiKey();
+  const internalHeaders = opts.internalUserId && internalApiKey ? buildGitHostingInternalHeaders({
+    apiKey: internalApiKey,
+    internalUserId: opts.internalUserId,
+  }) : {};
 
   const data = await fetchJson(url, {
     method: "GET",
     headers: {
       accept: "application/json",
-      ...(opts.internalUserId ? { "x-internal-user-id": opts.internalUserId } : {}),
-      ...(opts.internalUserId && internalApiKey ? { "x-internal-api-key": internalApiKey } : {}),
+      ...internalHeaders,
     },
   });
 
@@ -295,14 +309,17 @@ export async function browseCommit(opts: { owner: string; name: string; oid: str
   const url = new URL(`/by-name/${encodeURIComponent(opts.owner)}/${encodeURIComponent(opts.name)}/commit`, baseUrl);
   url.searchParams.set("oid", opts.oid);
 
-  const internalApiKey = getInternalApiKey();
+  const internalApiKey = getGitHostingInternalApiKey();
+  const internalHeaders = opts.internalUserId && internalApiKey ? buildGitHostingInternalHeaders({
+    apiKey: internalApiKey,
+    internalUserId: opts.internalUserId,
+  }) : {};
 
   const data = await fetchJson(url, {
     method: "GET",
     headers: {
       accept: "application/json",
-      ...(opts.internalUserId ? { "x-internal-user-id": opts.internalUserId } : {}),
-      ...(opts.internalUserId && internalApiKey ? { "x-internal-api-key": internalApiKey } : {}),
+      ...internalHeaders,
     },
   });
 
@@ -314,14 +331,17 @@ export async function browseCommitDiff(opts: { owner: string; name: string; oid:
   const url = new URL(`/by-name/${encodeURIComponent(opts.owner)}/${encodeURIComponent(opts.name)}/commit-diff`, baseUrl);
   url.searchParams.set("oid", opts.oid);
 
-  const internalApiKey = getInternalApiKey();
+  const internalApiKey = getGitHostingInternalApiKey();
+  const internalHeaders = opts.internalUserId && internalApiKey ? buildGitHostingInternalHeaders({
+    apiKey: internalApiKey,
+    internalUserId: opts.internalUserId,
+  }) : {};
 
   const data = await fetchJson(url, {
     method: "GET",
     headers: {
       accept: "application/json",
-      ...(opts.internalUserId ? { "x-internal-user-id": opts.internalUserId } : {}),
-      ...(opts.internalUserId && internalApiKey ? { "x-internal-api-key": internalApiKey } : {}),
+      ...internalHeaders,
     },
   });
 

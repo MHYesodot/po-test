@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getGitHostingMetadataBaseUrl, type GhRepo } from "@/lib/gitHosting";
+import { buildGitHostingInternalHeaders, getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
 
 export const runtime = "nodejs";
 
@@ -12,7 +13,7 @@ function getGhAuthBaseUrl() {
 }
 
 function getInternalApiKey() {
-  return process.env.GH_AUTH_INTERNAL_API_KEY ?? null;
+  return getGitHostingInternalApiKey();
 }
 
 async function fetchRepo(repoId: string): Promise<GhRepo | null> {
@@ -26,7 +27,7 @@ async function fetchRepo(repoId: string): Promise<GhRepo | null> {
   return data.repo ?? null;
 }
 
-async function userHasAnyGrant(userId: string, repoId: string): Promise<boolean> {
+async function userHasAnyGrant(req: Request, userId: string, repoId: string): Promise<boolean> {
   const apiKey = getInternalApiKey();
   if (!apiKey) return false;
 
@@ -38,7 +39,7 @@ async function userHasAnyGrant(userId: string, repoId: string): Promise<boolean>
       method: "GET",
       headers: {
         accept: "application/json",
-        "x-internal-api-key": apiKey,
+        ...buildGitHostingInternalHeaders({ apiKey, req }),
       },
       cache: "no-store",
     });
@@ -56,7 +57,7 @@ async function userHasAnyGrant(userId: string, repoId: string): Promise<boolean>
 }
 
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
@@ -77,7 +78,7 @@ export async function GET(
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
 
-  const allowed = repo.ownerId === me.id || (await userHasAnyGrant(me.id, repo.id));
+  const allowed = repo.ownerId === me.id || (await userHasAnyGrant(req, me.id, repo.id));
   if (!allowed) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
