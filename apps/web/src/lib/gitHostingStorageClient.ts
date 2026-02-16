@@ -13,6 +13,16 @@ type StorageFetchJsonOpts = {
   accept?: string;
 };
 
+type StorageFetchOpts = {
+  method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+  path: string;
+  search?: string;
+  headers?: HeadersInit;
+  body?: BodyInit | null;
+  /** Used for streaming request bodies in Node fetch. */
+  duplex?: "half";
+};
+
 function applySearchParams(url: URL, params: StorageFetchJsonOpts["searchParams"]) {
   if (!params) return;
   for (const [k, v] of Object.entries(params)) {
@@ -78,6 +88,39 @@ export async function ghStorageFetchJson<T = unknown>(opts: StorageFetchJsonOpts
     e.status = res.status;
     e.body = text;
     e.url = url.toString();
+    throw e;
+  }
+}
+
+/**
+ * Streaming-safe gh-storage fetch wrapper.
+ *
+ * Use this when you need the raw Response body (e.g. git smart-http proxy).
+ * For JSON internal endpoints, prefer ghStorageFetchJson.
+ */
+export async function ghStorageFetch(opts: StorageFetchOpts): Promise<Response> {
+  const url = new URL(opts.path, getGitHostingStorageBaseUrl());
+  if (opts.search !== undefined) url.search = opts.search;
+
+  const init: RequestInit = {
+    method: opts.method,
+    headers: opts.headers,
+    body: opts.body,
+    cache: "no-store",
+  };
+
+  if (opts.duplex) {
+    // Node fetch streaming requirement.
+    (init as unknown as { duplex?: "half" }).duplex = opts.duplex;
+  }
+
+  try {
+    return await fetch(url, init);
+  } catch (err) {
+    const e = new Error(
+      `upstream_unreachable:${url.toString()}:${err instanceof Error ? err.message : String(err)}`,
+    ) as Error & { cause?: unknown };
+    e.cause = err;
     throw e;
   }
 }

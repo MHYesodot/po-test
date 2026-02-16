@@ -16,9 +16,6 @@ function isWebSourceFile(path) {
 
 const ALLOWLIST = new Set([
   'apps/web/src/lib/gitHostingStorageClient.ts',
-
-  // Streaming smart-http proxy intentionally manages headers itself.
-  'apps/web/src/app/git/[...path]/route.ts',
 ]);
 
 const BAD_PATTERNS = [
