@@ -122,6 +122,25 @@ Local command:
 Additional policy:
 - Guard scripts must be exception-free (no expandable allowlists). Enforcement: `scripts/no_allowlists_guard.mjs`.
 
+### 3.10 Local CI equivalence (developer-run)
+
+When GitLab shared runner compute minutes are exhausted or CI is temporarily unavailable, developers must still be able to produce CI-equivalent evidence locally.
+
+Canonical local entrypoint:
+
+- `./scripts/ci-local.sh`
+
+Fast subset support:
+
+- List steps: `./scripts/ci-local.sh --list`
+- Run a single step: `./scripts/ci-local.sh --only 'web:lint_typecheck_build'`
+- Run from a step onward: `./scripts/ci-local.sh --from 'dev-stack:smoke'`
+
+Notes:
+
+- Default behavior runs the full suite (platform baseline).
+- Local runs should be treated as evidence when server-side pipelines cannot execute.
+
 ## 4) Contract validation (kernel gates)
 
 These are “do not regress” checks.

@@ -52,6 +52,23 @@ Exact wording varies by GitLab version/tier; the goal is:
 - **Pipelines don’t run**: verify `.gitlab-ci.yml` `workflow:rules` allow MR pipelines.
 - **Jobs are skipped unexpectedly**: confirm `rules:changes` matches the edited paths.
 
+## When CI cannot run (e.g. shared runner minutes exhausted)
+
+Problem: GitLab may show an MR pipeline as failed/unverified even if no job actually executed.
+
+Preferred outcome:
+
+- Keep branch protection strict (require green pipelines), and attach a self-hosted runner so pipelines can execute without relying on shared runner minutes.
+
+Temporary outcome (if you intentionally allow merging without a green pipeline):
+
+- Treat the repository's local CI harness as required evidence.
+- Require a passing run of `./scripts/ci-local.sh` (or a documented subset) and leave a short MR comment summarizing results.
+
+Reference:
+
+- CI baseline gates: [docs/roadmap/ci_baseline_gates.md](../roadmap/ci_baseline_gates.md)
+
 ## Rollback
 
 - Temporarily relax protections (Maintainers only) if an emergency hotfix is required.
