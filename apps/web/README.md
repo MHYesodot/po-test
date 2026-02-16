@@ -19,6 +19,8 @@ One command from repo root:
 bash scripts/dev.sh
 ```
 
+Note: `apps/web` infra npm scripts (`infra:*`, `db:*`) are thin wrappers around the canonical repo scripts (see `scripts/web_infra.sh`).
+
 1) Install deps
 
 ```bash
@@ -77,7 +79,14 @@ Optional Web Push (device notifications):
 ```bash
 cd apps/web
 npm run infra:up
-npx prisma migrate dev
+npx prisma migrate deploy
+```
+
+If you changed `schema.prisma` and need to create a new migration:
+
+```bash
+cd apps/web
+npx prisma migrate dev --name <migration_name>
 ```
 
 Or one command:

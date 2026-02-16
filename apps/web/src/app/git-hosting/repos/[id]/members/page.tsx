@@ -5,25 +5,25 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { RepoMembersPanel } from "@/components/RepoMembersPanel";
-import { getGitHostingMetadataBaseUrl, type GhRepo } from "@/lib/gitHosting";
-
-function getGhAuthBaseUrl() {
-  return process.env.GH_AUTH_BASE_URL ?? "http://localhost:7102";
-}
+import { type GhRepo } from "@/lib/gitHosting";
+import { getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
+import { ghAuthFetchJson } from "@/lib/gitHostingAuthClient";
+import { ghMetadataFetchJson } from "@/lib/gitHostingMetadataClient";
 
 function getInternalApiKey() {
-  return process.env.GH_AUTH_INTERNAL_API_KEY ?? null;
+  return getGitHostingInternalApiKey();
 }
 
 async function getRepo(repoId: string): Promise<GhRepo | null> {
-  const baseUrl = getGitHostingMetadataBaseUrl();
-  const res = await fetch(new URL(`/repos/${encodeURIComponent(repoId)}`, baseUrl), {
-    headers: { accept: "application/json" },
-    cache: "no-store",
-  });
-  if (!res.ok) return null;
-  const data = (await res.json()) as { repo: GhRepo };
-  return data.repo ?? null;
+  try {
+    const data = await ghMetadataFetchJson<{ repo: GhRepo }>({
+      method: "GET",
+      path: `/repos/${encodeURIComponent(repoId)}`,
+    });
+    return data.repo ?? null;
+  } catch {
+    return null;
+  }
 }
 
 async function canManageMembers(meId: string, repo: GhRepo): Promise<boolean> {
@@ -33,19 +33,13 @@ async function canManageMembers(meId: string, repo: GhRepo): Promise<boolean> {
   if (!apiKey) return false;
 
   try {
-    const upstream = new URL("/grants", getGhAuthBaseUrl());
-    upstream.searchParams.set("repoId", repo.id);
-
-    const res = await fetch(upstream.toString(), {
+    const data = await ghAuthFetchJson<{ grants?: Array<{ userId: string; role: string }> }>({
       method: "GET",
-      headers: {
-        accept: "application/json",
-        "x-internal-api-key": apiKey,
+      path: "/grants",
+      searchParams: {
+        repoId: repo.id,
       },
-      cache: "no-store",
     });
-    if (!res.ok) return false;
-    const data = (await res.json()) as { grants?: Array<{ userId: string; role: string }> };
     const grants = Array.isArray(data.grants) ? data.grants : [];
     const mine = grants.find((g) => g.userId === meId);
     return Boolean(mine && (mine.role === "OWNER" || mine.role === "ADMIN"));

@@ -1,6 +1,7 @@
 import 'dotenv/config';
 
 import { connect } from 'nats';
+import { assertEventEnvelopeV1 } from '@po/kernel';
 
 import { loadEnv } from './env.js';
 import { createPrisma } from './db.js';
@@ -45,16 +46,32 @@ async function main() {
             }
           })();
 
+          const artifactType = evt.aggregateType ?? 'unknown';
+          const artifactId = evt.aggregateId ?? evt.id;
+
           const envelope = {
-            id: evt.id,
+            event_id: evt.id,
             type: evt.topic,
             version: evt.version,
-            occurredAt: evt.occurredAt.toISOString(),
-            aggregate: evt.aggregateType && evt.aggregateId ? { type: evt.aggregateType, id: evt.aggregateId } : null,
-            traceId: evt.traceId,
-            data
+            occurred_at: evt.occurredAt.toISOString(),
+            recorded_at: evt.createdAt.toISOString(),
+            principal_id: evt.principalId,
+            org_id: evt.orgId,
+            workspace_id: evt.workspaceId,
+            artifact_ref: { type: artifactType, id: artifactId },
+            correlation_id: evt.correlationId,
+            causation_id: evt.causationId,
+            payload: {
+              schema: evt.payloadSchema || `${evt.topic}.v${evt.version}`,
+              data
+            },
+            metadata: {
+              idempotency_key: evt.idempotencyKey ?? null,
+              trace_id: evt.traceId ?? null
+            }
           };
 
+          assertEventEnvelopeV1(envelope);
           nc.publish(evt.topic, JSON.stringify(envelope));
 
           await prisma.outboxEvent.update({

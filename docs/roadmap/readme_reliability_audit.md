@@ -23,6 +23,24 @@ Scores: 1 (low) → 5 (high)
 - Current docs are architecturally honest but operationally incomplete.
 - Biggest doc risk is topology/ownership: platform plans historically live inside git-hosting docs.
 
+## Recent quickstart reliability fixes (implemented)
+
+- Web DB port alignment: ensure new clones default to Postgres on `localhost:5433` (to avoid collisions with local Postgres on `:5432`).
+  - Evidence: [apps/web/.env.example](../../apps/web/.env.example)
+- Realtime startup reliability: avoid container-side `npm install` during `docker compose up` (was crashing) and install realtime deps on the host during `scripts/dev.sh`.
+  - Evidence: [docker-compose.yml](../../docker-compose.yml), [scripts/dev.sh](../../scripts/dev.sh)
+
+- Next.js dev stability: avoid missing `vendor-chunks/*` server modules in dev (observed with Neo4j driver) by disabling server-side chunk splitting in dev and externalizing Neo4j packages.
+  - Evidence: [apps/web/next.config.ts](../../apps/web/next.config.ts)
+
+- TypeScript production-only config: keep `.next/*` generated artifacts out of the TypeScript program (prevents “file not found” after cleaning `.next`).
+  - Evidence: [apps/web/tsconfig.json](../../apps/web/tsconfig.json)
+
+- Git-hosting CI smoke reliability: avoid fixed host port collisions and make the smoke gate safe for concurrent CI jobs.
+  - Evidence: [docker-compose.git-hosting.ci-smoke.yml](../../docker-compose.git-hosting.ci-smoke.yml)
+  - Evidence: [scripts/ci-smoke-git-hosting.sh](../../scripts/ci-smoke-git-hosting.sh)
+  - Evidence: [GitLab CI baseline pipeline](../../.gitlab-ci.yml)
+
 ---
 
 ## “Guaranteed Working Quickstart” spec
@@ -58,6 +76,7 @@ If prerequisites are satisfied, running the quickstart must produce:
 - Docker not running
 - Missing env vars
 - Prisma migration failures
+- Realtime health not reachable (service crashed before binding port)
 
 ---
 

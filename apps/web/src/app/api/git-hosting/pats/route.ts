@@ -1,20 +1,18 @@
-import { NextResponse } from "next/server";
+import { createApiResponder } from "@/lib/observability/http";
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { ghAuthFetchJson, getGitHostingAuthBaseUrl } from "@/lib/gitHostingAuthClient";
+import { getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
 import { getServerSession } from "next-auth";
 import { z } from "zod";
 
-import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-
 export const runtime = "nodejs";
-
 function getGhAuthBaseUrl() {
-  return process.env.GH_AUTH_BASE_URL ?? "http://localhost:7102";
+  return getGitHostingAuthBaseUrl();
 }
-
 function getInternalApiKey() {
-  return process.env.GH_AUTH_INTERNAL_API_KEY ?? null;
+  return getGitHostingInternalApiKey();
 }
-
 const createBodySchema = z.object({
   name: z.string().min(1).max(100).optional(),
   scopes: z.array(z.enum(["REPO_READ", "REPO_WRITE", "REPO_ADMIN"]))
@@ -22,88 +20,58 @@ const createBodySchema = z.object({
     .optional(),
   expiresAt: z.string().datetime().optional(),
 });
-
 type CreateBody = z.infer<typeof createBodySchema>;
 
-export async function GET() {
+export async function GET(req: Request) {
+  const api = createApiResponder(req, "GET");
   const session = await getServerSession(authOptions);
   const email = session?.user?.email;
-  if (!email) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  }
+  if (!email) return api.json({ error: "unauthorized" }, 401);
 
   const me = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-  if (!me) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  }
+  if (!me) return api.json({ error: "unauthorized" }, 401);
 
   const apiKey = getInternalApiKey();
-  if (!apiKey) {
-    return NextResponse.json({ error: "missing_config" }, { status: 500 });
-  }
+  if (!apiKey) return api.json({ error: "missing_config" }, 500);
 
-  const url = new URL("/pats", getGhAuthBaseUrl());
-  url.searchParams.set("userId", me.id);
-
-  let res: Response;
   try {
-    res = await fetch(url.toString(), {
+    const data = await ghAuthFetchJson({
+      req,
       method: "GET",
-      headers: {
-        accept: "application/json",
-        "x-internal-api-key": apiKey,
-        "x-internal-actor-user-id": me.id,
-      },
-      cache: "no-store",
+      path: "/pats",
+      searchParams: { userId: me.id },
+      actorUserId: me.id,
     });
+    return api.json(data, 200);
   } catch (err) {
-    return NextResponse.json(
-      {
-        error: "upstream_unreachable",
-        baseUrl: getGhAuthBaseUrl(),
-        details: err instanceof Error ? err.message : String(err),
-      },
-      { status: 502 },
-    );
+    return api.error(err, 502, {
+      error: "upstream_unreachable",
+      baseUrl: getGhAuthBaseUrl(),
+      details: err instanceof Error ? err.message : String(err),
+    });
   }
-
-  const text = await res.text();
-  if (!res.ok) {
-    return NextResponse.json({ error: "upstream_error", details: text }, { status: 502 });
-  }
-
-  try {
-    return NextResponse.json(JSON.parse(text));
-  } catch {
-    return NextResponse.json({ error: "upstream_invalid_json" }, { status: 502 });
-  }
+// end GET
 }
 
 export async function POST(req: Request) {
+  const api = createApiResponder(req, "POST");
   const session = await getServerSession(authOptions);
   const email = session?.user?.email;
-  if (!email) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  }
+  if (!email) return api.json({ error: "unauthorized" }, 401);
 
   const me = await prisma.user.findUnique({ where: { email }, select: { id: true, username: true } });
-  if (!me) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  }
+  if (!me) return api.json({ error: "unauthorized" }, 401);
 
   const apiKey = getInternalApiKey();
-  if (!apiKey) {
-    return NextResponse.json({ error: "missing_config" }, { status: 500 });
-  }
+  if (!apiKey) return api.json({ error: "missing_config" }, 500);
 
   let body: CreateBody;
   try {
     body = createBodySchema.parse(await req.json());
   } catch {
-    return NextResponse.json({ error: "invalid_request" }, { status: 400 });
+    return api.json({ error: "invalid_request" }, 400);
   }
 
-  const url = new URL("/pats", getGhAuthBaseUrl());
   const name = body.name?.trim() || "Codeza Git";
   // Least-privilege default: read-only unless explicitly requested.
   const scopes = body.scopes && body.scopes.length > 0 ? body.scopes : (["REPO_READ"] as const);
@@ -116,37 +84,21 @@ export async function POST(req: Request) {
     expiresAt: body.expiresAt,
   };
 
-  let res: Response;
   try {
-    res = await fetch(url.toString(), {
+    const data = await ghAuthFetchJson({
+      req,
       method: "POST",
-      headers: {
-        accept: "application/json",
-        "content-type": "application/json",
-        "x-internal-api-key": apiKey,
-        "x-internal-actor-user-id": me.id,
-      },
-      body: JSON.stringify(upstreamBody),
+      path: "/pats",
+      actorUserId: me.id,
+      body: upstreamBody,
     });
+    return api.json(data, 200);
   } catch (err) {
-    return NextResponse.json(
-      {
-        error: "upstream_unreachable",
-        baseUrl: getGhAuthBaseUrl(),
-        details: err instanceof Error ? err.message : String(err),
-      },
-      { status: 502 },
-    );
+    return api.error(err, 502, {
+      error: "upstream_unreachable",
+      baseUrl: getGhAuthBaseUrl(),
+      details: err instanceof Error ? err.message : String(err),
+    });
   }
-
-  const text = await res.text();
-  if (!res.ok) {
-    return NextResponse.json({ error: "upstream_error", details: text }, { status: 502 });
-  }
-
-  try {
-    return NextResponse.json(JSON.parse(text));
-  } catch {
-    return NextResponse.json({ error: "upstream_invalid_json" }, { status: 502 });
-  }
+// end POST
 }

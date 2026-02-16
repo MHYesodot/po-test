@@ -1,5 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { getOrCreateCorrelationId } from '@po/kernel';
+
+import { checkInternalApiKey } from '../internalKey.js';
 
 const ownerTypeSchema = z.enum(['USER', 'ORG']);
 type OwnerType = z.infer<typeof ownerTypeSchema>;
@@ -127,7 +130,18 @@ async function emitAuditEvent(
   }
 }
 export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseUrl: string; internalApiKey: string }) {
-  app.get<{ Querystring: { ownerType?: OwnerType; ownerId?: string } }>('/repos', async (req) => {
+  function requireInternalKey(req: any, reply: any): boolean {
+    const res = checkInternalApiKey((req as any).headers ?? {});
+    if (res.ok) return true;
+    reply.code(401).send({ error: res.error });
+    return false;
+  }
+
+  const internalOnly = async (req: any, reply: any) => {
+    if (!requireInternalKey(req, reply)) return reply;
+  };
+
+  app.get<{ Querystring: { ownerType?: OwnerType; ownerId?: string } }>('/repos', { preHandler: internalOnly }, async (req) => {
     const querySchema = z.object({
       ownerType: ownerTypeSchema.optional(),
       ownerId: z.string().min(1).optional()
@@ -154,7 +168,7 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
     return { repos };
   });
 
-  app.post<{ Body: CreateRepoBody }>('/repos', async (req, reply) => {
+  app.post<{ Body: CreateRepoBody }>('/repos', { preHandler: internalOnly }, async (req, reply) => {
     const parsed = createRepoBody.safeParse(req.body);
     if (!parsed.success) {
       return reply.code(400).send({
@@ -184,9 +198,11 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
       throw err;
     }
 
-    const idempotencyKey = (req.headers['idempotency-key'] ?? req.headers['Idempotency-Key']) as
-      | string
-      | undefined;
+    const idempotencyKey = (req.headers['idempotency-key'] ?? req.headers['Idempotency-Key']) as string | undefined;
+    const correlationId = getOrCreateCorrelationId((req as any).headers ?? undefined);
+
+    const actorUserId = parsed.data.actorUserId ?? (repo.ownerType === 'USER' ? repo.ownerId : null);
+    const actorUserHandle = parsed.data.actorUserHandle ?? ((repo as any).ownerHandle ?? null);
 
     await app.prisma.outboxEvent.create({
       data: {
@@ -194,6 +210,12 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
         version: 1,
         aggregateType: 'repo',
         aggregateId: repo.id,
+        principalId: actorUserId ?? repo.ownerId,
+        orgId: repo.ownerId,
+        workspaceId: repo.id,
+        correlationId,
+        causationId: correlationId,
+        payloadSchema: 'gh.repo.created.v1',
         idempotencyKey: idempotencyKey ? String(idempotencyKey) : null,
         traceId: null,
         payloadJson: JSON.stringify({
@@ -216,8 +238,6 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
     // Best-effort audit (stored in gh-auth schema). Do not block repo creation.
     const ip = bestEffortClientIp(req as any);
     const userAgent = headerString((req as any).headers ?? {}, 'user-agent');
-    const actorUserId = parsed.data.actorUserId ?? (repo.ownerType === 'USER' ? repo.ownerId : null);
-    const actorUserHandle = parsed.data.actorUserHandle ?? ((repo as any).ownerHandle ?? null);
     const subjectUserId = repo.ownerType === 'USER' ? repo.ownerId : null;
     const subjectUserHandle = repo.ownerType === 'USER' ? ((repo as any).ownerHandle ?? null) : null;
 
@@ -246,7 +266,7 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
   });
 
   // Update repo (name/visibility/defaultBranch).
-  app.patch<{ Params: { id: string }; Body: UpdateRepoBody }>('/repos/:id', async (req, reply) => {
+  app.patch<{ Params: { id: string }; Body: UpdateRepoBody }>('/repos/:id', { preHandler: internalOnly }, async (req, reply) => {
     const parsedParams = updateRepoParams.safeParse(req.params);
     const parsedBody = updateRepoBody.safeParse(req.body);
     if (!parsedParams.success || !parsedBody.success) {
@@ -282,9 +302,11 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
       throw err;
     }
 
-    const idempotencyKey = (req.headers['idempotency-key'] ?? req.headers['Idempotency-Key']) as
-      | string
-      | undefined;
+    const idempotencyKey = (req.headers['idempotency-key'] ?? req.headers['Idempotency-Key']) as string | undefined;
+    const correlationId = getOrCreateCorrelationId((req as any).headers ?? undefined);
+
+    const actorUserId = parsedBody.data.actorUserId ?? (before.ownerType === 'USER' ? before.ownerId : null);
+    const actorUserHandle = parsedBody.data.actorUserHandle ?? (before.ownerHandle ?? null);
 
     await app.prisma.outboxEvent.create({
       data: {
@@ -292,6 +314,12 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
         version: 1,
         aggregateType: 'repo',
         aggregateId: updated.id,
+        principalId: actorUserId ?? before.ownerId,
+        orgId: updated.ownerId,
+        workspaceId: updated.id,
+        correlationId,
+        causationId: correlationId,
+        payloadSchema: 'gh.repo.updated.v1',
         idempotencyKey: idempotencyKey ? String(idempotencyKey) : null,
         traceId: null,
         payloadJson: JSON.stringify({
@@ -321,8 +349,6 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
 
     const ip = bestEffortClientIp(req as any);
     const userAgent = headerString((req as any).headers ?? {}, 'user-agent');
-    const actorUserId = parsedBody.data.actorUserId ?? (before.ownerType === 'USER' ? before.ownerId : null);
-    const actorUserHandle = parsedBody.data.actorUserHandle ?? (before.ownerHandle ?? null);
     const subjectUserId = before.ownerType === 'USER' ? before.ownerId : null;
     const subjectUserHandle = before.ownerType === 'USER' ? (before.ownerHandle ?? null) : null;
 
@@ -363,7 +389,7 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
   });
 
   // Delete repo.
-  app.delete<{ Params: { id: string }; Body: DeleteRepoBody }>('/repos/:id', async (req, reply) => {
+  app.delete<{ Params: { id: string }; Body: DeleteRepoBody }>('/repos/:id', { preHandler: internalOnly }, async (req, reply) => {
     const parsedParams = deleteRepoParams.safeParse(req.params);
     const parsedBody = deleteRepoBody.safeParse(req.body ?? {});
     if (!parsedParams.success || !parsedBody.success) {
@@ -383,9 +409,11 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
     const deletedAt = new Date();
     await app.prisma.repo.update({ where: { id: before.id }, data: { deletedAt } });
 
-    const idempotencyKey = (req.headers['idempotency-key'] ?? req.headers['Idempotency-Key']) as
-      | string
-      | undefined;
+    const idempotencyKey = (req.headers['idempotency-key'] ?? req.headers['Idempotency-Key']) as string | undefined;
+    const correlationId = getOrCreateCorrelationId((req as any).headers ?? undefined);
+
+    const actorUserId = parsedBody.data.actorUserId ?? (before.ownerType === 'USER' ? before.ownerId : null);
+    const actorUserHandle = parsedBody.data.actorUserHandle ?? (before.ownerHandle ?? null);
 
     await app.prisma.outboxEvent.create({
       data: {
@@ -393,6 +421,12 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
         version: 1,
         aggregateType: 'repo',
         aggregateId: before.id,
+        principalId: actorUserId ?? before.ownerId,
+        orgId: before.ownerId,
+        workspaceId: before.id,
+        correlationId,
+        causationId: correlationId,
+        payloadSchema: 'gh.repo.deleted.v1',
         idempotencyKey: idempotencyKey ? String(idempotencyKey) : null,
         traceId: null,
         payloadJson: JSON.stringify({
@@ -411,8 +445,6 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
 
     const ip = bestEffortClientIp(req as any);
     const userAgent = headerString((req as any).headers ?? {}, 'user-agent');
-    const actorUserId = parsedBody.data.actorUserId ?? (before.ownerType === 'USER' ? before.ownerId : null);
-    const actorUserHandle = parsedBody.data.actorUserHandle ?? (before.ownerHandle ?? null);
     const subjectUserId = before.ownerType === 'USER' ? before.ownerId : null;
     const subjectUserHandle = before.ownerType === 'USER' ? (before.ownerHandle ?? null) : null;
 
@@ -433,7 +465,7 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
     return reply.send({ ok: true });
   });
 
-  app.get<{ Params: { id: string } }>('/repos/:id', async (req, reply) => {
+  app.get<{ Params: { id: string } }>('/repos/:id', { preHandler: internalOnly }, async (req, reply) => {
     const paramsSchema = z.object({ id: z.string().min(1) });
     const parsed = paramsSchema.safeParse(req.params);
     if (!parsed.success) {
@@ -452,7 +484,7 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
     return { repo };
   });
 
-  app.get<{ Querystring: { repoId?: string; limit?: string } }>('/events', async (req) => {
+  app.get<{ Querystring: { repoId?: string; limit?: string } }>('/events', { preHandler: internalOnly }, async (req) => {
     const querySchema = z.object({
       repoId: z.string().min(1).optional(),
       limit: z.string().optional()
@@ -487,7 +519,10 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
     return { events };
   });
 
-  app.get<{ Querystring: { ownerType?: string; ownerId?: string; limit?: string } }>('/events/owner', async (req) => {
+  app.get<{ Querystring: { ownerType?: string; ownerId?: string; limit?: string } }>(
+    '/events/owner',
+    { preHandler: internalOnly },
+    async (req) => {
     const querySchema = z.object({
       ownerType: z.enum(['USER', 'ORG']).optional(),
       ownerId: z.string().min(1).optional(),
@@ -533,5 +568,6 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
     });
 
     return { events };
-  });
+    }
+  );
 }

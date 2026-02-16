@@ -6,15 +6,9 @@ import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getGitHostingMetadataBaseUrl, repoVisibilitySchema } from "@/lib/gitHosting";
-
-function getGhAuthBaseUrl() {
-  return process.env.GH_AUTH_BASE_URL ?? "http://localhost:7102";
-}
-
-function getGhAuthInternalApiKey() {
-  return process.env.GH_AUTH_INTERNAL_API_KEY ?? null;
-}
+import { repoVisibilitySchema } from "@/lib/gitHosting";
+import { ghAuthFetchJson } from "@/lib/gitHostingAuthClient";
+import { ghMetadataFetchJson } from "@/lib/gitHostingMetadataClient";
 
 function normalizeRepoName(value: string) {
   return value
@@ -46,29 +40,17 @@ export async function createGitHostingRepo(formData: FormData) {
     ? repoVisibilitySchema.parse(visibilityRaw)
     : "PRIVATE";
 
-  const baseUrl = getGitHostingMetadataBaseUrl();
-  const res = await fetch(new URL("/repos", baseUrl), {
+  const data = await ghMetadataFetchJson<{ repo?: { id?: string } }>({
     method: "POST",
-    headers: {
-      "content-type": "application/json",
-      accept: "application/json",
-    },
-    body: JSON.stringify({
+    path: "/repos",
+    body: {
       ownerType: "USER",
       ownerId: me.id,
       ownerHandle: me.username,
       name,
       visibility,
-    }),
-    cache: "no-store",
+    },
   });
-
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`metadata error: ${res.status}: ${text}`);
-  }
-
-  const data = (await res.json()) as { repo?: { id?: string } };
   const repoId = data?.repo?.id;
   if (!repoId) {
     throw new Error("metadata error: missing repo id");
@@ -76,28 +58,19 @@ export async function createGitHostingRepo(formData: FormData) {
 
   // Ensure the repo owner has an explicit grant for Git operations.
   // This makes pushes work even if the /authorize owner fallback can't reach metadata.
-  const authUrl = new URL("/grants", getGhAuthBaseUrl());
-  const apiKey = getGhAuthInternalApiKey();
-
-  const grantRes = await fetch(authUrl, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      accept: "application/json",
-      ...(apiKey ? { "x-internal-api-key": apiKey } : {}),
-    },
-    body: JSON.stringify({
-      userId: me.id,
-      userHandle: me.username,
-      repoId,
-      role: "OWNER",
-    }),
-    cache: "no-store",
-  });
-
-  if (!grantRes.ok) {
-    const text = await grantRes.text();
-    throw new Error(`auth grant error: ${grantRes.status}: ${text}`);
+  try {
+    await ghAuthFetchJson({
+      method: "POST",
+      path: "/grants",
+      body: {
+        userId: me.id,
+        userHandle: me.username,
+        repoId,
+        role: "OWNER",
+      },
+    });
+  } catch (err) {
+    throw new Error(`auth grant error: ${err instanceof Error ? err.message : String(err)}`);
   }
 
   revalidatePath("/git-hosting/repos");

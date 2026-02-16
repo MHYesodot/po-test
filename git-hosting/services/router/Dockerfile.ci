@@ -1,0 +1,17 @@
+# syntax=docker/dockerfile:1
+
+FROM node:20-alpine
+
+WORKDIR /repo
+
+COPY git-hosting/services/router/package.json git-hosting/services/router/package-lock.json ./git-hosting/services/router/
+
+WORKDIR /repo/git-hosting/services/router
+RUN npm ci
+
+COPY git-hosting/services/router/tsconfig.json ./
+COPY git-hosting/services/router/src ./src
+
+ENV NODE_ENV=production
+EXPOSE 7103
+CMD ["npm","run","start"]

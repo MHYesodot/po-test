@@ -5,15 +5,13 @@ import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isSiteAdminEmail } from "@/lib/admin";
+import { getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
+import { getGitHostingAuthBaseUrl, ghAuthFetch } from "@/lib/gitHostingAuthClient";
 
 export const runtime = "nodejs";
 
-function getGhAuthBaseUrl() {
-  return process.env.GH_AUTH_BASE_URL ?? "http://localhost:7102";
-}
-
 function getInternalApiKey() {
-  return process.env.GH_AUTH_INTERNAL_API_KEY ?? null;
+  return getGitHostingInternalApiKey();
 }
 
 const querySchema = z.object({
@@ -57,28 +55,22 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "invalid_request", details: parsed.error.issues }, { status: 400 });
   }
 
-  const url = new URL("/audit/admin/export", getGhAuthBaseUrl());
-  for (const [k, v] of Object.entries(parsed.data)) {
-    if (v === undefined) continue;
-    url.searchParams.set(k, String(v));
-  }
-
   let res: Response;
   try {
-    res = await fetch(url.toString(), {
+    // Note: use the streaming-safe wrapper (not JSON) to avoid consuming the body.
+    res = await ghAuthFetch({
+      req,
       method: "GET",
-      headers: {
-        accept: "application/x-ndjson",
-        "x-internal-api-key": apiKey,
-        "x-internal-actor-user-id": me.id,
-      },
-      cache: "no-store",
+      path: "/audit/admin/export",
+      accept: "application/x-ndjson",
+      actorUserId: me.id,
+      searchParams: parsed.data,
     });
   } catch (err) {
     return NextResponse.json(
       {
         error: "upstream_unreachable",
-        baseUrl: getGhAuthBaseUrl(),
+        baseUrl: getGitHostingAuthBaseUrl(),
         details: err instanceof Error ? err.message : String(err),
       },
       { status: 502 },

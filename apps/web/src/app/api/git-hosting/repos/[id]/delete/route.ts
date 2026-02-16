@@ -3,19 +3,21 @@ import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getGitHostingMetadataBaseUrl, type GhRepo } from "@/lib/gitHosting";
+import { type GhRepo } from "@/lib/gitHosting";
+import { ghMetadataFetchJson } from "@/lib/gitHostingMetadataClient";
 
 export const runtime = "nodejs";
 
 async function fetchRepo(repoId: string): Promise<GhRepo | null> {
-  const baseUrl = getGitHostingMetadataBaseUrl();
-  const res = await fetch(new URL(`/repos/${encodeURIComponent(repoId)}`, baseUrl), {
-    headers: { accept: "application/json" },
-    cache: "no-store",
-  });
-  if (!res.ok) return null;
-  const data = (await res.json()) as { repo?: GhRepo };
-  return data.repo ?? null;
+  try {
+    const data = await ghMetadataFetchJson<{ repo?: GhRepo }>({
+      method: "GET",
+      path: `/repos/${encodeURIComponent(repoId)}`,
+    });
+    return data.repo ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -33,23 +35,18 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
 
   if (repo.ownerId !== me.id) return NextResponse.json({ error: "forbidden" }, { status: 403 });
 
-  const metadataBaseUrl = getGitHostingMetadataBaseUrl();
-  const delRes = await fetch(new URL(`/repos/${encodeURIComponent(repo.id)}`, metadataBaseUrl), {
-    method: "DELETE",
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({
-      actorUserId: me.id,
-      actorUserHandle: me.username,
-    }),
-    cache: "no-store",
-  });
-
-  if (!delRes.ok) {
-    const text = await delRes.text();
-    return NextResponse.json(
-      { error: "metadata_error", statusCode: delRes.status, body: text.slice(0, 2000) },
-      { status: 502 },
-    );
+  try {
+    await ghMetadataFetchJson({
+      method: "DELETE",
+      path: `/repos/${encodeURIComponent(repo.id)}`,
+      body: {
+        actorUserId: me.id,
+        actorUserHandle: me.username,
+      },
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return NextResponse.json({ error: "metadata_error", details: msg.slice(0, 2000) }, { status: 502 });
   }
 
   return NextResponse.json({ ok: true });

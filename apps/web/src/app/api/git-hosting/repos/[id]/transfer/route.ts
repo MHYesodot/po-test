@@ -4,20 +4,16 @@ import { z } from "zod";
 
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getGitHostingMetadataBaseUrl, type GhRepo } from "@/lib/gitHosting";
+import { type GhRepo } from "@/lib/gitHosting";
+import { getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
+import { ghAuthFetchJson } from "@/lib/gitHostingAuthClient";
+import { ghMetadataFetchJson } from "@/lib/gitHostingMetadataClient";
+import { ghStorageFetchJson } from "@/lib/gitHostingStorageClient";
 
 export const runtime = "nodejs";
 
-function getGhAuthBaseUrl() {
-  return process.env.GH_AUTH_BASE_URL ?? "http://localhost:7102";
-}
-
 function getGhAuthInternalApiKey() {
-  return (process.env.GH_AUTH_INTERNAL_API_KEY ?? "").trim() || null;
-}
-
-function getStorageBaseUrl() {
-  return process.env.GH_STORAGE_INTERNAL_BASE_URL ?? "http://localhost:7104";
+  return getGitHostingInternalApiKey();
 }
 
 function normalizeHandle(value: string) {
@@ -25,14 +21,15 @@ function normalizeHandle(value: string) {
 }
 
 async function fetchRepo(repoId: string): Promise<GhRepo | null> {
-  const baseUrl = getGitHostingMetadataBaseUrl();
-  const res = await fetch(new URL(`/repos/${encodeURIComponent(repoId)}`, baseUrl), {
-    headers: { accept: "application/json" },
-    cache: "no-store",
-  });
-  if (!res.ok) return null;
-  const data = (await res.json()) as { repo?: GhRepo };
-  return data.repo ?? null;
+  try {
+    const data = await ghMetadataFetchJson<{ repo?: GhRepo }>({
+      method: "GET",
+      path: `/repos/${encodeURIComponent(repoId)}`,
+    });
+    return data.repo ?? null;
+  } catch {
+    return null;
+  }
 }
 
 const bodySchema = z.object({
@@ -88,37 +85,26 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     return NextResponse.json({ error: "invalid_request", message: "Repo is already owned by that user" }, { status: 400 });
   }
 
-  const metadataBaseUrl = getGitHostingMetadataBaseUrl();
-  const patchRes = await fetch(new URL(`/repos/${encodeURIComponent(repo.id)}`, metadataBaseUrl), {
-    method: "PATCH",
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({
-      ownerType: "USER",
-      ownerId: target.id,
-      ownerHandle: target.username,
-      actorUserId: me.id,
-      actorUserHandle: me.username,
-    }),
-    cache: "no-store",
-  });
-
-  if (patchRes.status === 409) {
-    const text = await patchRes.text();
-    return NextResponse.json(
-      { error: "conflict", message: text || "repo name already exists for target owner" },
-      { status: 409 },
-    );
+  let updated: { repo?: GhRepo };
+  try {
+    updated = await ghMetadataFetchJson<{ repo?: GhRepo }>({
+      method: "PATCH",
+      path: `/repos/${encodeURIComponent(repo.id)}`,
+      body: {
+        ownerType: "USER",
+        ownerId: target.id,
+        ownerHandle: target.username,
+        actorUserId: me.id,
+        actorUserHandle: me.username,
+      },
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes("upstream_error:409")) {
+      return NextResponse.json({ error: "conflict", message: "repo name already exists for target owner" }, { status: 409 });
+    }
+    return NextResponse.json({ error: "metadata_error", details: msg.slice(0, 2000) }, { status: 502 });
   }
-
-  if (!patchRes.ok) {
-    const text = await patchRes.text();
-    return NextResponse.json(
-      { error: "metadata_error", statusCode: patchRes.status, body: text.slice(0, 2000) },
-      { status: 502 },
-    );
-  }
-
-  const updated = (await patchRes.json()) as { repo?: GhRepo };
 
   const internalApiKey = getGhAuthInternalApiKey();
   if (internalApiKey) {
@@ -126,38 +112,36 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     // - Ensure new owner has an OWNER grant
     // - Best-effort revoke old owner's explicit grant (metadata owner fallback will also stop applying)
     try {
-      await fetch(new URL("/grants", getGhAuthBaseUrl()), {
+      await ghAuthFetchJson({
+        req,
         method: "POST",
-        headers: {
-          "content-type": "application/json",
-          accept: "application/json",
-          "x-internal-api-key": internalApiKey,
-        },
-        body: JSON.stringify({
+        path: "/grants",
+        actorUserId: me.id,
+        body: {
           userId: target.id,
           userHandle: target.username,
           repoId: repo.id,
           role: "OWNER",
           actorUserId: me.id,
           actorUserHandle: me.username,
-        }),
-        cache: "no-store",
+        },
       });
     } catch {
       // ignore
     }
 
     try {
-      const del = new URL("/grants", getGhAuthBaseUrl());
-      del.searchParams.set("repoId", repo.id);
-      del.searchParams.set("userId", me.id);
-      del.searchParams.set("actorUserId", me.id);
-      del.searchParams.set("actorUserHandle", me.username);
-
-      await fetch(del.toString(), {
+      await ghAuthFetchJson({
+        req,
         method: "DELETE",
-        headers: { accept: "application/json", "x-internal-api-key": internalApiKey },
-        cache: "no-store",
+        path: "/grants",
+        actorUserId: me.id,
+        searchParams: {
+          repoId: repo.id,
+          userId: me.id,
+          actorUserId: me.id,
+          actorUserHandle: me.username,
+        },
       });
     } catch {
       // ignore
@@ -166,11 +150,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   // Create the *new* pretty URL in storage (keep old URLs as aliases).
   try {
-    await fetch(new URL(`/repos/${encodeURIComponent(repo.id)}/init`, getStorageBaseUrl()), {
+    await ghStorageFetchJson({
+      req,
       method: "POST",
-      headers: { "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify({ ownerHandle: target.username, name: (updated.repo?.name ?? repo.name) as string }),
-      cache: "no-store",
+      path: `/repos/${encodeURIComponent(repo.id)}/init`,
+      body: { ownerHandle: target.username, name: (updated.repo?.name ?? repo.name) as string },
     });
   } catch {
     // Best-effort; router can also self-heal.

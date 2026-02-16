@@ -4,30 +4,25 @@ import { redirect } from "next/navigation";
 
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getGitHostingMetadataBaseUrl, type GhRepo } from "@/lib/gitHosting";
+import { type GhRepo } from "@/lib/gitHosting";
+import { ghMetadataFetchJson } from "@/lib/gitHostingMetadataClient";
 import { SubmitButton } from "@/components/SubmitButton";
 import { GitCreateRepoAutofocus } from "@/components/GitCreateRepoAutofocus";
 import { createGitHostingRepo } from "@/app/git-hosting/actions";
 
 async function listMyRepos(userId: string): Promise<GhRepo[]> {
-  const baseUrl = getGitHostingMetadataBaseUrl();
-  const url = new URL("/repos", baseUrl);
-  url.searchParams.set("ownerType", "USER");
-  url.searchParams.set("ownerId", userId);
-
-  const res = await fetch(url, {
-    headers: { accept: "application/json" },
-    cache: "no-store",
-  });
-
-  if (res.status === 404) return [];
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`metadata error: ${res.status}: ${text}`);
+  try {
+    const data = await ghMetadataFetchJson<{ repos: GhRepo[] }>({
+      method: "GET",
+      path: "/repos",
+      searchParams: { ownerType: "USER", ownerId: userId },
+    });
+    return Array.isArray(data.repos) ? data.repos : [];
+  } catch (err) {
+    // Preserve previous behavior of treating missing owner as empty.
+    if (err instanceof Error && err.message.includes("upstream_error:404")) return [];
+    throw err;
   }
-
-  const data = (await res.json()) as { repos: GhRepo[] };
-  return Array.isArray(data.repos) ? data.repos : [];
 }
 
 export default async function GitHostingReposPage() {

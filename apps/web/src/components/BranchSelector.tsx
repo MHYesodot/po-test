@@ -39,7 +39,7 @@ export function BranchSelector({
 
   function hrefFor(refName: string) {
     const prefix = `${base}/-/${effectiveTarget.kind}/${encodeURIComponent(refName)}`;
-    const p = (effectiveTarget as any).path as string | undefined;
+    const p = effectiveTarget.kind === "blob" ? effectiveTarget.path : effectiveTarget.path;
     if (!p) return prefix;
     const encoded = p
       .split("/")

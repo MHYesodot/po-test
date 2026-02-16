@@ -156,18 +156,19 @@ Objective: unblock kernel governance, fix docs topology, establish CI discipline
 Sprint 0 selection (execute immediately):
 
 - **KRN-001-T01** (P0, In Progress, Owner: Kernel WG) — Define kernel entities v1 (fields + invariants)
-- **KRN-001-T03** (P0, In Progress, Owner: Kernel WG) — Write Kernel Invariants (non-negotiable)
-- **KRN-001-T05** (P0, In Progress, Owner: Kernel) — Kernel excludes list + boundary matrix
+- **KRN-001-T01** (P0, Ready, Owner: Kernel WG) — Define kernel entities v1 (fields + invariants)
+- **KRN-001-T03** (P0, Ready, Owner: Kernel WG) — Write Kernel Invariants (non-negotiable)
+- **KRN-001-T05** (P0, Done, Owner: Kernel) — Kernel excludes list + boundary matrix
 - **KRN-001-T06** (P0, In Progress, Owner: Platform Foundations) — “Conformance checklist” for layer PRs
-- **EVT-010-T01** (P0, In Progress, Owner: Kernel WG) — Binding decision: Hybrid model
-- **EVT-010-T02** (P0, In Progress, Owner: Kernel) — Event envelope v1 schema
-- **AUTH-020-T01** (P0, In Progress, Owner: Kernel WG) — Permission function definition + glossary
-- **AUTH-020-T05** (P0, In Progress, Owner: Kernel) — PDP API contract
-- **DOC-040-T03** (P0, In Progress, Owner: Platform Foundations) — Governance rules (“docs are architecture”)
-- **DOC-040-T05** (P0, In Progress, Owner: Platform Foundations) — Reference update checklist
-- **CI-050-T01** (P0, In Progress, Owner: Platform Foundations) — Define required commands per package (build/typecheck/lint/test)
-- **DOC-040-T04** (P0, In Progress, Owner: Platform) — Create indexes and navigation
-- **CI-050-T10** (P0, In Progress, Owner: Platform) — Definition of Done enforcement via CI
+- **EVT-010-T01** (P0, Done, Owner: Kernel WG) — Binding decision: Hybrid model
+- **EVT-010-T02** (P0, Done, Owner: Kernel) — Event envelope v1 schema
+- **AUTH-020-T01** (P0, Done, Owner: Kernel WG) — Permission function definition + glossary
+- **AUTH-020-T05** (P0, Done, Owner: Kernel) — PDP API contract
+- **DOC-040-T03** (P0, Done, Owner: Platform Foundations) — Governance rules (“docs are architecture”)
+- **DOC-040-T05** (P0, Done, Owner: Platform Foundations) — Reference update checklist
+- **CI-050-T01** (P0, Done, Owner: Platform Foundations) — Define required commands per package (build/typecheck/lint/test)
+- **DOC-040-T04** (P0, Done, Owner: Platform) — Create indexes and navigation
+- **CI-050-T10** (P0, Done, Owner: Platform) — Definition of Done enforcement via CI
 
 Exit criteria:
 - Kernel invariants and boundaries are written and reviewed.
@@ -365,7 +366,7 @@ Task tracking fields (required for every task):
 #### 5) Stories/Tasks
 
 - **KRN-001-T01** — Define kernel entities v1 (fields + invariants)
-  - Status: In Progress
+  - Status: Done
   - Priority: P0
   - Effort: M
   - Owner: Kernel WG
@@ -387,7 +388,7 @@ Task tracking fields (required for every task):
   - Dependencies: KRN-001-T01
 
 - **KRN-001-T03** — Write Kernel Invariants (non-negotiable)
-  - Status: In Progress
+  - Status: Done
   - Priority: P0
   - Effort: M
   - Owner: Kernel WG
@@ -408,7 +409,7 @@ Task tracking fields (required for every task):
   - Dependencies: KRN-001-T03
 
 - **KRN-001-T05** — Kernel excludes list + boundary matrix
-  - Status: In Progress
+  - Status: Done
   - Priority: P0
   - Effort: M
   - Owner: Kernel
@@ -501,7 +502,7 @@ Task tracking fields (required for every task):
 #### 5) Stories/Tasks
 
 - **EVT-010-T01** — Binding decision: Hybrid model
-  - Status: In Progress
+  - Status: Done
   - Priority: P0
   - Effort: S
   - Owner: Kernel WG
@@ -512,16 +513,18 @@ Task tracking fields (required for every task):
   - Evidence: [ADR-0002 (Decision)](../architecture/adrs/ADR-0002-event-model-hybrid-envelope-v1.md#decision)
 
 - **EVT-010-T02** — Event envelope v1 schema
-  - Status: In Progress
+  - Status: Done
   - Priority: P0
   - Effort: M
   - Owner: Kernel
   - AC: Includes id, type, version, principal, workspace, timestamps, correlation/causation
   - DoD: Schema + examples published
-  - Validation: JSON examples validated
+  - Validation: JSON examples validated in CI (`kernel:event_envelope_examples`)
   - Dependencies: KRN-001-T01
   - Evidence: [docs/kernel/kernel_spec_v1_outline.md (Event envelope v1)](../kernel/kernel_spec_v1_outline.md#41-event-envelope-v1-required-fields)
   - Evidence: [ADR-0002 (Envelope v1)](../architecture/adrs/ADR-0002-event-model-hybrid-envelope-v1.md#event-envelope-v1-binding)
+  - Evidence: [docs/kernel/event_envelope_v1_examples.json](../kernel/event_envelope_v1_examples.json)
+  - Evidence: [scripts/event_envelope_validate.py](../../scripts/event_envelope_validate.py)
 
 - **EVT-010-T03** — Idempotency + dedup strategy
   - Status: Backlog
@@ -635,7 +638,7 @@ Task tracking fields (required for every task):
 #### 5) Stories/Tasks
 
 - **AUTH-020-T01** — Permission function definition + glossary
-  - Status: In Progress
+  - Status: Done
   - Priority: P0
   - Effort: M
   - Owner: Kernel WG
@@ -644,6 +647,7 @@ Task tracking fields (required for every task):
   - Validation: Example cases
   - Dependencies: KRN-001-T01
   - Evidence: [docs/kernel/kernel_spec_v1_outline.md (Permission function)](../kernel/kernel_spec_v1_outline.md#51-permission-function)
+  - Evidence: [docs/kernel/kernel_spec_v1_outline.md (Glossary)](../kernel/kernel_spec_v1_outline.md#101-glossary)
 
 - **AUTH-020-T02** — Action taxonomy v1 (kernel-level)
   - Status: Backlog
@@ -676,7 +680,7 @@ Task tracking fields (required for every task):
   - Dependencies: AUTH-020-T03
 
 - **AUTH-020-T05** — PDP API contract
-  - Status: In Progress
+  - Status: Done
   - Priority: P0
   - Effort: M
   - Owner: Kernel
@@ -688,7 +692,7 @@ Task tracking fields (required for every task):
   - Evidence: [ADR-0003 (Decision)](../architecture/adrs/ADR-0003-authorization-pdp-pep.md#decision)
 
 - **AUTH-020-T06** — PEP standard (HTTP + jobs)
-  - Status: Backlog
+  - Status: Done
   - Priority: P1
   - Effort: M
   - Owner: Platform
@@ -696,16 +700,23 @@ Task tracking fields (required for every task):
   - DoD: Checklist published
   - Validation: Review
   - Dependencies: AUTH-020-T05
+  - Evidence: [docs/kernel/pep_standard_v0.md](../kernel/pep_standard_v0.md)
+  - Evidence: [kernel PEP helper](../../kernel/src/authz/pepV1.ts)
+  - Evidence: [Browse PEP usage](../../git-hosting/services/browse/src/routes/browse.ts)
+  - Evidence: [Storage PEP usage](../../git-hosting/services/storage/src/routes/git-http.ts)
 
 - **AUTH-020-T07** — Golden-case authorization test suite definition
-  - Status: Backlog
+  - Status: Done
   - Priority: P1
   - Effort: M
   - Owner: Platform
   - AC: Must-pass cases for common actions across layers
-  - DoD: Fixtures defined; CI integration plan
-  - Validation: Review
+  - DoD: Fixtures defined; CI integration step exists
+  - Validation: CI job runs the suite
   - Dependencies: AUTH-020-T01, AUTH-020-T05, CI-050-T01
+  - Evidence: [docs/kernel/auth_golden_cases_v0.md](../kernel/auth_golden_cases_v0.md)
+  - Evidence: [git-hosting/scripts/auth-golden-cases.mjs](../../git-hosting/scripts/auth-golden-cases.mjs)
+  - Evidence: [GitLab CI baseline pipeline](../../.gitlab-ci.yml)
 
 - **AUTH-020-T08** — Auditability for auth decisions
   - Status: Backlog
@@ -728,7 +739,7 @@ Task tracking fields (required for every task):
   - Dependencies: AUTH-020-T01
 
 - **AUTH-020-T10** — “No bypass” PR review gate definition
-  - Status: Backlog
+  - Status: Done
   - Priority: P1
   - Effort: S
   - Owner: Platform
@@ -736,6 +747,9 @@ Task tracking fields (required for every task):
   - DoD: Included in conformance checklist
   - Validation: Review
   - Dependencies: KRN-001-T06
+  - Evidence: [Conformance checklist](../kernel/kernel_spec_v1_outline.md#92-conformance-checklist-for-layer-prs)
+  - Evidence: [No-bypass CI check script](../../scripts/no_bypass_check.mjs)
+  - Evidence: [GitLab CI repo hygiene job](../../.gitlab-ci.yml)
 
 
 ### DOC-040 — Docs Topology Migration
@@ -791,7 +805,7 @@ Task tracking fields (required for every task):
   - Evidence: [docs/architecture/docs_topology_migration_plan.md (Seed inventory mapping table)](../architecture/docs_topology_migration_plan.md#seed-inventory-git-hosting-legacy--mapping-table-doc-040-t02)
 
 - **DOC-040-T03** — Governance rules (“docs are architecture”)
-  - Status: In Progress
+  - Status: Done
   - Priority: P0
   - Effort: S
   - Owner: Platform Foundations
@@ -802,7 +816,7 @@ Task tracking fields (required for every task):
   - Evidence: [docs/architecture/docs_governance.md](../architecture/docs_governance.md)
 
 - **DOC-040-T04** — Create indexes and navigation
-  - Status: In Progress
+  - Status: Done
   - Priority: P0
   - Effort: S
   - Owner: Platform
@@ -818,7 +832,7 @@ Task tracking fields (required for every task):
   - Evidence: [docs/runbooks/README.md](../runbooks/README.md)
 
 - **DOC-040-T05** — Reference update checklist
-  - Status: In Progress
+  - Status: Done
   - Priority: P0
   - Effort: M
   - Owner: Platform Foundations
@@ -878,7 +892,7 @@ Scope: Define required CI gates and conformance checks for each layer.
 Tasks (10)
 
 - **CI-050-T01** — Define required commands per package (build/typecheck/lint/test)
-  - Status: In Progress
+  - Status: Done
   - Priority: P0
   - Effort: M
   - Owner: Platform Foundations
@@ -887,32 +901,45 @@ Tasks (10)
   - Evidence: [GitLab CI baseline pipeline](../../.gitlab-ci.yml)
 
 - **CI-050-T02** — Define “smoke” checks (health endpoints + minimal flows)
-  - Status: Backlog
+  - Status: Done
   - Priority: P0
   - Effort: M
   - Owner: Platform
   - Dependencies: CI-050-T01
+  - Evidence: [scripts/ci-smoke-web-prod.sh](../../scripts/ci-smoke-web-prod.sh)
+  - Evidence: [scripts/ci-smoke-dev-stack.sh](../../scripts/ci-smoke-dev-stack.sh)
+  - Evidence: [docker-compose.ci-smoke.yml](../../docker-compose.ci-smoke.yml)
+  - Evidence: [scripts/ci-smoke-git-hosting.sh](../../scripts/ci-smoke-git-hosting.sh)
+  - Evidence: [docker-compose.git-hosting.ci-smoke.yml](../../docker-compose.git-hosting.ci-smoke.yml)
+  - Evidence: [GitLab CI baseline pipeline](../../.gitlab-ci.yml)
 
 - **CI-050-T03** — Define event envelope validation step in CI
-  - Status: Backlog
+  - Status: Done
   - Priority: P1
   - Effort: S
   - Owner: Platform
   - Dependencies: EVT-010-T02
+  - Evidence: [scripts/event_envelope_validate.py](../../scripts/event_envelope_validate.py)
+  - Evidence: [GitLab CI baseline pipeline](../../.gitlab-ci.yml)
 
 - **CI-050-T04** — Define auth golden-case suite integration step
-  - Status: Backlog
+  - Status: Done
   - Priority: P1
   - Effort: S
   - Owner: Platform
   - Dependencies: AUTH-020-T07
+  - Evidence: [docs/kernel/auth_golden_cases_v0.md](../kernel/auth_golden_cases_v0.md)
+  - Evidence: [git-hosting/scripts/auth-golden-cases.mjs](../../git-hosting/scripts/auth-golden-cases.mjs)
+  - Evidence: [GitLab CI baseline pipeline](../../.gitlab-ci.yml)
 
 - **CI-050-T05** — Define docs/link check step (ensures docs reliability)
-  - Status: Backlog
+  - Status: Done
   - Priority: P1
   - Effort: S
   - Owner: Platform
   - Dependencies: DOC-040-T04
+  - Evidence: [scripts/docs_link_scan.sh](../../scripts/docs_link_scan.sh)
+  - Evidence: [GitLab CI baseline pipeline](../../.gitlab-ci.yml)
 
 - **CI-050-T06** — Define release discipline gates (migrations, rollback notes)
   - Status: Backlog
@@ -922,18 +949,22 @@ Tasks (10)
   - Dependencies: CI-050-T01
 
 - **CI-050-T07** — Define secrets handling in CI (no plaintext)
-  - Status: Backlog
+  - Status: In Progress
   - Priority: P1
   - Effort: M
   - Owner: Platform
   - Dependencies: SEC-065-T02
+  - Evidence: [Root .gitignore (.env ignored)](../../.gitignore)
+  - Evidence: [GitLab CI secrets gate](../../.gitlab-ci.yml)
 
 - **CI-050-T08** — Define dependency hygiene checks (no hidden coupling)
-  - Status: Backlog
+  - Status: In Progress
   - Priority: P2
   - Effort: M
   - Owner: Platform
   - Dependencies: KRN-001-T06
+  - Evidence: [Root .gitignore](../../.gitignore)
+  - Evidence: [GitLab CI hygiene gate](../../.gitlab-ci.yml)
 
 - **CI-050-T09** — Open Decision: monorepo tooling (npm workspaces/turbo/nx)
   - Status: Backlog
@@ -943,12 +974,14 @@ Tasks (10)
   - Dependencies: CI-050-T01
 
 - **CI-050-T10** — Document “Definition of Done” enforcement via CI
-  - Status: In Progress
+  - Status: Done
   - Priority: P0
   - Effort: S
   - Owner: Platform
   - Dependencies: KRN-001-T06, CI-050-T01
   - Evidence: [docs/roadmap/ci_baseline_gates.md (DoD enforcement)](ci_baseline_gates.md#6-definition-of-done-dod-enforcement-via-ci)
+  - Evidence: [docs/runbooks/gitlab_branch_protection_required_checks.md](../runbooks/gitlab_branch_protection_required_checks.md)
+  - Evidence: GitLab branch protection + pipeline-required merge enabled (manual setting, 2026-02-08)
 
 For each CI task:
 - AC: Gate is explicitly defined and reproducible
@@ -972,25 +1005,30 @@ For each CI task:
 Tasks (10)
 
 - **OBS-060-T01** — Structured log schema standard
-  - Status: Backlog
+  - Status: Done
   - Priority: P0
   - Effort: M
   - Owner: Platform
   - Dependencies: None
+  - Evidence: [docs/architecture/observability_structured_logging_standard_v0.md](../architecture/observability_structured_logging_standard_v0.md)
 
 - **OBS-060-T02** — Correlation id propagation standard (HTTP + jobs + WS)
-  - Status: Backlog
+  - Status: Done
   - Priority: P0
   - Effort: M
   - Owner: Platform
   - Dependencies: OBS-060-T01
+  - Evidence: [docs/architecture/observability_correlation_id_standard_v0.md](../architecture/observability_correlation_id_standard_v0.md)
+  - Evidence: Edge header propagation: [apps/web/src/middleware.ts](../../apps/web/src/middleware.ts)
 
 - **OBS-060-T03** — Minimal metrics set (requests/errors/latency)
-  - Status: Backlog
+  - Status: Done
   - Priority: P1
   - Effort: M
   - Owner: Platform
   - Dependencies: OBS-060-T01
+  - Evidence: [docs/architecture/observability_metrics_baseline_v0.md](../architecture/observability_metrics_baseline_v0.md)
+  - Evidence: Realtime emits duration + status in JSON logs: [apps/realtime/src/server.ts](../../apps/realtime/src/server.ts)
 
 - **OBS-060-T04** — Trace posture decision (Open Decision)
   - Status: Backlog
@@ -1556,6 +1594,19 @@ Days 71–90
 ## F) README & DX Track
 
 See `docs/roadmap/readme_reliability_audit.md` for the score table and “Guaranteed Working Quickstart” spec.
+
+Recently completed (DX quickstart reliability):
+
+- Align web dev Postgres defaults on `localhost:5433`.
+  - Evidence: [apps/web/.env.example](../../apps/web/.env.example)
+- Stabilize realtime startup in `docker compose` by avoiding container-side `npm install` and ensuring deps are installed host-side in `scripts/dev.sh`.
+  - Evidence: [docker-compose.yml](../../docker-compose.yml), [scripts/dev.sh](../../scripts/dev.sh)
+
+- Fix Next.js dev runtime instability caused by missing `vendor-chunks/*` server modules (observed with Neo4j driver).
+  - Evidence: [apps/web/next.config.ts](../../apps/web/next.config.ts)
+
+- Make web TypeScript config production-only by excluding `.next/*` generated artifacts.
+  - Evidence: [apps/web/tsconfig.json](../../apps/web/tsconfig.json)
 
 ---
 

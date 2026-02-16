@@ -69,6 +69,7 @@ await registerGitHttpRoutes(app, {
   gitProjectRoot: env.GIT_PROJECT_ROOT,
   publicBaseUrl: env.PUBLIC_BASE_URL,
   authBaseUrl: env.AUTH_BASE_URL,
+  internalApiKey: env.INTERNAL_API_KEY,
   requireAuth: env.REQUIRE_AUTH,
   allowPush: env.ALLOW_PUSH,
   rateLimit:

@@ -29,10 +29,12 @@ function roleAllows(role: RepoRole, action: AuthorizeInternalBody['action']): bo
   return rank[role] >= required;
 }
 
-async function ownerFallbackAllow(opts: { metadataBaseUrl: string; repoId: string; userId: string }): Promise<boolean> {
+async function ownerFallbackAllow(opts: { metadataBaseUrl: string; internalApiKey: string; repoId: string; userId: string }): Promise<boolean> {
   try {
     const url = new URL(`/repos/${encodeURIComponent(opts.repoId)}`, opts.metadataBaseUrl);
-    const res = await fetch(url.toString(), { headers: { accept: 'application/json' } });
+    const res = await fetch(url.toString(), {
+      headers: { accept: 'application/json', 'x-internal-api-key': opts.internalApiKey }
+    });
     if (!res.ok) return false;
 
     const data = (await res.json()) as { repo?: RepoMeta };
@@ -43,9 +45,9 @@ async function ownerFallbackAllow(opts: { metadataBaseUrl: string; repoId: strin
   return false;
 }
 
-async function getRepoState(opts: { metadataBaseUrl: string; repoId: string }): Promise<RepoState | null> {
+async function getRepoState(opts: { metadataBaseUrl: string; internalApiKey: string; repoId: string }): Promise<RepoState | null> {
   const url = new URL(`/repos/${encodeURIComponent(opts.repoId)}`, opts.metadataBaseUrl);
-  const res = await fetch(url.toString(), { headers: { accept: 'application/json' } });
+  const res = await fetch(url.toString(), { headers: { accept: 'application/json', 'x-internal-api-key': opts.internalApiKey } });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`metadata_error:${res.status}`);
   const data = (await res.json()) as { repo?: RepoState };
@@ -61,7 +63,7 @@ function requireInternalKey(req: { headers: Record<string, any> }, reply: any): 
 
 export async function registerAuthorizeInternalRoutes(
   app: FastifyInstance,
-  opts: { metadataBaseUrl: string; rateLimit: { max: number; timeWindow: string } }
+  opts: { metadataBaseUrl: string; internalApiKey: string; rateLimit: { max: number; timeWindow: string } }
 ) {
   // Internal authorization helper used by trusted services (e.g. gh-browse) when they already
   // know the authenticated user id (session-based browsing, etc.).
@@ -77,7 +79,7 @@ export async function registerAuthorizeInternalRoutes(
       }
 
       try {
-        const state = await getRepoState({ metadataBaseUrl: opts.metadataBaseUrl, repoId: parsed.data.repoId });
+        const state = await getRepoState({ metadataBaseUrl: opts.metadataBaseUrl, internalApiKey: opts.internalApiKey, repoId: parsed.data.repoId });
         if (!state) return reply.send({ allow: false, reason: 'deleted' });
         if (state.deletedAt) return reply.send({ allow: false, reason: 'deleted' });
         if (parsed.data.action === 'repo.write' && state.archivedAt) return reply.send({ allow: false, reason: 'archived' });
@@ -99,6 +101,7 @@ export async function registerAuthorizeInternalRoutes(
 
       const allowByOwner = await ownerFallbackAllow({
         metadataBaseUrl: opts.metadataBaseUrl,
+        internalApiKey: opts.internalApiKey,
         repoId: parsed.data.repoId,
         userId: parsed.data.userId
       });

@@ -3,6 +3,10 @@ import { redirect } from "next/navigation";
 
 import { authOptions } from "@/lib/auth";
 import { getGitHostingMetadataBaseUrl, getGitHostingRouterBaseUrl } from "@/lib/gitHosting";
+import { getGitHostingAuthBaseUrl } from "@/lib/gitHostingAuthClient";
+import { ghAuthFetchHealthz } from "@/lib/gitHostingAuthClient";
+import { ghMetadataFetchHealthz } from "@/lib/gitHostingMetadataClient";
+import { ghRouterFetchHealthz } from "@/lib/gitHostingRouterClient";
 
 export const runtime = "nodejs";
 
@@ -16,10 +20,6 @@ type CheckResult = {
   error: string | null;
 };
 
-function getGhAuthBaseUrl() {
-  return process.env.GH_AUTH_BASE_URL ?? "http://localhost:7102";
-}
-
 function safeHost(url: string): string | null {
   try {
     const u = new URL(url);
@@ -29,7 +29,11 @@ function safeHost(url: string): string | null {
   }
 }
 
-async function checkHealthz(name: string, baseUrl: string | null): Promise<CheckResult> {
+async function checkHealthz(
+  name: string,
+  baseUrl: string | null,
+  fetcher: (signal: AbortSignal) => Promise<Response>,
+): Promise<CheckResult> {
   if (!baseUrl) {
     return {
       name,
@@ -49,12 +53,7 @@ async function checkHealthz(name: string, baseUrl: string | null): Promise<Check
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 2500);
 
-    const res = await fetch(new URL("/healthz", baseUrl), {
-      method: "GET",
-      headers: { accept: "application/json" },
-      cache: "no-store",
-      signal: ctrl.signal,
-    });
+    const res = await fetcher(ctrl.signal);
 
     clearTimeout(t);
 
@@ -92,14 +91,14 @@ export default async function GitHostingStatusPage() {
 
   const metadataBase = getGitHostingMetadataBaseUrl();
   const routerBase = getGitHostingRouterBaseUrl();
-  const authBase = getGhAuthBaseUrl();
+  const authBase = getGitHostingAuthBaseUrl();
 
   const internalKeyConfigured = Boolean((process.env.GH_AUTH_INTERNAL_API_KEY ?? "").trim());
 
   const checks = await Promise.all([
-    checkHealthz("Metadata", metadataBase),
-    checkHealthz("Router", routerBase),
-    checkHealthz("Auth", authBase),
+    checkHealthz("Metadata", metadataBase, (signal) => ghMetadataFetchHealthz({ signal })),
+    checkHealthz("Router", routerBase, (signal) => ghRouterFetchHealthz({ signal })),
+    checkHealthz("Auth", authBase, (signal) => ghAuthFetchHealthz({ signal })),
   ]);
 
   const allOk = checks.every((c) => c.ok);

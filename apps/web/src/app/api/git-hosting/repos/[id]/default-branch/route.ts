@@ -4,23 +4,22 @@ import { z } from "zod";
 
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getGitHostingMetadataBaseUrl, type GhRepo } from "@/lib/gitHosting";
+import { type GhRepo } from "@/lib/gitHosting";
+import { ghMetadataFetchJson } from "@/lib/gitHostingMetadataClient";
+import { ghStorageFetchJson } from "@/lib/gitHostingStorageClient";
 
 export const runtime = "nodejs";
 
-function getStorageBaseUrl() {
-  return process.env.GH_STORAGE_INTERNAL_BASE_URL ?? "http://localhost:7104";
-}
-
 async function fetchRepo(repoId: string): Promise<GhRepo | null> {
-  const baseUrl = getGitHostingMetadataBaseUrl();
-  const res = await fetch(new URL(`/repos/${encodeURIComponent(repoId)}`, baseUrl), {
-    headers: { accept: "application/json" },
-    cache: "no-store",
-  });
-  if (!res.ok) return null;
-  const data = (await res.json()) as { repo?: GhRepo };
-  return data.repo ?? null;
+  try {
+    const data = await ghMetadataFetchJson<{ repo?: GhRepo }>({
+      method: "GET",
+      path: `/repos/${encodeURIComponent(repoId)}`,
+    });
+    return data.repo ?? null;
+  } catch {
+    return null;
+  }
 }
 
 const bodySchema = z.object({
@@ -54,35 +53,29 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     return NextResponse.json({ error: "invalid_request", details: parsed.error.issues }, { status: 400 });
   }
 
-  const metadataBaseUrl = getGitHostingMetadataBaseUrl();
-  const patchRes = await fetch(new URL(`/repos/${encodeURIComponent(repo.id)}`, metadataBaseUrl), {
-    method: "PATCH",
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({
-      defaultBranch: parsed.data.defaultBranch,
-      actorUserId: me.id,
-      actorUserHandle: me.username,
-    }),
-    cache: "no-store",
-  });
-
-  if (!patchRes.ok) {
-    const text = await patchRes.text();
-    return NextResponse.json(
-      { error: "metadata_error", statusCode: patchRes.status, body: text.slice(0, 2000) },
-      { status: 502 },
-    );
+  let updated: { repo?: GhRepo };
+  try {
+    updated = await ghMetadataFetchJson<{ repo?: GhRepo }>({
+      method: "PATCH",
+      path: `/repos/${encodeURIComponent(repo.id)}`,
+      body: {
+        defaultBranch: parsed.data.defaultBranch,
+        actorUserId: me.id,
+        actorUserHandle: me.username,
+      },
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return NextResponse.json({ error: "metadata_error", details: msg.slice(0, 2000) }, { status: 502 });
   }
-
-  const updated = (await patchRes.json()) as { repo?: GhRepo };
 
   // Best-effort: update bare repo HEAD to match defaultBranch.
   try {
-    await fetch(new URL(`/repos/${encodeURIComponent(repo.id)}/default-branch`, getStorageBaseUrl()), {
+    await ghStorageFetchJson({
+      req,
       method: "POST",
-      headers: { "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify({ defaultBranch: parsed.data.defaultBranch }),
-      cache: "no-store",
+      path: `/repos/${encodeURIComponent(repo.id)}/default-branch`,
+      body: { defaultBranch: parsed.data.defaultBranch },
     });
   } catch {
     // ignore; browse uses metadata defaultBranch anyway

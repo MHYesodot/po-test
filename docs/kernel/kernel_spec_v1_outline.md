@@ -11,9 +11,9 @@ Layers attach as drivers via kernel contracts; they must not bypass kernel invar
 
 ## Review / Signoff
 
-- Reviewers: TBD
-- Decision: Pending
-- Notes: This spec is intended to satisfy Sprint 0 kernel governance tasks.
+- Reviewers: Platform (Sprint 0)
+- Decision: Approved for use as `v1.0-draft` (2026-02-08)
+- Notes: Review is for governance readiness (contracts/invariants), not implementation completeness.
 
 ---
 
@@ -99,6 +99,9 @@ Kernel entity set is intentionally small:
 - Identifiers are immutable, globally unique, and never reused.
 - Soft deletion is represented as state + events; hard deletion requires a redaction policy.
 - All kernel-relevant mutations must be auditable.
+- Every entity MUST document:
+  - lifecycle states and allowed transitions
+  - forbidden mutations (fields that must never change)
 
 ### 3.1 Principal
 - Represents: human, service, machine.
@@ -120,6 +123,15 @@ Invariants:
 - External identity links are append-only with revocation semantics.
 - Every authZ decision must reference an authenticated principal (or an explicit `system` principal).
 
+Lifecycle:
+
+- Allowed status transitions: `active → suspended → deleted` (no re-activation after `deleted`).
+
+Forbidden mutations:
+
+- `principal_id` is immutable.
+- `principal_kind` is immutable.
+
 ### 3.2 Organization
 
 Required fields:
@@ -131,6 +143,14 @@ Invariants:
 
 - Immutable `org_id`.
 - Membership changes must be auditable events.
+
+Lifecycle:
+
+- Allowed status transitions: `active → suspended → deleted`.
+
+Forbidden mutations:
+
+- `org_id` is immutable.
 
 ### 3.3 Workspace
 - Bounded context / project scope.
@@ -145,6 +165,15 @@ Invariants:
 
 - Workspace belongs to an Organization.
 - Workspace identity is immutable.
+
+Lifecycle:
+
+- Allowed status transitions: `active → archived → deleted`.
+
+Forbidden mutations:
+
+- `workspace_id` is immutable.
+- `org_id` is immutable (workspace transfer requires creating a new workspace + migrating layer state).
 
 ### 3.4 Artifact
 - Generic kernel resource reference; typed, addressed.
@@ -167,6 +196,16 @@ Invariants:
 - Kernel does not interpret `artifact_type` semantics.
 - Layers may define types; kernel enforces only: identity, scope, policy evaluation inputs, and auditability.
 
+Lifecycle:
+
+- Allowed status transitions: `active → deleted`.
+
+Forbidden mutations:
+
+- `artifact_id` is immutable.
+- `artifact_type` is immutable.
+- `org_id` and `workspace_id` are immutable (artifact moves are modeled as new artifact refs + events).
+
 ### 3.5 Policy
 - Central authorization source.
 
@@ -182,6 +221,15 @@ Invariants:
 - Policies are versioned and auditable.
 - Evaluation semantics are deterministic; deny precedence.
 
+Lifecycle:
+
+- Allowed status transitions: `active → superseded → revoked`.
+
+Forbidden mutations:
+
+- `policy_id` is immutable.
+- The contents of a policy version must never be mutated in place (new policy version required).
+
 ### 3.6 Event
 - Immutable fact.
 
@@ -189,6 +237,14 @@ Invariants:
 
 - Events are append-only; never mutated in place.
 - Every kernel-relevant mutation corresponds to one or more events.
+
+Lifecycle:
+
+- Events are immutable facts; there is no update lifecycle.
+
+Forbidden mutations:
+
+- Any in-place mutation of an event record is forbidden; redaction must be represented as a new event with explicit policy.
 
 ## 4) Event Model Decision (Binding)
 
@@ -243,6 +299,10 @@ Minimal JSON example (illustrative):
   "metadata": { "source": "apps/web" }
 }
 ```
+
+Canonical examples (validated in CI):
+
+- [docs/kernel/event_envelope_v1_examples.json](event_envelope_v1_examples.json)
 
 ### 4.2 Immutability rules
 - Events cannot be deleted or altered except via explicit redaction policy (new event).
@@ -429,14 +489,32 @@ Required contracts (v1):
 See the binding contract section: [PDP API contract (v1)](#57-pdp-api-contract-v1).
 
 ## 8) Kernel Invariants (Non-negotiable)
+
+### Ontology + governance
+
 - Ontology cannot drift without governance (ADR + versioning).
+- Kernel contracts are the only allowed cross-layer coupling mechanism.
+
+### Identity
+
 - Identity is global and immutable.
-- Events are immutable; state derived under defined rules.
-- Authorization centralized and non-bypassable.
-- Truth graph is deterministic; derived cannot contaminate truth.
-- Layers mutate kernel truth only via kernel interfaces.
-- No hidden cross-layer coupling outside kernel contracts.
-- Audit reconstruction possible within documented limits.
+- Principal identifiers are never reused.
+
+### Authorization
+
+- Authorization is centralized and non-bypassable (PDP decides; PEP enforces).
+- The system fails closed (deny) when a decision cannot be evaluated deterministically.
+
+### Events + audit
+
+- Events are immutable; state is derived under defined rules.
+- All kernel-relevant mutations are auditable (event envelope + correlation).
+- Audit reconstruction is possible within documented limits.
+
+### Truth vs derived
+
+- Truth graph is deterministic; derived knowledge cannot contaminate truth.
+- Derived knowledge MUST NOT influence authorization or identity.
 
 ## 8.1 Invariant enforcement checklist
 
@@ -456,30 +534,59 @@ See the binding contract section: [PDP API contract (v1)](#57-pdp-api-contract-v
 
 ### 9.2 Conformance checklist (for layer PRs)
 
-Use this checklist in PR reviews for any layer change:
+Use this checklist in PR reviews for any layer change that can affect cross-layer sync, authZ, or auditability.
 
-- Contracts
-  - Does this change introduce/modify a kernel contract? If yes: ADR required.
-  - Are contract versions handled explicitly?
-- Authorization
-  - Is there a PDP decision for privileged actions?
-  - Is bypass impossible (PEP exists at boundary)?
-- Events
-  - Are kernel-relevant mutations emitting events with envelope v1?
-  - Is idempotency considered for retries?
+Applies when the PR touches any of:
+- `apps/**`, `git-hosting/**`, `infra/**`
+- `scripts/**` that change validation, envelope rules, or runtime env
+- `docs/**` that define or revise kernel rules/contracts
+
+Minimum expectation: anything you change must remain reproducible under the platform CI gates: [docs/roadmap/ci_baseline_gates.md](../roadmap/ci_baseline_gates.md).
+
+- Contracts (kernel-facing)
+  - Does this change introduce or modify a kernel contract (entities/invariants/envelope/auth contract)? If yes: ADR required.
+  - Are versions explicit (no silent breaking changes)?
+- Authorization (PDP/PEP)
+  - For any privileged action: is a PDP decision obtained and enforced at the boundary (HTTP handler / job / worker)?
+  - Is bypass impossible (no “admin mode”, no direct DB mutation path, no alternate unauthenticated handler)?
+  - If the code reads `x-internal-user-id`, does it treat it as **untrusted** unless the request proves it is internal (use `parseInternalActorHeadersV1`)?
+  - Does the system fail closed (deny) on evaluation errors/timeouts?
+- Events + audit
+  - For kernel-relevant mutations: does the code emit an immutable event using envelope v1?
+  - If events/examples are changed: does `scripts/event_envelope_validate.py` still pass?
+  - Are retries safe (idempotency key / dedup strategy considered where applicable)?
+- Observability (minimum)
+  - Is a correlation id propagated across layer boundaries (HTTP + jobs + WS where applicable)?
+  - Are logs structured enough to reconstruct: principal, action, scope (org/workspace/artifact), decision id?
 - Truth vs derived
-  - Does derived knowledge influence authorization or identity? (must be no)
-- Docs
-  - Are docs/README links updated and stable?
-  - Is the change documented in the right docs class (kernel vs layer)?
-- Evidence
-  - Does the PR link evidence (tests/CI run/docs) to satisfy DoD?
+  - Does derived knowledge influence authorization or identity? (must be **no**)
+- Docs / topology
+  - If docs are changed: does `./scripts/docs_link_scan.sh` pass?
+  - Is the change documented in the correct doc class (kernel vs layer) and linked from the appropriate index?
+- Evidence (DoD)
+  - Does the PR link evidence for the claim of “Done” (CI run, validation output, and/or spec/ADR section link)?
 
 ## 10) Appendices
 - Glossary
 - Open decisions register
 - Example envelopes and policy decisions
 
-### 10.1 Open decisions register
+### 10.1 Glossary
+
+- **Action**: A kernel-level verb from the action taxonomy (`read`, `create`, `update`, `delete`, `admin`, `audit`, `execute`) used as input to authorization.
+- **Artifact**: A typed pointer to a layer-owned resource (`artifact_type` + `artifact_id`) that the kernel can authorize and audit without interpreting domain semantics.
+- **Context**: Allowlisted request facts that may influence policy evaluation (e.g., IP, user agent, device risk). Context must be non-secret and deterministic.
+- **Correlation ID**: Identifier that ties together a user-initiated flow across services/layers.
+- **Causation ID**: Identifier that points to the immediate cause of an event/decision (command id, prior event id, job id).
+- **Decision (PDP decision)**: The PDP output (`allowed`, `decision_id`, `policy_ids`, optional reason/obligations) used by PEPs to enforce access.
+- **Derived Knowledge**: Analytics/inference/ranking/recommendations. Must never drive authorization or kernel identity/truth.
+- **Envelope v1**: The required, versioned shape for all kernel-relevant events.
+- **PEP (Policy Enforcement Point)**: Enforcement logic living at boundaries (HTTP handlers, background jobs, workers) that must consult the PDP for privileged actions.
+- **PDP (Policy Decision Point)**: Central, deterministic authorization evaluator; source of truth for allow/deny decisions.
+- **Policy**: Versioned, auditable authorization rules evaluated by the PDP.
+- **Scope**: Authorization boundary (org → workspace → artifact) that constrains policy evaluation and audit.
+- **Truth Graph**: Deterministic, authoritative relationships required for identity and authorization.
+
+### 10.2 Open decisions register
 
 See the master work plan Open Decisions register: [docs/roadmap/master_work_plan_v5.md](../roadmap/master_work_plan_v5.md)

@@ -5,17 +5,13 @@ import { redirect } from "next/navigation";
 
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getGitHostingMetadataBaseUrl, getGitHostingRouterBaseUrl, type GhRepo, type GhRoute } from "@/lib/gitHosting";
+import { type GhRepo, type GhRoute } from "@/lib/gitHosting";
+import { getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
+import { ghAuthFetchJson } from "@/lib/gitHostingAuthClient";
+import { ghMetadataFetchJson } from "@/lib/gitHostingMetadataClient";
+import { ghRouterFetchJson } from "@/lib/gitHostingRouterClient";
 import { GitAccessTokenBox } from "@/components/GitAccessTokenBox";
 import { CopyToClipboardButton } from "@/components/CopyToClipboardButton";
-
-function getGhAuthBaseUrl() {
-  return process.env.GH_AUTH_BASE_URL ?? "http://localhost:7102";
-}
-
-function getGhAuthInternalApiKey() {
-  return process.env.GH_AUTH_INTERNAL_API_KEY ?? null;
-}
 
 async function getPublicOriginFromRequest(): Promise<string | null> {
   const h = await headers();
@@ -48,39 +44,33 @@ function toSameOriginUrl(urlOrPath: string, publicOrigin: string | null): string
 }
 
 async function getRepo(repoId: string): Promise<GhRepo> {
-  const baseUrl = getGitHostingMetadataBaseUrl();
-  const res = await fetch(new URL(`/repos/${encodeURIComponent(repoId)}`, baseUrl), {
-    headers: { accept: "application/json" },
-    cache: "no-store",
+  const data = await ghMetadataFetchJson<{ repo: GhRepo }>({
+    method: "GET",
+    path: `/repos/${encodeURIComponent(repoId)}`,
   });
-  if (!res.ok) throw new Error(`metadata error: ${res.status}`);
-  const data = (await res.json()) as { repo: GhRepo };
   return data.repo;
 }
 
 async function getRoute(repoId: string): Promise<GhRoute> {
-  const baseUrl = getGitHostingRouterBaseUrl();
-  const res = await fetch(new URL(`/route/${encodeURIComponent(repoId)}`, baseUrl), {
-    headers: { accept: "application/json" },
-    cache: "no-store",
+  return await ghRouterFetchJson<GhRoute>({
+    method: "GET",
+    path: `/route/${encodeURIComponent(repoId)}`,
   });
-  if (!res.ok) throw new Error(`router error: ${res.status}`);
-  return (await res.json()) as GhRoute;
 }
 
 async function getEvents(repoId: string): Promise<Array<{ id: string; topic: string; status: string; createdAt: string; publishedAt: string | null }>> {
-  const baseUrl = getGitHostingMetadataBaseUrl();
-  const url = new URL('/events', baseUrl);
-  url.searchParams.set('repoId', repoId);
-  url.searchParams.set('limit', '50');
-
-  const res = await fetch(url, {
-    headers: { accept: 'application/json' },
-    cache: 'no-store'
-  });
-  if (!res.ok) return [];
-  const data = (await res.json()) as { events: Array<{ id: string; topic: string; status: string; createdAt: string; publishedAt: string | null }> };
-  return Array.isArray(data.events) ? data.events : [];
+  try {
+    const data = await ghMetadataFetchJson<{
+      events: Array<{ id: string; topic: string; status: string; createdAt: string; publishedAt: string | null }>;
+    }>({
+      method: "GET",
+      path: "/events",
+      searchParams: { repoId, limit: 50 },
+    });
+    return Array.isArray(data.events) ? data.events : [];
+  } catch {
+    return [];
+  }
 }
 
 export default async function GitHostingRepoDetailsPage({ params }: { params: Promise<{ id: string }> }) {
@@ -104,23 +94,18 @@ export default async function GitHostingRepoDetailsPage({ params }: { params: Pr
   // Best-effort: ensure owner has an explicit grant.
   // This supports repos created before we added the grant-upsert step.
   try {
-    const apiKey = getGhAuthInternalApiKey();
-    const res = await fetch(new URL("/grants", getGhAuthBaseUrl()), {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        accept: "application/json",
-        ...(apiKey ? { "x-internal-api-key": apiKey } : {}),
-      },
-      body: JSON.stringify({
-        userId: me.id,
-        repoId: repo.id,
-        role: "OWNER",
-      }),
-      cache: "no-store",
-    });
-    // ignore errors here; the UI still renders, and pushes may still work via fallback.
-    void res;
+    const apiKey = getGitHostingInternalApiKey();
+    if (apiKey) {
+      await ghAuthFetchJson({
+        method: "POST",
+        path: "/grants",
+        body: {
+          userId: me.id,
+          repoId: repo.id,
+          role: "OWNER",
+        },
+      });
+    }
   } catch {
     // ignore
   }

@@ -2,21 +2,32 @@
 
 import { useState } from "react";
 
-type PatResponse =
-  | {
-      token: string;
-      pat: {
-        id: string;
-        name: string;
-        scopes: Array<"REPO_READ" | "REPO_WRITE" | "REPO_ADMIN">;
-        createdAt: string;
-        lastUsedAt: string | null;
-        expiresAt: string | null;
-        revokedAt: string | null;
-      };
-    }
-  | { error: string };
-type ErrorResponse = { error?: string; details?: string };
+type PatSuccessResponse = {
+  token: string;
+  pat: {
+    id: string;
+    name: string;
+    scopes: Array<"REPO_READ" | "REPO_WRITE" | "REPO_ADMIN">;
+    createdAt: string;
+    lastUsedAt: string | null;
+    expiresAt: string | null;
+    revokedAt: string | null;
+  };
+};
+
+type PatErrorResponse = { error: string; details?: string };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object";
+}
+
+function isPatErrorResponse(value: unknown): value is PatErrorResponse {
+  return isRecord(value) && typeof value.error === "string";
+}
+
+function isPatSuccessResponse(value: unknown): value is PatSuccessResponse {
+  return isRecord(value) && typeof value.token === "string";
+}
 
 export function GitAccessTokenBox({ repoId }: { repoId?: string }) {
   const [loading, setLoading] = useState(false);
@@ -50,28 +61,28 @@ export function GitAccessTokenBox({ repoId }: { repoId?: string }) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ name, scopes: ["REPO_WRITE"] }),
       });
-      let data: PatResponse | ErrorResponse | null = null;
+      let data: unknown = null;
       try {
-        data = (await res.json()) as PatResponse;
+        data = (await res.json()) as unknown;
       } catch {
         data = null;
       }
 
-      if (!res.ok || (data && typeof data === "object" && "error" in data)) {
+      if (!res.ok || isPatErrorResponse(data)) {
         setToken(null);
-        const details = data && typeof data === "object" && "details" in data ? String((data as any).details) : "";
+        const details = isRecord(data) && typeof data.details === "string" ? data.details : "";
         const reason = details ? details.slice(0, 300) : "";
         setError(reason ? `Failed to generate token: ${reason}` : "Failed to generate token");
         return;
       }
 
-      if (!data || typeof data !== "object" || !("token" in data) || typeof (data as any).token !== "string") {
+      if (!isPatSuccessResponse(data)) {
         setToken(null);
         setError("Failed to generate token: invalid response");
         return;
       }
 
-      setToken((data as any).token);
+      setToken(data.token);
     } catch (err) {
       setToken(null);
       const msg = err instanceof Error ? err.message : String(err);

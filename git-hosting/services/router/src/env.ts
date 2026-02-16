@@ -4,6 +4,7 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(7103),
   LOG_LEVEL: z.string().default('info'),
   METADATA_BASE_URL: z.string().url(),
+  INTERNAL_API_KEY: z.string().min(1),
   STORAGE_BASE_URL: z.string().url().default('http://localhost:7104'),
   PUBLIC_GIT_HTTP_BASE_URL: z.string().url().optional(),
   REDIS_URL: z.string().min(1),

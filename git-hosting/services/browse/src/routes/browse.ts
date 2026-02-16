@@ -1,6 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import { request } from 'undici';
 import { z } from 'zod';
+import { getOrCreateCorrelationId, parseInternalActorHeadersV1, type PdpDecideResponseV1 } from '@po/kernel';
+
+import { pdpDecideV1 } from '../authz/pdpClient.js';
 
 import { normalizeGitPath, repoBarePath, resolveRepoIdFromByName, validateRef } from '../git.js';
 import { lastCommitForPath, listBranches, listCommits, listTags, looksBinary, readBlobMeta, readBlobText, readCommitDetail, readCommitDiff, readTree } from '../gitRead.js';
@@ -64,9 +67,14 @@ type RepoMeta = {
   defaultBranch: string;
 };
 
-async function getRepoMetaById(opts: { metadataBaseUrl: string; repoId: string }): Promise<RepoMeta | null> {
+async function getRepoMetaById(opts: { metadataBaseUrl: string; internalApiKey: string; repoId: string }): Promise<RepoMeta | null> {
   const url = new URL(`/repos/${encodeURIComponent(opts.repoId)}`, opts.metadataBaseUrl);
-  const res = await fetch(url.toString(), { headers: { accept: 'application/json' } });
+  const res = await fetch(url.toString(), {
+    headers: {
+      accept: 'application/json',
+      'x-internal-api-key': opts.internalApiKey
+    }
+  });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`metadata_error:${res.status}`);
   const data = (await res.json()) as { repo?: any };
@@ -84,27 +92,40 @@ async function getRepoMetaById(opts: { metadataBaseUrl: string; repoId: string }
 }
 
 async function authorizeReadOrThrow(app: FastifyInstance, opts: { authBaseUrl: string; internalApiKey: string; repoId: string; reqHeaders: Record<string, any> }) {
-  const repo = await getRepoMetaById({ metadataBaseUrl: (app as any).env.METADATA_BASE_URL, repoId: opts.repoId });
+  const repo = await getRepoMetaById({
+    metadataBaseUrl: (app as any).env.METADATA_BASE_URL,
+    internalApiKey: opts.internalApiKey,
+    repoId: opts.repoId
+  });
   if (!repo) throw Object.assign(new Error('not_found'), { statusCode: 404 });
 
   if (repo.visibility === 'PUBLIC') return repo;
 
-  const internalUserId = headerString(opts.reqHeaders, 'x-internal-user-id');
+  const internalActor = parseInternalActorHeadersV1(opts.reqHeaders as any, opts.internalApiKey);
+  const internalUserId = internalActor.kind === 'trusted' ? internalActor.principal_id : null;
+
   if (internalUserId) {
-    const url = new URL('/authorize/internal', opts.authBaseUrl);
-    const resp = await request(url.toString(), {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        accept: 'application/json',
-        'x-internal-api-key': opts.internalApiKey
-      },
-      body: JSON.stringify({ userId: internalUserId, repoId: opts.repoId, action: 'repo.read' })
-    });
-    if (resp.statusCode === 401) throw Object.assign(new Error('unauthorized'), { statusCode: 404 });
-    if (resp.statusCode < 200 || resp.statusCode >= 300) throw Object.assign(new Error('auth_error'), { statusCode: 502 });
-    const body = (await resp.body.json()) as { allow?: boolean };
-    if (!body.allow) throw Object.assign(new Error('forbidden'), { statusCode: 404 });
+    let decision: PdpDecideResponseV1;
+    try {
+      const out = await pdpDecideV1({
+        authBaseUrl: opts.authBaseUrl,
+        internalApiKey: opts.internalApiKey,
+        reqHeaders: opts.reqHeaders,
+        body: {
+          principal_id: internalUserId,
+          action: 'repo.read',
+          org_id: repo.ownerId,
+          workspace_id: repo.id,
+          artifact_ref: { type: 'repo', id: opts.repoId }
+        }
+      });
+      decision = out.decision;
+    } catch (err: any) {
+      if (err?.kind === 'pdp_unauthorized') throw Object.assign(new Error('unauthorized'), { statusCode: 404 });
+      throw Object.assign(new Error('auth_error'), { statusCode: 502 });
+    }
+
+    if (!decision.allowed) throw Object.assign(new Error('forbidden'), { statusCode: 404 });
     return repo;
   }
 

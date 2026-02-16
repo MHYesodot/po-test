@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
@@ -6,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { publishRealtimeToUser } from "@/lib/realtimePublish";
 import { sendPushToUser } from "@/lib/push";
 import { saveUploadedFile } from "@/lib/uploads";
+import { createApiResponder } from "@/lib/observability/http";
 
 type CreatedDirectMessageRow = {
   id: string;
@@ -27,12 +27,15 @@ const MAX_MESSAGE_ATTACHMENT_BYTES = {
 } as const;
 
 export async function POST(req: Request) {
+  const api = createApiResponder(req, "POST");
+
+  try {
   const session = await getServerSession(authOptions);
   const email = session?.user?.email;
-  if (!email) return NextResponse.json({ ok: false }, { status: 401 });
+  if (!email) return api.json({ ok: false }, 401);
 
   const me = await prisma.user.findUnique({ where: { email }, select: { id: true, username: true } });
-  if (!me) return NextResponse.json({ ok: false }, { status: 401 });
+  if (!me) return api.json({ ok: false }, 401);
 
   const contentType = req.headers.get("content-type") ?? "";
 
@@ -45,7 +48,7 @@ export async function POST(req: Request) {
     try {
       form = await req.formData();
     } catch {
-      return NextResponse.json({ ok: false }, { status: 400 });
+      return api.json({ ok: false }, 400);
     }
     recipientId = String(form.get("recipientId") ?? "").trim();
     content = String(form.get("content") ?? "").trim();
@@ -56,21 +59,21 @@ export async function POST(req: Request) {
     try {
       body = await req.json();
     } catch {
-      return NextResponse.json({ ok: false }, { status: 400 });
+      return api.json({ ok: false }, 400);
     }
     recipientId = String((body as { recipientId?: unknown })?.recipientId ?? "").trim();
     content = String((body as { content?: unknown })?.content ?? "").trim();
   }
 
-  if (!recipientId) return NextResponse.json({ ok: false }, { status: 400 });
-  if (!content && !attachmentFile) return NextResponse.json({ ok: false }, { status: 400 });
-  if (recipientId === me.id) return NextResponse.json({ ok: false }, { status: 400 });
+  if (!recipientId) return api.json({ ok: false }, 400);
+  if (!content && !attachmentFile) return api.json({ ok: false }, 400);
+  if (recipientId === me.id) return api.json({ ok: false }, 400);
 
   const recipient = await prisma.user.findUnique({
     where: { id: recipientId },
     select: { id: true, username: true },
   });
-  if (!recipient) return NextResponse.json({ ok: false }, { status: 404 });
+  if (!recipient) return api.json({ ok: false }, 404);
 
   let attachmentUrl: string | null = null;
   let attachmentName: string | null = null;
@@ -82,28 +85,28 @@ export async function POST(req: Request) {
 
     if (attachmentMime.startsWith("image/")) {
       if (attachmentFile.size > MAX_MESSAGE_ATTACHMENT_BYTES.image) {
-        return NextResponse.json({ ok: false }, { status: 413 });
+        return api.json({ ok: false }, 413);
       }
       attachmentUrl = await saveUploadedFile({ userId: me.id, kind: "images", file: attachmentFile });
     } else if (attachmentMime.startsWith("video/")) {
       if (attachmentFile.size > MAX_MESSAGE_ATTACHMENT_BYTES.video) {
-        return NextResponse.json({ ok: false }, { status: 413 });
+        return api.json({ ok: false }, 413);
       }
       attachmentUrl = await saveUploadedFile({ userId: me.id, kind: "videos", file: attachmentFile });
     } else if (attachmentMime.startsWith("audio/")) {
       if (attachmentFile.size > MAX_MESSAGE_ATTACHMENT_BYTES.audio) {
-        return NextResponse.json({ ok: false }, { status: 413 });
+        return api.json({ ok: false }, 413);
       }
       attachmentUrl = await saveUploadedFile({ userId: me.id, kind: "audio", file: attachmentFile });
     } else {
       if (attachmentFile.size > MAX_MESSAGE_ATTACHMENT_BYTES.file) {
-        return NextResponse.json({ ok: false }, { status: 413 });
+        return api.json({ ok: false }, 413);
       }
       attachmentUrl = await saveUploadedFile({ userId: me.id, kind: "files", file: attachmentFile });
     }
 
     if (!attachmentUrl) {
-      return NextResponse.json({ ok: false }, { status: 400 });
+      return api.json({ ok: false }, 400);
     }
   }
 
@@ -143,7 +146,7 @@ export async function POST(req: Request) {
   // Keep sender updated as well (e.g. inbox list), but chat thread can ignore own events.
   await publishRealtimeToUser(me.id, { type: "dm:new", fromUserId: me.id, toUserId: recipientId });
 
-  return NextResponse.json(
+  return api.json(
     {
       ok: true,
       message: {
@@ -152,6 +155,9 @@ export async function POST(req: Request) {
         readAt: message.readAt ? message.readAt.toISOString() : null,
       },
     },
-    { status: 200 },
+    200,
   );
+  } catch (err: unknown) {
+    return api.error(err, 500, { ok: false });
+  }
 }

@@ -68,10 +68,25 @@ function isPublicPath(pathname: string) {
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
-  if (isPublicPath(pathname)) return NextResponse.next();
+  const incomingCorrelationId = req.headers.get("x-correlation-id") || req.headers.get("x-request-id");
+  const correlationId = incomingCorrelationId && incomingCorrelationId.trim() ? incomingCorrelationId : crypto.randomUUID();
+
+  if (isPublicPath(pathname)) {
+    const requestHeaders = new Headers(req.headers);
+    requestHeaders.set("x-correlation-id", correlationId);
+    const res = NextResponse.next({ request: { headers: requestHeaders } });
+    res.headers.set("x-correlation-id", correlationId);
+    return res;
+  }
 
   const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
-  if (token) return NextResponse.next();
+  if (token) {
+    const requestHeaders = new Headers(req.headers);
+    requestHeaders.set("x-correlation-id", correlationId);
+    const res = NextResponse.next({ request: { headers: requestHeaders } });
+    res.headers.set("x-correlation-id", correlationId);
+    return res;
+  }
 
   // Use a relative callbackUrl so we don't accidentally drop it due to origin mismatches
   // (e.g. user visits via 127.0.0.1 but proxy reports localhost).
@@ -80,7 +95,9 @@ export async function middleware(req: NextRequest) {
   const url = req.nextUrl.clone();
   url.pathname = AUTH_ROUTE;
   url.searchParams.set("callbackUrl", callbackUrl);
-  return NextResponse.redirect(url);
+  const res = NextResponse.redirect(url);
+  res.headers.set("x-correlation-id", correlationId);
+  return res;
 }
 
 export const config = {

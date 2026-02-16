@@ -125,7 +125,7 @@ sequenceDiagram
   DevSh->>GHInfra: docker compose up -d
   DevSh->>GHServices: npm install then migrate then dev
   DevSh->>WebInfra: npm run infra:up
-  DevSh->>Prisma: migrate dev + generate
+  DevSh->>Prisma: migrate deploy + generate
   DevSh->>Next: npm run dev
 ```
 
@@ -191,6 +191,7 @@ erDiagram
 - Runs a preflight that validates env (and can optionally do connectivity checks).
 - Boots git-hosting infra + services (unless you pass `--git-hosting-only`, in which case it stops before Next.js).
 - Boots web infra via Docker Compose, runs Prisma migrations, and starts Next.js.
+- Ensures `apps/realtime` dependencies are installed (realtime runs in Docker with a bind-mounted working dir).
 
 ## Local URLs & ports
 
@@ -249,6 +250,13 @@ bash scripts/preflight.sh
 
 Each service in `git-hosting/services/*` has its own `.env.example`. The dev script auto-copies those on first run.
 
+#### Internal trust headers (git-hosting)
+
+- Some git-hosting endpoints support an "internal actor" mode via `x-internal-user-id`.
+- For safety, `x-internal-user-id` is only honored when the *same request* includes `x-internal-api-key` matching the service's `INTERNAL_API_KEY`.
+- `INTERNAL_API_KEY` is a shared secret and must match across the git-hosting services that call each other (notably `gh-auth`, `gh-storage`, `gh-browse`).
+- Never forward `x-internal-*` headers from untrusted clients.
+
 ## Common workflows
 
 ### The “one command” dev loop
@@ -286,8 +294,15 @@ npm run infra:logs
 
 ```bash
 cd apps/web
-npx prisma migrate dev
+npx prisma migrate deploy
 npx prisma generate
+```
+
+If you changed `schema.prisma` and need to create a new migration:
+
+```bash
+cd apps/web
+npx prisma migrate dev --name <migration_name>
 ```
 
 ### Prisma Studio

@@ -15,15 +15,17 @@ GH_PROVISIONER_DIR="$GH_DIR/services/provisioner"
 BG_PIDS=()
 
 MODE="all"
+DETACH="0"
 
 usage() {
   cat <<'EOF'
-Usage: bash scripts/dev.sh [--git-hosting-only] [--help]
+Usage: bash scripts/dev.sh [--git-hosting-only] [--detach] [--help]
 
 Starts local dev stack.
 
 Modes:
   --git-hosting-only   Start git-hosting infra + services only (no Next.js)
+  --detach             Start services in background and exit (no interactive wait)
   --help               Show this help
 EOF
 }
@@ -35,6 +37,11 @@ fi
 
 if [[ "${1:-}" == "--git-hosting-only" ]]; then
   MODE="git-hosting-only"
+  shift
+fi
+
+if [[ "${1:-}" == "--detach" ]]; then
+  DETACH="1"
   shift
 fi
 
@@ -52,6 +59,7 @@ PIDFILES=(
   "/tmp/gh-storage.pid"
   "/tmp/gh-browse.pid"
   "/tmp/gh-provisioner.pid"
+  "/tmp/web-next.pid"
 )
 
 cleanup() {
@@ -158,7 +166,13 @@ if [[ -d "$GH_DIR" ]]; then
 
     npm install
     npx prisma generate
-    npx prisma migrate dev --name dev
+    echo "Applying Prisma migrations (non-interactive)..." >&2
+    if ! npx prisma migrate deploy; then
+      echo "ERROR: Prisma migrate deploy failed for git-hosting metadata." >&2
+      echo "If you changed schema.prisma, create a migration explicitly:" >&2
+      echo "  cd $GH_METADATA_DIR && npx prisma migrate dev --name <migration_name>" >&2
+      exit 1
+    fi
 
     echo "Starting git-hosting metadata service..." >&2
     (npm run dev >/tmp/gh-metadata.log 2>&1) &
@@ -198,7 +212,13 @@ if [[ -d "$GH_DIR" ]]; then
 
     npm install
     npx prisma generate
-    npx prisma migrate dev --name dev
+    echo "Applying Prisma migrations (non-interactive)..." >&2
+    if ! npx prisma migrate deploy; then
+      echo "ERROR: Prisma migrate deploy failed for git-hosting auth." >&2
+      echo "If you changed schema.prisma, create a migration explicitly:" >&2
+      echo "  cd $GH_AUTH_DIR && npx prisma migrate dev --name <migration_name>" >&2
+      exit 1
+    fi
 
     echo "Starting git-hosting auth service..." >&2
     (npm run dev >/tmp/gh-auth.log 2>&1) &
@@ -336,19 +356,16 @@ if [[ "$MODE" == "git-hosting-only" ]]; then
   echo "- router:   http://localhost:7103/healthz" >&2
   echo "- storage:  http://localhost:7104/healthz" >&2
   echo "- browse:   http://localhost:7105/healthz" >&2
+  if [[ "$DETACH" == "1" ]]; then
+    echo "Detached: services running in background." >&2
+    echo "Logs: /tmp/gh-*.log" >&2
+    exit 0
+  fi
   echo "Press Ctrl+C to stop background services." >&2
   wait
 fi
 
 cd "$WEB_DIR"
-
-# If Next dev already runs, avoid failing and avoid tearing down git-hosting services.
-if [[ -f "$WEB_DIR/.next/dev/lock" ]]; then
-  echo "NOTE: Next dev lock exists at $WEB_DIR/.next/dev/lock" >&2
-  echo "It looks like another 'next dev' is already running. Not starting Next.js again." >&2
-  echo "You can stop it, remove the lock if appropriate, then rerun scripts/dev.sh." >&2
-  wait
-fi
 
 if [[ ! -f .env ]]; then
   echo ".env not found; copying from .env.example" >&2
@@ -360,11 +377,37 @@ set -a
 source .env
 set +a
 
+WEB_PORT="${PORT:-3000}"
+SKIP_NEXT_START="0"
+
+is_port_listening() {
+  local port="$1"
+  ss -ltnH "sport = :$port" 2>/dev/null | grep -q .
+}
+
+# If Next dev already runs, don't fail or wait; just skip starting it again.
+# If the lock is stale (no listener), remove it and proceed.
+if [[ -f "$WEB_DIR/.next/dev/lock" ]]; then
+  if is_port_listening "$WEB_PORT"; then
+    echo "NOTE: Next dev appears to be already running on :$WEB_PORT (lock exists)." >&2
+    echo "Skipping Next.js start; continuing with infra/migrations." >&2
+    SKIP_NEXT_START="1"
+  else
+    echo "NOTE: Found stale Next dev lock (no listener on :$WEB_PORT); removing it." >&2
+    rm -f "$WEB_DIR/.next/dev/lock" >/dev/null 2>&1 || true
+  fi
+fi
+
 echo "Installing dependencies..." >&2
 npm install
 
+if [[ -d "$ROOT_DIR/apps/realtime" ]]; then
+  echo "Installing realtime dependencies (host)..." >&2
+  (cd "$ROOT_DIR/apps/realtime" && npm install)
+fi
+
 echo "Starting database (Docker)..." >&2
-npm run infra:up
+bash "$ROOT_DIR/scripts/web_infra.sh" up
 
 echo "Waiting for database health..." >&2
 for i in {1..30}; do
@@ -421,11 +464,41 @@ if ! curl -fsS http://localhost:8787/health >/dev/null 2>&1; then
   exit 1
 fi
 
-echo "Applying Prisma migrations..." >&2
-npx prisma migrate dev --name dev
+echo "Applying Prisma migrations (non-interactive)..." >&2
+if ! npx prisma migrate deploy; then
+  echo "ERROR: Prisma migrate deploy failed for apps/web." >&2
+  echo "If you changed schema.prisma, create a migration explicitly:" >&2
+  echo "  cd $WEB_DIR && npx prisma migrate dev --name <migration_name>" >&2
+  exit 1
+fi
 
 echo "Generating Prisma client..." >&2
 npx prisma generate
 
 echo "Starting Next.js dev server..." >&2
+if [[ "$SKIP_NEXT_START" == "1" ]]; then
+  echo "Next.js dev already running on :$WEB_PORT; not starting another instance." >&2
+  if [[ "$DETACH" == "1" ]]; then
+    echo "Detached: services are running in background." >&2
+    echo "Logs: /tmp/gh-*.log" >&2
+    exit 0
+  fi
+  wait
+fi
+
+if is_port_listening "$WEB_PORT"; then
+  echo "ERROR: Port :$WEB_PORT is already in use; cannot start Next.js dev." >&2
+  echo "Stop the process using :$WEB_PORT or set PORT in apps/web/.env (then rerun)." >&2
+  exit 1
+fi
+
+if [[ "$DETACH" == "1" ]]; then
+  (nohup npm run dev >/tmp/web-next.log 2>&1) &
+  BG_PIDS+=("$!")
+  echo "$!" >/tmp/web-next.pid
+  echo "Detached: Next.js is starting in background." >&2
+  echo "Logs: /tmp/web-next.log" >&2
+  exit 0
+fi
+
 npm run dev

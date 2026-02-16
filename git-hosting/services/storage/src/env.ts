@@ -6,6 +6,7 @@ const envSchema = z.object({
   GIT_PROJECT_ROOT: z.string().min(1).default('/tmp/gh-storage/repos'),
   PUBLIC_BASE_URL: z.string().url().default('http://localhost:7104'),
   AUTH_BASE_URL: z.string().url().default('http://localhost:7102'),
+  INTERNAL_API_KEY: z.string().optional().default(''),
   RATE_LIMIT_ENABLED: z
     .preprocess((v: unknown) => (typeof v === 'string' ? v.toLowerCase() : v), z.union([z.boolean(), z.enum(['true', 'false'])]))
     .default(true)

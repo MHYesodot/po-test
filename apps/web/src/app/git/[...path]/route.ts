@@ -1,8 +1,6 @@
-export const runtime = "nodejs";
+import { ghStorageFetch } from "@/lib/gitHostingStorageClient";
 
-function getStorageInternalBaseUrl() {
-  return process.env.GH_STORAGE_INTERNAL_BASE_URL ?? "http://localhost:7104";
-}
+export const runtime = "nodejs";
 
 function filterRequestHeaders(headers: Headers) {
   // Forward only what we need for git smart http.
@@ -33,6 +31,12 @@ function filterRequestHeaders(headers: Headers) {
     if (value) out.set(key, value);
   }
 
+  // Defense in depth: never forward internal trust headers.
+  // (Even though the allowlist above excludes them, keep this explicit.)
+  for (const [key] of out.entries()) {
+    if (key.toLowerCase().startsWith('x-internal-')) out.delete(key);
+  }
+
   return out;
 }
 
@@ -58,24 +62,19 @@ async function proxy(req: Request, ctx: { params: Promise<{ path: string[] }> })
   const { path } = await ctx.params;
   const incomingUrl = new URL(req.url);
 
-  const storageBase = getStorageInternalBaseUrl();
-  const upstream = new URL(storageBase);
-  upstream.pathname = `/git/${path.map(encodeURIComponent).join("/")}`;
-  upstream.search = incomingUrl.search;
+  const upstreamPath = `/git/${path.map(encodeURIComponent).join("/")}`;
 
   const headers = filterRequestHeaders(req.headers);
 
-  const init: RequestInit = {
-    method: req.method,
+  const resp = await ghStorageFetch({
+    method: req.method as "GET" | "POST",
+    path: upstreamPath,
+    search: incomingUrl.search,
     headers,
     // Git clients send POST bodies; stream it through.
     body: req.method === "GET" || req.method === "HEAD" ? undefined : req.body,
-    cache: "no-store",
-    // @ts-expect-error Node fetch streaming requirement
-    duplex: "half",
-  };
-
-  const resp = await fetch(upstream, init);
+    duplex: req.method === "GET" || req.method === "HEAD" ? undefined : "half",
+  });
 
   return new Response(resp.body, {
     status: resp.status,

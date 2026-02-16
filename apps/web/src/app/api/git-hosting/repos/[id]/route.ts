@@ -3,51 +3,43 @@ import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getGitHostingMetadataBaseUrl, type GhRepo } from "@/lib/gitHosting";
+import { type GhRepo } from "@/lib/gitHosting";
+import { ghAuthFetchJson } from "@/lib/gitHostingAuthClient";
+import { ghMetadataFetchJson } from "@/lib/gitHostingMetadataClient";
+import { getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
 
 export const runtime = "nodejs";
 
-function getGhAuthBaseUrl() {
-  return process.env.GH_AUTH_BASE_URL ?? "http://localhost:7102";
-}
-
 function getInternalApiKey() {
-  return process.env.GH_AUTH_INTERNAL_API_KEY ?? null;
+  return getGitHostingInternalApiKey();
 }
 
 async function fetchRepo(repoId: string): Promise<GhRepo | null> {
-  const baseUrl = getGitHostingMetadataBaseUrl();
-  const res = await fetch(new URL(`/repos/${encodeURIComponent(repoId)}`, baseUrl), {
-    headers: { accept: "application/json" },
-    cache: "no-store",
-  });
-  if (!res.ok) return null;
-  const data = (await res.json()) as { repo?: GhRepo };
-  return data.repo ?? null;
+  try {
+    const data = await ghMetadataFetchJson<{ repo?: GhRepo }>({
+      method: "GET",
+      path: `/repos/${encodeURIComponent(repoId)}`,
+    });
+    return data.repo ?? null;
+  } catch {
+    return null;
+  }
 }
 
-async function userHasAnyGrant(userId: string, repoId: string): Promise<boolean> {
+async function userHasAnyGrant(req: Request, userId: string, repoId: string): Promise<boolean> {
   const apiKey = getInternalApiKey();
   if (!apiKey) return false;
 
   try {
-    const upstream = new URL("/grants", getGhAuthBaseUrl());
-    upstream.searchParams.set("repoId", repoId);
-
-    const res = await fetch(upstream.toString(), {
-      method: "GET",
-      headers: {
-        accept: "application/json",
-        "x-internal-api-key": apiKey,
-      },
-      cache: "no-store",
-    });
-
-    if (!res.ok) return false;
-
-    const data = (await res.json()) as {
+    const data = await ghAuthFetchJson<{
       grants?: Array<{ userId: string; role: string }>;
-    };
+    }>({
+      req,
+      method: "GET",
+      path: "/grants",
+      actorUserId: userId,
+      searchParams: { repoId },
+    });
     const grants = Array.isArray(data.grants) ? data.grants : [];
     return grants.some((g) => g.userId === userId);
   } catch {
@@ -56,7 +48,7 @@ async function userHasAnyGrant(userId: string, repoId: string): Promise<boolean>
 }
 
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
@@ -77,7 +69,7 @@ export async function GET(
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
 
-  const allowed = repo.ownerId === me.id || (await userHasAnyGrant(me.id, repo.id));
+  const allowed = repo.ownerId === me.id || (await userHasAnyGrant(req, me.id, repo.id));
   if (!allowed) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }

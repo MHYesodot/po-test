@@ -1,5 +1,6 @@
 import { getServerSession } from "next-auth";
 import { cookies } from "next/headers";
+import type { CSSProperties } from "react";
 
 import { authOptions } from "@/lib/auth";
 import { isSiteAdminEmail } from "@/lib/admin";
@@ -21,6 +22,9 @@ export default async function RepoLayout({
   const cookieVal = cookieStore.get("repo-files-sidebar-open")?.value;
   const filesSidebarOpen = cookieVal === "0" ? false : true;
   const filesSidebarLeftPad = filesSidebarOpen ? "304px" : "0px";
+  const paneStyle = {
+    ["--repo-files-pane-left-pad" as string]: filesSidebarLeftPad,
+  } as CSSProperties;
 
   const session = await getServerSession(authOptions);
   const email = session?.user?.email;
@@ -34,7 +38,7 @@ export default async function RepoLayout({
           <div
             id="repo-files-pane-shell"
             className="transition-[padding] duration-200 lg:pl-[var(--repo-files-pane-left-pad)]"
-            style={{ ["--repo-files-pane-left-pad" as any]: filesSidebarLeftPad }}
+            style={paneStyle}
           >
             <div className="mx-auto w-full max-w-screen-2xl space-y-6 px-4 sm:px-6">
               <header className="space-y-3">

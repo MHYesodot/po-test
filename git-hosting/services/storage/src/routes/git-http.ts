@@ -4,6 +4,9 @@ import { z } from 'zod';
 import { spawn } from 'node:child_process';
 import { repoBarePath, pathExists, repoByNamePath, resolveRepoIdFromByName } from '../git.js';
 import { request } from 'undici';
+import { getOrCreateCorrelationId, parseInternalActorHeadersV1 } from '@po/kernel';
+
+import { pdpDecideV1 } from '../authz/pdpClient.js';
 
 async function ensureGitHttpServicesEnabled(repoPath: string): Promise<void> {
   // Git disables push over HTTP by default unless http.receivepack is enabled.
@@ -62,13 +65,59 @@ function extractAccessToken(authHeader: unknown): string | null {
 
 async function authorizeOrThrow(opts: {
   authBaseUrl: string;
-  token: string;
+  internalApiKey?: string;
+  token?: string;
   repoId: string;
   action: 'repo.read' | 'repo.write';
+  internalUserId?: string;
+  reqHeaders?: Record<string, any>;
   forwardedFor?: string;
   realIp?: string;
   cfConnectingIp?: string;
 }) {
+  if (opts.internalUserId) {
+    if (!opts.internalApiKey) {
+      throw Object.assign(new Error('missing_internal_api_key'), { statusCode: 502 });
+    }
+
+    let decision: { allowed?: boolean; reason?: string };
+    try {
+      const out = await pdpDecideV1({
+        authBaseUrl: opts.authBaseUrl,
+        internalApiKey: opts.internalApiKey,
+        reqHeaders: opts.reqHeaders,
+        forwardedFor: opts.forwardedFor,
+        realIp: opts.realIp,
+        cfConnectingIp: opts.cfConnectingIp,
+        body: {
+          principal_id: opts.internalUserId,
+          action: opts.action,
+          // Placeholders until org/workspace mapping is defined.
+          org_id: 'local',
+          workspace_id: opts.repoId,
+          artifact_ref: { type: 'repo', id: opts.repoId }
+        }
+      });
+      decision = out.decision;
+    } catch (err: any) {
+      if (err?.kind === 'pdp_unauthorized') {
+        throw Object.assign(new Error('unauthorized'), { statusCode: 502 });
+      }
+      throw Object.assign(new Error('auth_error'), { statusCode: 502 });
+    }
+
+    if (!decision.allowed) {
+      const reason = decision.reason || 'forbidden';
+      const statusCode = reason === 'deleted' ? 404 : 403;
+      throw Object.assign(new Error(reason), { statusCode });
+    }
+    return;
+  }
+
+  if (!opts.token) {
+    throw Object.assign(new Error('missing_token'), { statusCode: 401 });
+  }
+
   const url = new URL('/authorize', opts.authBaseUrl);
   const resp = await request(url.toString(), {
     method: 'POST',
@@ -165,6 +214,7 @@ export async function registerGitHttpRoutes(
     gitProjectRoot: string;
     publicBaseUrl: string;
     authBaseUrl: string;
+    internalApiKey: string;
     requireAuth: boolean;
     allowPush: boolean;
     rateLimit: { readMax: number; writeMax: number; missingAuthMax: number; timeWindow: number } | null;
@@ -210,17 +260,31 @@ export async function registerGitHttpRoutes(
     }
 
     if (opts.requireAuth) {
-      const token = extractAccessToken(req.headers['authorization']);
-      if (!token) {
+      const internalActor = parseInternalActorHeadersV1(req.headers as any, opts.internalApiKey);
+      let internalUserId = internalActor.kind === 'trusted' ? internalActor.principal_id : '';
+      if (internalActor.kind === 'untrusted') {
+        req.log?.warn(
+          { hasInternalUserId: true, reason: internalActor.reason },
+          'git-http.internal-actor.untrusted'
+        );
+        internalUserId = '';
+      }
+
+      const token = internalUserId ? undefined : (extractAccessToken(req.headers['authorization']) ?? undefined);
+      if (!internalUserId && !token) {
         reply.header('www-authenticate', 'Basic realm="Codeza Git"');
         return reply.code(401).send({ error: 'missing_token' });
       }
+
       try {
         await authorizeOrThrow({
           authBaseUrl: opts.authBaseUrl,
+          internalApiKey: opts.internalApiKey,
           token,
           repoId,
           action,
+          internalUserId: internalUserId || undefined,
+          reqHeaders: req.headers as any,
           forwardedFor: typeof req.headers['x-forwarded-for'] === 'string' ? req.headers['x-forwarded-for'] : undefined,
           realIp: typeof req.headers['x-real-ip'] === 'string' ? req.headers['x-real-ip'] : undefined,
           cfConnectingIp: typeof req.headers['cf-connecting-ip'] === 'string' ? req.headers['cf-connecting-ip'] : undefined
@@ -274,6 +338,16 @@ export async function registerGitHttpRoutes(
 
     let headerBuffer = Buffer.alloc(0);
     let headersSent = false;
+    let responseFinalized = false;
+
+    const send502Once = (payload: unknown) => {
+      if (responseFinalized) return;
+      responseFinalized = true;
+      if (!reply.raw.headersSent) {
+        reply.raw.writeHead(502, { 'content-type': 'application/json' });
+      }
+      reply.raw.end(JSON.stringify(payload));
+    };
 
     const sendHeadersIfReady = (chunk: Buffer) => {
       headerBuffer = Buffer.concat([headerBuffer, chunk]);
@@ -302,6 +376,7 @@ export async function registerGitHttpRoutes(
     };
 
     child.stdout.on('data', (chunk: Buffer) => {
+      if (responseFinalized) return;
       if (!headersSent) {
         sendHeadersIfReady(chunk);
         if (!headersSent) return;
@@ -311,26 +386,20 @@ export async function registerGitHttpRoutes(
     });
 
     child.stdout.on('end', () => {
-      if (!headersSent) {
-        reply.raw.writeHead(502, { 'content-type': 'application/json' });
-        reply.raw.end(JSON.stringify({ error: 'git_backend_no_response' }));
-        return;
-      }
+      if (responseFinalized) return;
+      if (!headersSent) return send502Once({ error: 'git_backend_no_response' });
+      responseFinalized = true;
       reply.raw.end();
     });
 
     child.on('close', (code: number | null) => {
-      if (!headersSent) {
-        reply.raw.writeHead(502, { 'content-type': 'application/json' });
-        reply.raw.end(JSON.stringify({ error: 'git_backend_closed', code }));
-      }
+      if (responseFinalized) return;
+      if (!headersSent) return send502Once({ error: 'git_backend_closed', code });
     });
 
     child.on('error', (err: Error) => {
-      if (!headersSent) {
-        reply.raw.writeHead(502, { 'content-type': 'application/json' });
-        reply.raw.end(JSON.stringify({ error: 'git_backend_error', message: err.message }));
-      }
+      if (responseFinalized) return;
+      if (!headersSent) return send502Once({ error: 'git_backend_error', message: err.message });
     });
   }
 
@@ -377,17 +446,34 @@ export async function registerGitHttpRoutes(
     }
 
     if (opts.requireAuth) {
-      const token = extractAccessToken(req.headers['authorization']);
-      if (!token) {
+      let internalUserId =
+        typeof req.headers['x-internal-user-id'] === 'string' ? req.headers['x-internal-user-id'].trim() : '';
+
+      if (internalUserId) {
+        const expectedInternalKey = (opts.internalApiKey ?? '').trim();
+        const providedInternalKey =
+          typeof req.headers['x-internal-api-key'] === 'string' ? req.headers['x-internal-api-key'].trim() : '';
+
+        if (!expectedInternalKey || providedInternalKey !== expectedInternalKey) {
+          req.log?.warn({ hasInternalUserId: true }, 'git-http.internal-actor.untrusted');
+          internalUserId = '';
+        }
+      }
+
+      const token = internalUserId ? undefined : (extractAccessToken(req.headers['authorization']) ?? undefined);
+      if (!internalUserId && !token) {
         reply.header('www-authenticate', 'Basic realm="Codeza Git"');
         return reply.code(401).send({ error: 'missing_token' });
       }
       try {
         await authorizeOrThrow({
           authBaseUrl: opts.authBaseUrl,
+          internalApiKey: opts.internalApiKey,
           token,
           repoId,
           action,
+          internalUserId: internalUserId || undefined,
+          reqHeaders: req.headers as any,
           forwardedFor: typeof req.headers['x-forwarded-for'] === 'string' ? req.headers['x-forwarded-for'] : undefined,
           realIp: typeof req.headers['x-real-ip'] === 'string' ? req.headers['x-real-ip'] : undefined,
           cfConnectingIp: typeof req.headers['cf-connecting-ip'] === 'string' ? req.headers['cf-connecting-ip'] : undefined
@@ -508,11 +594,19 @@ export async function registerGitHttpRoutes(
         }
       : undefined;
 
-  app.all('/git/:owner/:name.git', gitRouteOpts as any, handlerByOwnerName);
-  app.all('/git/:owner/:name.git/*', gitRouteOpts as any, handlerByOwnerName);
+  if (gitRouteOpts) {
+    app.all('/git/:owner/:name.git', gitRouteOpts as any, handlerByOwnerName);
+    app.all('/git/:owner/:name.git/*', gitRouteOpts as any, handlerByOwnerName);
 
-  app.all('/git/:repoId', gitRouteOpts as any, handlerByRepoId);
-  app.all('/git/:repoId/*', gitRouteOpts as any, handlerByRepoId);
+    app.all('/git/:repoId', gitRouteOpts as any, handlerByRepoId);
+    app.all('/git/:repoId/*', gitRouteOpts as any, handlerByRepoId);
+  } else {
+    app.all('/git/:owner/:name.git', handlerByOwnerName);
+    app.all('/git/:owner/:name.git/*', handlerByOwnerName);
+
+    app.all('/git/:repoId', handlerByRepoId);
+    app.all('/git/:repoId/*', handlerByRepoId);
+  }
 
   // Convenience endpoint for humans
   app.get('/git', async () => {

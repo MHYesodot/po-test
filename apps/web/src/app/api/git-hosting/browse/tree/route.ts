@@ -1,19 +1,19 @@
-import { NextResponse } from "next/server";
-
 import { browseTree } from "@/lib/ghBrowse";
 import { getInternalUserIdFromSession } from "@/lib/internalUser";
+import { createApiResponder } from "@/lib/observability/http";
 
 export const runtime = "nodejs";
 
 export async function GET(req: Request) {
-  const url = new URL(req.url);
-  const owner = (url.searchParams.get("owner") ?? "").trim();
-  const name = (url.searchParams.get("name") ?? "").trim();
-  const ref = (url.searchParams.get("ref") ?? "").trim();
-  const path = (url.searchParams.get("path") ?? "").trim();
+  const api = createApiResponder(req, "GET");
+
+  const owner = (api.url.searchParams.get("owner") ?? "").trim();
+  const name = (api.url.searchParams.get("name") ?? "").trim();
+  const ref = (api.url.searchParams.get("ref") ?? "").trim();
+  const path = (api.url.searchParams.get("path") ?? "").trim();
 
   if (!owner || !name) {
-    return NextResponse.json({ error: "invalid_request" }, { status: 400 });
+    return api.json({ error: "invalid_request" }, 400);
   }
 
   const internalUserId = await getInternalUserIdFromSession();
@@ -27,13 +27,13 @@ export async function GET(req: Request) {
       withLastCommit: false,
       internalUserId,
     });
-    return NextResponse.json(tree);
+    return api.json(tree, 200);
   } catch (err: unknown) {
     const status =
       typeof err === "object" && err && "status" in err && typeof (err as { status?: unknown }).status === "number"
         ? ((err as { status: number }).status ?? 500)
         : 500;
 
-    return NextResponse.json({ error: "browse_failed" }, { status });
+    return api.error(err, status, { error: "browse_failed" });
   }
 }
