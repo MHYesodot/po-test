@@ -20,6 +20,9 @@ This document is binding for any automated or human agent making changes in this
    - If a policy can be checked automatically, add/extend a gate script.
 5. **Boundary security model is explicit.**
    - Internal headers are not trusted unless the internal API key is proven.
+6. **Progress must be explicit and continuously updated.**
+   - For any non-trivial task (multi-step changes, migrations, new gates), maintain a short step list and update statuses as work proceeds.
+   - Do not batch work silently; record when a step is started and when it is completed.
 
 ## Canonical Sources (Docs-as-Law)
 
