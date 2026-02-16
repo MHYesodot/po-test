@@ -92,6 +92,15 @@ Artifacts:
 - Compose file: [docker-compose.git-hosting.ci-smoke.yml](../../docker-compose.git-hosting.ci-smoke.yml)
 - Smoke script: [scripts/ci-smoke-git-hosting.sh](../../scripts/ci-smoke-git-hosting.sh)
 
+Local notes:
+- For local runs (not CI), the smoke scripts may generate ephemeral strong secrets to satisfy production env validation.
+  - Disable this behavior with: `SMOKE_STRICT_SECRETS=1`
+  - CI behavior is unchanged.
+- If repo-root `.env` is not present, the scripts will also try `apps/web/.env` (common local dev location).
+
+Related (end-to-end flow smoke):
+- Script: [scripts/ci-smoke-git-hosting-flow.sh](../../scripts/ci-smoke-git-hosting-flow.sh)
+
 ### 3.8 Secrets discipline
 
 - No plaintext secrets committed.
@@ -108,6 +117,10 @@ CI gate:
 Local command:
 - `node ./scripts/no_bypass_check.mjs`
 - `node ./scripts/metadata_internal_key_check.mjs`
+- `node ./scripts/no_allowlists_guard.mjs`
+
+Additional policy:
+- Guard scripts must be exception-free (no expandable allowlists). Enforcement: `scripts/no_allowlists_guard.mjs`.
 
 ## 4) Contract validation (kernel gates)
 
