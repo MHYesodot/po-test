@@ -4,7 +4,7 @@ set -euo pipefail
 cat <<'TXT'
 Cloudflare Git edge rules (copy/paste)
 
-1) Cache bypass rule
+1) Cache rule ("Bypass cache")
 - Expression:
   http.request.uri.path contains "/git/"
 
@@ -35,10 +35,6 @@ Cloudflare Git edge rules (copy/paste)
 Cloudflare plan note
 - Free plan typically allows only 1 rate limiting rule per zone.
   If you're on Free, use the missing-auth rule at the edge and rely on origin rate limiting for reads/writes.
-
-5) Optional allowlist rule (example)
-- Expression:
-  (ip.src in {203.0.113.10 203.0.113.11}) and http.request.uri.path contains "/git/"
 
 Verification
 - curl -i https://<host>/git/<owner>/<repo>.git/info/refs?service=git-upload-pack

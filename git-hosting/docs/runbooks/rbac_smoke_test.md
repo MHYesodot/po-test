@@ -1,5 +1,8 @@
 # Runbook — RBAC smoke test (Git push revoke)
 
+Note: this document lives under `git-hosting/docs/**` as a legacy/working planning artifact. Platform-wide standards and contracts are authoritative under `docs/**`.
+See: `docs/architecture/docs_topology_migration_plan.md`.
+
 Goal: prove that repo grants immediately affect Git Smart HTTP authorization on the real domain path.
 
 This smoke test verifies:

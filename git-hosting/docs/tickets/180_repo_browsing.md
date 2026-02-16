@@ -1,5 +1,8 @@
 # Epic — Repo browsing UI (GitHub/GitLab parity) (CZGIT-180)
 
+Note: this document lives under `git-hosting/docs/**` as a legacy/working planning artifact. Platform-wide standards and contracts are authoritative under `docs/**`.
+See: `docs/architecture/docs_topology_migration_plan.md`.
+
 מטרה: לאפשר ללקוח “לראות את הריפו” כמו פלטפורמות רימוט אמיתיות (GitHub/GitLab):
 branches/tags/commits, browsing tree + file viewer, README rendering, ו־permalinks.
 

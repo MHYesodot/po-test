@@ -1,5 +1,8 @@
 # Cloudflare edge rules for Git Smart HTTP (`/git/*`)
 
+Note: this document lives under `git-hosting/docs/**` as a legacy/working planning artifact. Platform-wide standards and contracts are authoritative under `docs/**`.
+See: `docs/architecture/docs_topology_migration_plan.md`.
+
 Goal: protect Codeza Git Hosting Smart HTTP endpoints (clone/fetch/push) exposed via the web app domain under `/git/*`.
 
 This is intentionally **path-based** (works even when the app and Git share the same hostname).

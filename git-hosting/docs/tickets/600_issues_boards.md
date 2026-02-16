@@ -1,5 +1,8 @@
 # Epic — Issues / Boards (CZGIT-600)
 
+Note: this document lives under `git-hosting/docs/**` as a legacy/working planning artifact. Platform-wide standards and contracts are authoritative under `docs/**`.
+See: `docs/architecture/docs_topology_migration_plan.md`.
+
 ## CZGIT-601 — Issues v1
 
 ### CZGIT-601-S1 (FS) — Data model

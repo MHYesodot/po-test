@@ -1,5 +1,8 @@
 # Epic — Data Platform (CZGIT-1200)
 
+Note: this document lives under `git-hosting/docs/**` as a legacy/working planning artifact. Platform-wide standards and contracts are authoritative under `docs/**`.
+See: `docs/architecture/docs_topology_migration_plan.md`.
+
 מטרת האפיק: להפוך את כל האירועים (git/pr/ci/webhooks/issues) ל־warehouse עם backfill, DQ, dashboards ומודלי עלות.
 
 ## CZGIT-1201 — Event contracts

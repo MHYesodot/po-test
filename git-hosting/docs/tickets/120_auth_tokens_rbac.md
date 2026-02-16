@@ -1,5 +1,8 @@
 # Epic — Auth/Tokens/RBAC/Audit (CZGIT-120)
 
+Note: this document lives under `git-hosting/docs/**` as a legacy/working planning artifact. Platform-wide standards and contracts are authoritative under `docs/**`.
+See: `docs/architecture/docs_topology_migration_plan.md`.
+
 מכסה PATs (כמו GitHub/GitLab), grants, org/team RBAC, audit log, security hardening.
 
 ## CZGIT-121 — PAT governance (UI+API)

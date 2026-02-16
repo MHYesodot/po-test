@@ -1,5 +1,8 @@
 # Epic — Billing / Quotas (CZGIT-1000)
 
+Note: this document lives under `git-hosting/docs/**` as a legacy/working planning artifact. Platform-wide standards and contracts are authoritative under `docs/**`.
+See: `docs/architecture/docs_topology_migration_plan.md`.
+
 ## CZGIT-1001 — Quotas model v1
 
 ### CZGIT-1001-S1 (FS/DATA) — Define billable meters

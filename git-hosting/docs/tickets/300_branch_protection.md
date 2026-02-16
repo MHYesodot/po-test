@@ -1,5 +1,8 @@
 # Epic — Branch protection (CZGIT-300)
 
+Note: this document lives under `git-hosting/docs/**` as a legacy/working planning artifact. Platform-wide standards and contracts are authoritative under `docs/**`.
+See: `docs/architecture/docs_topology_migration_plan.md`.
+
 ## CZGIT-301 — Protected branches
 
 ### CZGIT-301-S1 (FS) — Data model

@@ -1,5 +1,8 @@
 # Epic — Webhooks / Integrations (CZGIT-700)
 
+Note: this document lives under `git-hosting/docs/**` as a legacy/working planning artifact. Platform-wide standards and contracts are authoritative under `docs/**`.
+See: `docs/architecture/docs_topology_migration_plan.md`.
+
 ## CZGIT-701 — Webhooks v1
 
 ### CZGIT-701-S1 (FS) — Data model
