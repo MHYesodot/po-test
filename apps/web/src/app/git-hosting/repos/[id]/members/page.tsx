@@ -6,7 +6,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { RepoMembersPanel } from "@/components/RepoMembersPanel";
 import { getGitHostingMetadataBaseUrl, type GhRepo } from "@/lib/gitHosting";
-import { getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
+import { buildGitHostingInternalHeaders, getGitHostingInternalApiKey, requireGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
 import { ghAuthFetchJson } from "@/lib/gitHostingAuthClient";
 
 function getInternalApiKey() {
@@ -15,8 +15,9 @@ function getInternalApiKey() {
 
 async function getRepo(repoId: string): Promise<GhRepo | null> {
   const baseUrl = getGitHostingMetadataBaseUrl();
+  const apiKey = requireGitHostingInternalApiKey();
   const res = await fetch(new URL(`/repos/${encodeURIComponent(repoId)}`, baseUrl), {
-    headers: { accept: "application/json" },
+    headers: { accept: "application/json", ...buildGitHostingInternalHeaders({ apiKey }) },
     cache: "no-store",
   });
   if (!res.ok) return null;

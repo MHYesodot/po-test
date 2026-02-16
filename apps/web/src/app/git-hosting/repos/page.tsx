@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getGitHostingMetadataBaseUrl, type GhRepo } from "@/lib/gitHosting";
+import { buildGitHostingInternalHeaders, requireGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
 import { SubmitButton } from "@/components/SubmitButton";
 import { GitCreateRepoAutofocus } from "@/components/GitCreateRepoAutofocus";
 import { createGitHostingRepo } from "@/app/git-hosting/actions";
@@ -15,8 +16,13 @@ async function listMyRepos(userId: string): Promise<GhRepo[]> {
   url.searchParams.set("ownerType", "USER");
   url.searchParams.set("ownerId", userId);
 
+  const apiKey = requireGitHostingInternalApiKey();
+
   const res = await fetch(url, {
-    headers: { accept: "application/json" },
+    headers: {
+      accept: "application/json",
+      ...buildGitHostingInternalHeaders({ apiKey }),
+    },
     cache: "no-store",
   });
 

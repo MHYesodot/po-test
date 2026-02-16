@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getGitHostingMetadataBaseUrl, getGitHostingRouterBaseUrl, type GhRepo, type GhRoute } from "@/lib/gitHosting";
-import { getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
+import { buildGitHostingInternalHeaders, requireGitHostingInternalApiKey, getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
 import { ghAuthFetchJson } from "@/lib/gitHostingAuthClient";
 import { GitAccessTokenBox } from "@/components/GitAccessTokenBox";
 import { CopyToClipboardButton } from "@/components/CopyToClipboardButton";
@@ -43,8 +43,9 @@ function toSameOriginUrl(urlOrPath: string, publicOrigin: string | null): string
 
 async function getRepo(repoId: string): Promise<GhRepo> {
   const baseUrl = getGitHostingMetadataBaseUrl();
+  const apiKey = requireGitHostingInternalApiKey();
   const res = await fetch(new URL(`/repos/${encodeURIComponent(repoId)}`, baseUrl), {
-    headers: { accept: "application/json" },
+    headers: { accept: "application/json", ...buildGitHostingInternalHeaders({ apiKey }) },
     cache: "no-store",
   });
   if (!res.ok) throw new Error(`metadata error: ${res.status}`);
@@ -64,12 +65,13 @@ async function getRoute(repoId: string): Promise<GhRoute> {
 
 async function getEvents(repoId: string): Promise<Array<{ id: string; topic: string; status: string; createdAt: string; publishedAt: string | null }>> {
   const baseUrl = getGitHostingMetadataBaseUrl();
+  const apiKey = requireGitHostingInternalApiKey();
   const url = new URL('/events', baseUrl);
   url.searchParams.set('repoId', repoId);
   url.searchParams.set('limit', '50');
 
   const res = await fetch(url, {
-    headers: { accept: 'application/json' },
+    headers: { accept: 'application/json', ...buildGitHostingInternalHeaders({ apiKey }) },
     cache: 'no-store'
   });
   if (!res.ok) return [];
