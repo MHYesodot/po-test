@@ -16,9 +16,6 @@ function isWebSourceFile(path) {
 
 const ALLOWLIST = new Set([
   'apps/web/src/lib/gitHostingRouterClient.ts',
-
-  // Status page hits /healthz and is intentionally a lightweight direct check.
-  'apps/web/src/app/git-hosting/status/page.tsx',
 ]);
 
 const BAD_PATTERNS = [
