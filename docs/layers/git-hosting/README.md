@@ -6,14 +6,18 @@ This folder is the git-hosting layer’s documentation area.
 
 Some git-hosting endpoints support an "internal actor" mode via `x-internal-user-id`.
 
-For safety, `x-internal-user-id` must be treated as untrusted unless the *same request* includes `x-internal-api-key` matching the receiving service's `INTERNAL_API_KEY`.
+The trust model and enforcement rules for internal actor headers are defined by the kernel PEP standard:
+
+- PEP standard: [docs/kernel/pep_standard_v0.md](../../kernel/pep_standard_v0.md)
 
 ## Internal-only control plane endpoints
 
 `gh-metadata` is treated as an internal control plane service.
 
-- All non-health endpoints (e.g. `/repos`, `/repos/:id`, `/events`) require `x-internal-api-key`.
-- Any service calling `gh-metadata` must include `x-internal-api-key` and must have `INTERNAL_API_KEY` configured.
+Details (including required headers) are enforced by platform gates and should not be duplicated here:
+
+- Static gate: `scripts/metadata_internal_key_check.mjs`
+- Boundary rule (no-bypass + internal header trust): [docs/kernel/pep_standard_v0.md](../../kernel/pep_standard_v0.md)
 
 Further reading:
 

@@ -1,8 +1,8 @@
-# git-hosting legacy plans (current location)
+# git-hosting legacy plans (temporary location)
 
 This file exists to ensure we **do not lose** previously-created plans while we transition to a platform-owned root `docs/` tree.
 
-## Current source of truth (still in place)
+## Legacy planning artifacts (still in place)
 
 The following documents currently live under the git-hosting layer:
 
@@ -48,4 +48,4 @@ Runbooks:
 
 See: [docs/architecture/docs_topology_migration_plan.md](../../architecture/docs_topology_migration_plan.md)
 
-Until that migration is executed, the legacy docs above remain authoritative for git-hosting execution tracking.
+Until that migration is executed, treat the legacy docs above as the current working location for git-hosting execution tracking.
