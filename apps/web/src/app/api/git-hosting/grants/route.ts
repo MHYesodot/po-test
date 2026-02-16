@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { createApiResponder } from "@/lib/observability/http";
 import { ghAuthFetchJson, getGitHostingAuthBaseUrl } from "@/lib/gitHostingAuthClient";
+import { getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
 
 export const runtime = "nodejs";
 
@@ -15,7 +16,7 @@ function getGhAuthBaseUrl() {
 function getInternalApiKey() {
   // Kept for compatibility with existing error payloads.
   // ghAuthFetchJson requires the key and will throw if missing.
-  return (process.env.GH_AUTH_INTERNAL_API_KEY ?? "").trim();
+  return getGitHostingInternalApiKey() ?? "";
 }
 
 const listQuerySchema = z.object({

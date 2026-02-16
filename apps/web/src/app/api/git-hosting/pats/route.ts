@@ -2,6 +2,7 @@ import { createApiResponder } from "@/lib/observability/http";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { ghAuthFetchJson, getGitHostingAuthBaseUrl } from "@/lib/gitHostingAuthClient";
+import { getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
 import { getServerSession } from "next-auth";
 import { z } from "zod";
 
@@ -10,7 +11,7 @@ function getGhAuthBaseUrl() {
   return getGitHostingAuthBaseUrl();
 }
 function getInternalApiKey() {
-  return (process.env.GH_AUTH_INTERNAL_API_KEY ?? "").trim() || null;
+  return getGitHostingInternalApiKey();
 }
 const createBodySchema = z.object({
   name: z.string().min(1).max(100).optional(),

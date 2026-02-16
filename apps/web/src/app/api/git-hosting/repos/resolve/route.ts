@@ -6,6 +6,7 @@ import { type GhRepo } from "@/lib/gitHosting";
 import { createApiResponder } from "@/lib/observability/http";
 import { ghAuthFetchJson, getGitHostingAuthBaseUrl } from "@/lib/gitHostingAuthClient";
 import { ghMetadataFetchJson } from "@/lib/gitHostingMetadataClient";
+import { getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
 
 export const runtime = "nodejs";
 
@@ -14,7 +15,7 @@ function getGhAuthBaseUrl() {
 }
 
 function getInternalApiKey() {
-  return (process.env.GH_AUTH_INTERNAL_API_KEY ?? "").trim() || null;
+  return getGitHostingInternalApiKey();
 }
 
 async function fetchReposForOwner(ownerId: string): Promise<GhRepo[]> {

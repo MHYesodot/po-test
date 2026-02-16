@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { isSiteAdminEmail } from "@/lib/admin";
 import { createApiResponder } from "@/lib/observability/http";
 import { ghAuthFetchJson, getGitHostingAuthBaseUrl } from "@/lib/gitHostingAuthClient";
+import { getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
 
 export const runtime = "nodejs";
 
@@ -15,7 +16,7 @@ function getGhAuthBaseUrl() {
 
 
 function getInternalApiKey() {
-  return (process.env.GH_AUTH_INTERNAL_API_KEY ?? "").trim() || null;
+  return getGitHostingInternalApiKey();
 }
 
 const querySchema = z.object({
