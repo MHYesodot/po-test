@@ -206,6 +206,36 @@ if ! grep -qi '^www-authenticate: Basic realm="Codeza Git"' "$tmp_headers"; then
   exit 1
 fi
 
+# Also ensure an invalid internal API key does not make internal identity headers trusted.
+tmp_headers_bad="$(mktemp)"
+tmp_body_bad="$(mktemp)"
+trap 'rm -f "$tmp_headers" "$tmp_body" "$tmp_headers_bad" "$tmp_body_bad"' RETURN
+
+unauth_code_bad="$(
+  curl -sS -o "$tmp_body_bad" -D "$tmp_headers_bad" -w '%{http_code}' \
+    -H "x-internal-user-id: ${owner_id}" \
+    -H "x-internal-api-key: invalid-key" \
+    "$unauth_url" || true
+)"
+
+if [[ "$unauth_code_bad" != "401" ]]; then
+  echo "ERROR: expected 401 when sending x-internal-user-id with invalid internal key; got ${unauth_code_bad}" >&2
+  echo "url: $unauth_url" >&2
+  echo "--- response headers ---" >&2
+  cat "$tmp_headers_bad" >&2 || true
+  echo "--- response body (head) ---" >&2
+  head -c 400 "$tmp_body_bad" >&2 || true
+  echo >&2
+  exit 1
+fi
+
+if ! grep -qi '^www-authenticate: Basic realm="Codeza Git"' "$tmp_headers_bad"; then
+  echo "ERROR: expected WWW-Authenticate header on 401 for git smart http (invalid internal key case)" >&2
+  echo "--- response headers ---" >&2
+  cat "$tmp_headers_bad" >&2 || true
+  exit 1
+fi
+
 # 4) Create a local repo, commit, push via Git Smart HTTP
 workdir="$(mktemp -d)"
 trap 'rm -rf "$workdir"' RETURN
