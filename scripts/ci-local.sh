@@ -4,6 +4,52 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export ROOT_DIR
 
+usage() {
+  cat >&2 <<'USAGE'
+Usage:
+  ./scripts/ci-local.sh               # run all steps (default)
+  ./scripts/ci-local.sh --list        # list step names
+  ./scripts/ci-local.sh --only NAME   # run only a named step (repeatable)
+  ./scripts/ci-local.sh --from NAME   # run from a named step (inclusive)
+
+Notes:
+  - Step names must match the banner text exactly.
+  - --only can be provided multiple times.
+USAGE
+}
+
+STEP_ORDER=()
+RUN_ONLY=()
+RUN_FROM=""
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --list)
+      LIST_ONLY=1
+      shift
+      ;;
+    --only)
+      [[ $# -ge 2 ]] || { echo "ERROR: --only requires a step name" >&2; usage; exit 2; }
+      RUN_ONLY+=("$2")
+      shift 2
+      ;;
+    --from)
+      [[ $# -ge 2 ]] || { echo "ERROR: --from requires a step name" >&2; usage; exit 2; }
+      RUN_FROM="$2"
+      shift 2
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "ERROR: unknown argument: $1" >&2
+      usage
+      exit 2
+      ;;
+  esac
+done
+
 need() {
   command -v "$1" >/dev/null 2>&1 || {
     echo "ERROR: missing required command: $1" >&2
@@ -21,6 +67,50 @@ run_step() {
   shift
   banner "$name"
   "$@"
+}
+
+register_step() {
+  STEP_ORDER+=("$1")
+}
+
+step_should_run() {
+  local name="$1"
+
+  if [[ -n "${LIST_ONLY:-}" ]]; then
+    return 1
+  fi
+
+  if [[ ${#RUN_ONLY[@]} -gt 0 ]]; then
+    local wanted
+    for wanted in "${RUN_ONLY[@]}"; do
+      if [[ "$name" == "$wanted" ]]; then
+        return 0
+      fi
+    done
+    return 1
+  fi
+
+  if [[ -n "$RUN_FROM" ]]; then
+    if [[ "${RUN_FROM_ACTIVE:-0}" == "1" ]]; then
+      return 0
+    fi
+    if [[ "$name" == "$RUN_FROM" ]]; then
+      RUN_FROM_ACTIVE=1
+      return 0
+    fi
+    return 1
+  fi
+
+  return 0
+}
+
+run_step_if_selected() {
+  local name="$1"
+  shift
+  register_step "$name"
+  if step_should_run "$name"; then
+    run_step "$name" "$@"
+  fi
 }
 
 generate_secret_hex_64() {
@@ -53,7 +143,7 @@ fi
 # ------------------------
 # repo:hygiene
 # ------------------------
-run_step "repo:hygiene (CI-equivalent)" bash -lc '
+run_step_if_selected "repo:hygiene (CI-equivalent)" bash -lc '
   set -euo pipefail
   if git ls-files | grep -E "(^|/)node_modules/" >/dev/null; then
     echo "ERROR: node_modules is tracked by git." >&2
@@ -87,12 +177,12 @@ run_step "repo:hygiene (CI-equivalent)" bash -lc '
 # ------------------------
 # docs:links
 # ------------------------
-run_step "docs:links" bash ./scripts/docs_link_scan.sh
+run_step_if_selected "docs:links" bash ./scripts/docs_link_scan.sh
 
 # ------------------------
 # kernel:event_envelope_examples
 # ------------------------
-run_step "kernel:event_envelope_examples" python3 ./scripts/event_envelope_validate.py
+run_step_if_selected "kernel:event_envelope_examples" python3 ./scripts/event_envelope_validate.py
 
 # ------------------------
 # web:lint_typecheck_build (CI-equivalent)
@@ -105,7 +195,7 @@ export_default_if_unset REALTIME_PUBLISH_SECRET "ci-realtime-publish-secret-0123
 export_default_if_unset GH_AUTH_INTERNAL_API_KEY "ci-gh-auth-internal-api-key-012345"
 export_default_if_unset GH_AUTH_JWT_SECRET "ci-gh-auth-jwt-secret-0123456789abcdef"
 
-run_step "web:lint_typecheck_build" bash -lc '
+run_step_if_selected "web:lint_typecheck_build" bash -lc '
   set -euo pipefail
   cd apps/web
   npm ci
@@ -119,7 +209,7 @@ run_step "web:lint_typecheck_build" bash -lc '
 # ------------------------
 # realtime:install
 # ------------------------
-run_step "realtime:install" bash -lc '
+run_step_if_selected "realtime:install" bash -lc '
   set -euo pipefail
   cd apps/realtime
   npm ci
@@ -134,13 +224,13 @@ run_step "realtime:install" bash -lc '
 # CI provides these. For local, ensure they exist without leaking secrets.
 if [[ -z "${REALTIME_SECRET:-}" ]]; then export REALTIME_SECRET="$(generate_secret_hex_64)"; fi
 if [[ -z "${REALTIME_PUBLISH_SECRET:-}" ]]; then export REALTIME_PUBLISH_SECRET="$(generate_secret_hex_64)"; fi
-run_step "dev-stack:smoke" bash ./scripts/ci-smoke-dev-stack.sh
+run_step_if_selected "dev-stack:smoke" bash ./scripts/ci-smoke-dev-stack.sh
 
 # ------------------------
 # git-hosting:smoke + flow_smoke
 # ------------------------
-run_step "git-hosting:smoke" bash ./scripts/ci-smoke-git-hosting.sh
-run_step "git-hosting:flow_smoke" bash ./scripts/ci-smoke-git-hosting-flow.sh
+run_step_if_selected "git-hosting:smoke" bash ./scripts/ci-smoke-git-hosting.sh
+run_step_if_selected "git-hosting:flow_smoke" bash ./scripts/ci-smoke-git-hosting-flow.sh
 
 # ------------------------
 # git-hosting:auth_golden_cases (local equivalent)
@@ -148,7 +238,7 @@ run_step "git-hosting:flow_smoke" bash ./scripts/ci-smoke-git-hosting-flow.sh
 # The CI job starts gh-auth + gh-metadata against ephemeral postgres/redis services.
 # Locally we use the existing git-hosting CI-smoke compose to boot the same services,
 # then run the golden-case runner against the published ports.
-run_step "git-hosting:auth_golden_cases (local equivalent)" bash -lc '
+run_step_if_selected "git-hosting:auth_golden_cases (local equivalent)" bash -lc '
   set -euo pipefail
   COMPOSE_FILE="${COMPOSE_FILE:-$ROOT_DIR/docker-compose.git-hosting.ci-smoke.yml}"
   export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-local-gh-golden-$(date +%s)}"
@@ -214,6 +304,45 @@ NODE
 
   node git-hosting/scripts/auth-golden-cases.mjs
 '
+
+if [[ -n "${LIST_ONLY:-}" ]]; then
+  for s in "${STEP_ORDER[@]}"; do
+    echo "$s"
+  done
+  exit 0
+fi
+
+if [[ ${#RUN_ONLY[@]} -gt 0 ]]; then
+  for wanted in "${RUN_ONLY[@]}"; do
+    found=0
+    for s in "${STEP_ORDER[@]}"; do
+      if [[ "$s" == "$wanted" ]]; then
+        found=1
+        break
+      fi
+    done
+    if [[ "$found" != "1" ]]; then
+      echo "ERROR: unknown step name for --only: $wanted" >&2
+      echo "Run: ./scripts/ci-local.sh --list" >&2
+      exit 2
+    fi
+  done
+fi
+
+if [[ -n "$RUN_FROM" ]]; then
+  found=0
+  for s in "${STEP_ORDER[@]}"; do
+    if [[ "$s" == "$RUN_FROM" ]]; then
+      found=1
+      break
+    fi
+  done
+  if [[ "$found" != "1" ]]; then
+    echo "ERROR: unknown step name for --from: $RUN_FROM" >&2
+    echo "Run: ./scripts/ci-local.sh --list" >&2
+    exit 2
+  fi
+fi
 
 echo ""
 echo "ALL LOCAL CI STEPS: PASS" >&2
