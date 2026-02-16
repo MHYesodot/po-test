@@ -5,7 +5,7 @@ import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isSiteAdminEmail } from "@/lib/admin";
-import { buildGitHostingInternalHeaders, getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
+import { getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
 import { getGitHostingAuthBaseUrl, ghAuthFetch } from "@/lib/gitHostingAuthClient";
 
 export const runtime = "nodejs";
