@@ -2,8 +2,7 @@ import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getGitHostingBrowseBaseUrl } from "@/lib/gitHosting";
-import { buildGitHostingInternalHeaders, getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
+import { ghBrowseFetch } from "@/lib/gitHostingBrowseClient";
 
 export const runtime = "nodejs";
 
@@ -61,31 +60,26 @@ export async function GET(
   const me = email ? await prisma.user.findUnique({ where: { email }, select: { id: true } }) : null;
 
   const incomingUrl = new URL(req.url);
-  const baseUrl = getGitHostingBrowseBaseUrl();
-  const upstream = new URL(`/by-name/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/raw`, baseUrl);
-  upstream.searchParams.set("ref", ref);
-  upstream.searchParams.set("path", filePath);
-
-  // preserve client cache-busting query params if any
+  const extraSearchParams: Record<string, string> = {};
   for (const [k, v] of incomingUrl.searchParams.entries()) {
     if (k === "ref" || k === "path") continue;
-    upstream.searchParams.set(k, v);
+    extraSearchParams[k] = v;
   }
 
   const headers = filterRequestHeaders(req.headers);
-  headers.set("accept", headers.get("accept") ?? "application/octet-stream");
-  const internalApiKey = getGitHostingInternalApiKey();
-  if (me?.id && internalApiKey) {
-    const internalHeaders = buildGitHostingInternalHeaders({ apiKey: internalApiKey, req, internalUserId: me.id });
-    for (const [k, v] of Object.entries(internalHeaders)) {
-      headers.set(k, v);
-    }
-  }
-
-  const resp = await fetch(upstream, {
+  const accept = headers.get("accept") ?? "application/octet-stream";
+  const resp = await ghBrowseFetch({
+    req,
     method: "GET",
+    path: `/by-name/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/raw`,
+    internalUserId: me?.id ?? null,
     headers,
-    cache: "no-store",
+    accept,
+    searchParams: {
+      ref,
+      path: filePath,
+      ...extraSearchParams,
+    },
   });
 
   return new Response(resp.body, {

@@ -16,9 +16,6 @@ function isWebSourceFile(path) {
 
 const ALLOWLIST = new Set([
   'apps/web/src/lib/gitHostingBrowseClient.ts',
-
-  // Streaming raw endpoint intentionally manages headers and streams bytes.
-  'apps/web/src/app/[owner]/[name]/-/raw/[...path]/route.ts',
 ]);
 
 const BAD_PATTERNS = [
