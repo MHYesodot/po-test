@@ -1,5 +1,8 @@
 # מפת אפיון (Spec Map) — Git Hosting Platform
 
+Note: this document lives under `git-hosting/docs/**` as a legacy/working planning artifact. Platform-wide standards and contracts are authoritative under `docs/**`.
+See: `docs/architecture/docs_topology_migration_plan.md`.
+
 מטרה: פלטפורמת Git גלובלית (בסגנון GitHub/GitLab) עם הפרדה ברורה בין:
 - **Control Plane**: זהויות, הרשאות, מטא־דאטה, PR/Issues/CI, מדיניות.
 - **Data Plane**: העברת Git (SSH/HTTPS), אחסון אובייקטים/pack, שכפול, GC.
