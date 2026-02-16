@@ -18,9 +18,29 @@ need docker
 need curl
 need git
 
+load_dotenv_if_present() {
+  local dotenv_file=""
+  if [[ -f "$ROOT_DIR/.env" ]]; then
+    dotenv_file="$ROOT_DIR/.env"
+  elif [[ -f "$ROOT_DIR/apps/web/.env" ]]; then
+    dotenv_file="$ROOT_DIR/apps/web/.env"
+  fi
+
+  if [[ -n "$dotenv_file" ]]; then
+    set -a
+    # shellcheck disable=SC1090
+    source "$dotenv_file"
+    set +a
+  fi
+}
+
 if ! docker compose version >/dev/null 2>&1; then
   echo "ERROR: docker compose (v2) is required" >&2
   exit 1
+fi
+
+if [[ -z "${GH_AUTH_INTERNAL_API_KEY:-}" ]]; then
+  load_dotenv_if_present
 fi
 
 if [[ -z "${GH_AUTH_INTERNAL_API_KEY:-}" ]]; then
