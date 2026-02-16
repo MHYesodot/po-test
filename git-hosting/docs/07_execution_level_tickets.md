@@ -97,7 +97,7 @@
 - **איפה**:
   - `git-hosting/services/storage/src/routes/git-http.ts` (authorization required vs optional)
   - `git-hosting/services/auth/src/routes/authorize.ts` (action=repo.read/write)
-  - `git-hosting/services/metadata` (repo visibility source of truth)
+  - `git-hosting/services/metadata` (repo visibility system of record)
 - **API**:
   - storage צריך לדעת visibility (2 אופציות):
     1) router/auth מחזיר allow/deny based on visibility; storage תמיד דורש auth.

@@ -29,6 +29,10 @@ These are optional; defaults work in most dev setups.
 - `INTERNAL_KEY`
   - Required.
   - Must match the server’s `INTERNAL_API_KEY` value.
+
+Reference (authoritative trust model):
+
+- `docs/kernel/pep_standard_v0.md`
 - `OWNER_HANDLE` (default `michael`)
 - `REPO_ID`, `REPO_NAME`, `GIT_URL`
   - Use these to target a specific repo instead of auto-picking from `/tmp/gh-storage`.

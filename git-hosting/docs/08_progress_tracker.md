@@ -2,6 +2,9 @@
 
 מטרה: מסמך יחיד שמראה *בדיוק איפה אנחנו עומדים* ומה המשימה הבאה, ברזולוציה של ביצוע (paths/מסכים/API/שכבות).
 
+Note: this file lives under `git-hosting/docs/**` as a legacy/working tracker. Platform-wide standards and contracts are authoritative under `docs/**`.
+See: `docs/architecture/docs_topology_migration_plan.md`.
+
 ## איך משתמשים במסמך
 - כל סעיף הוא checklist. מסמנים `[x]` כשזה *רץ מקומית* + יש DoD (בדיקה/תיעוד קצר).
 - אם משהו “קיים בקוד” אבל לא ואלידציה E2E — משאירים `[ ]` ומוסיפים הערה תחת “Blockers/Notes”.
@@ -52,7 +55,7 @@
 
 ## Phase 0/1 — Git HTTPS GA (must be rock-solid)
 
-Source of truth: `git-hosting/docs/tickets/100_git_https_ga.md`
+Working ticket (legacy location): `git-hosting/docs/tickets/100_git_https_ga.md`
 
 ### Transport correctness
 - [x] Missing creds returns 401 + `WWW-Authenticate: Basic realm="Codeza Git"` (storage)
@@ -80,7 +83,7 @@ Source of truth: `git-hosting/docs/tickets/100_git_https_ga.md`
 
 ## Phase 1 — Auth/Tokens/RBAC/Audit (GitHub/GitLab parity)
 
-Source of truth: `git-hosting/docs/tickets/120_auth_tokens_rbac.md`
+Working ticket (legacy location): `git-hosting/docs/tickets/120_auth_tokens_rbac.md`
 
 ### PAT UX parity
 - [x] Create/list/revoke PATs works via internal proxy (web)
