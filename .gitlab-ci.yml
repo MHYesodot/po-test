@@ -47,6 +47,7 @@ repo:hygiene:
     - node ./scripts/web_gh_metadata_wrapper_guard.mjs
     - node ./scripts/web_gh_router_wrapper_guard.mjs
     - node ./scripts/web_gh_storage_wrapper_guard.mjs
+    - node ./scripts/web_gh_browse_wrapper_guard.mjs
     - node ./scripts/observability_log_schema_guard.mjs
     - node ./scripts/web_observability_field_case_guard.mjs
     - node ./scripts/web_env_var_contract_guard.mjs
