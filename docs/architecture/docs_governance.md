@@ -5,6 +5,9 @@ Status: DRAFT
 This document defines the binding governance rules for documentation in this repository.
 Docs are treated as architecture: they are versioned, reviewable, and must remain navigable.
 
+Binding enforcement workflow for agents (human or automated):
+- Governance runbook: [docs/governance/agent_runbook.md](../governance/agent_runbook.md)
+
 ---
 
 ## 1) Goals
@@ -40,6 +43,9 @@ Docs are treated as architecture: they are versioned, reviewable, and must remai
 - Do not duplicate “authoritative truth”. Prefer links to the current source.
 - Legacy layer docs may remain in place until an explicit migration PR is executed.
 
+- Agents (human or automated) must follow the phase-gated workflow and non-negotiables in:
+  - [docs/governance/agent_runbook.md](../governance/agent_runbook.md)
+
 ## 4) Review gates
 
 - Any change to kernel ontology/invariants/contracts requires:
@@ -71,3 +77,4 @@ Docs are treated as architecture: they are versioned, reviewable, and must remai
 
 - Master plan: [docs/roadmap/master_work_plan_v5.md](../roadmap/master_work_plan_v5.md)
 - Docs topology migration plan: [docs/architecture/docs_topology_migration_plan.md](docs_topology_migration_plan.md)
+- Governance runbook: [docs/governance/agent_runbook.md](../governance/agent_runbook.md)
