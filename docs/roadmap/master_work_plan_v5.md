@@ -618,7 +618,7 @@ Task tracking fields (required for every task):
 
 #### Existing Documentation
 - ADR-0003: [docs/architecture/adrs/ADR-0003-authorization-pdp-pep.md](../architecture/adrs/ADR-0003-authorization-pdp-pep.md)
-- Git-hosting legacy plans index (authoritative during migration): [docs/layers/git-hosting/legacy_plans_index.md](../layers/git-hosting/legacy_plans_index.md)
+- Git-hosting legacy plans index (working location during migration): [docs/layers/git-hosting/legacy_plans_index.md](../layers/git-hosting/legacy_plans_index.md)
 
 #### 1) Scope & boundaries
 - Formalize permissions. Central PDP contract. Distributed PEP enforcement points.

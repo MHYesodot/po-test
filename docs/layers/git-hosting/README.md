@@ -24,7 +24,7 @@ Further reading:
 - Authorization model: [docs/architecture/adrs/ADR-0003-authorization-pdp-pep.md](../../architecture/adrs/ADR-0003-authorization-pdp-pep.md)
 - Storage service notes: [git-hosting/services/storage/README.md](../../../git-hosting/services/storage/README.md)
 
-During migration, the authoritative legacy plans remain indexed here:
+During migration, the legacy plans remain indexed here:
 
 - Legacy plans index: [docs/layers/git-hosting/legacy_plans_index.md](legacy_plans_index.md)
 

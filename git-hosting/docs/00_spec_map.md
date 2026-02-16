@@ -24,7 +24,7 @@ See: `docs/architecture/docs_topology_migration_plan.md`.
 - **AuthN** → מוציא זהות (principal) וטוקן קצר חיים.
 - **AuthZ/Policy** → מחזיר החלטה (allow/deny + scope) לכל פעולה.
 - **Repo Router** → ממפה `repo_id` ל־(shard, primary_region, endpoints).
-- **Metadata** → מקור אמת למטא־דאטה, בעלויות, הרשאות, אירועים.
+- **Metadata** → system of record למטא־דאטה, בעלויות, הרשאות, אירועים.
 
 ---
 
