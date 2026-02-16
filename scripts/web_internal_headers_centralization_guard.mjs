@@ -14,9 +14,8 @@ function isWebSourceFile(path) {
   return path.endsWith('.ts') || path.endsWith('.tsx') || path.endsWith('.js') || path.endsWith('.mjs');
 }
 
-const ALLOWLIST = new Set([
-  'apps/web/src/lib/gitHostingInternal.ts',
-]);
+// The only supported place to set x-internal-* headers.
+const WRAPPER_IMPLEMENTATION_FILE = 'apps/web/src/lib/gitHostingInternal.ts';
 
 const SET_PATTERNS = [
   /\bheaders\.(set|append)\(\s*['"]x-internal-api-key['"]/g,
@@ -32,7 +31,7 @@ async function main() {
   const offenders = [];
 
   for (const file of files) {
-    if (ALLOWLIST.has(file)) continue;
+    if (file === WRAPPER_IMPLEMENTATION_FILE) continue;
     const content = await fs.readFile(file, 'utf8');
 
     const hits = [];

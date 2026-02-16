@@ -14,9 +14,8 @@ function isWebSourceFile(path) {
   return path.endsWith('.ts') || path.endsWith('.tsx') || path.endsWith('.js') || path.endsWith('.mjs');
 }
 
-const ALLOWLIST = new Set([
-  'apps/web/src/lib/gitHostingStorageClient.ts',
-]);
+// The only supported place to directly call gh-storage endpoints.
+const WRAPPER_IMPLEMENTATION_FILE = 'apps/web/src/lib/gitHostingStorageClient.ts';
 
 const BAD_PATTERNS = [
   // Constructing gh-storage /repos URLs using any base URL getter.
@@ -35,7 +34,7 @@ async function main() {
   const offenders = [];
 
   for (const file of files) {
-    if (ALLOWLIST.has(file)) continue;
+    if (file === WRAPPER_IMPLEMENTATION_FILE) continue;
     const content = await fs.readFile(file, 'utf8');
 
     const hits = [];

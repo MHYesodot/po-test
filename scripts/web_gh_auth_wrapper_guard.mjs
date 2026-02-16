@@ -14,10 +14,8 @@ function isWebSourceFile(path) {
   return path.endsWith('.ts') || path.endsWith('.tsx') || path.endsWith('.js') || path.endsWith('.mjs');
 }
 
-const ALLOWLIST = new Set([
-  // The only supported place to directly call gh-auth JSON endpoints.
-  'apps/web/src/lib/gitHostingAuthClient.ts',
-]);
+// The only supported place to directly call gh-auth endpoints.
+const WRAPPER_IMPLEMENTATION_FILE = 'apps/web/src/lib/gitHostingAuthClient.ts';
 
 const BAD_PATTERNS = [
   // Common pattern: fetch(new URL('/grants', getGhAuthBaseUrl()))
@@ -48,7 +46,7 @@ async function main() {
   const offenders = [];
 
   for (const file of files) {
-    if (ALLOWLIST.has(file)) continue;
+    if (file === WRAPPER_IMPLEMENTATION_FILE) continue;
     const content = await fs.readFile(file, 'utf8');
 
     const hits = [];
