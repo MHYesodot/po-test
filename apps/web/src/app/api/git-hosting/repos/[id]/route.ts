@@ -3,8 +3,9 @@ import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getGitHostingMetadataBaseUrl, type GhRepo } from "@/lib/gitHosting";
+import { type GhRepo } from "@/lib/gitHosting";
 import { ghAuthFetchJson, getGitHostingAuthBaseUrl } from "@/lib/gitHostingAuthClient";
+import { ghMetadataFetchJson } from "@/lib/gitHostingMetadataClient";
 
 export const runtime = "nodejs";
 
@@ -17,14 +18,15 @@ function getInternalApiKey() {
 }
 
 async function fetchRepo(repoId: string): Promise<GhRepo | null> {
-  const baseUrl = getGitHostingMetadataBaseUrl();
-  const res = await fetch(new URL(`/repos/${encodeURIComponent(repoId)}`, baseUrl), {
-    headers: { accept: "application/json" },
-    cache: "no-store",
-  });
-  if (!res.ok) return null;
-  const data = (await res.json()) as { repo?: GhRepo };
-  return data.repo ?? null;
+  try {
+    const data = await ghMetadataFetchJson<{ repo?: GhRepo }>({
+      method: "GET",
+      path: `/repos/${encodeURIComponent(repoId)}`,
+    });
+    return data.repo ?? null;
+  } catch {
+    return null;
+  }
 }
 
 async function userHasAnyGrant(req: Request, userId: string, repoId: string): Promise<boolean> {

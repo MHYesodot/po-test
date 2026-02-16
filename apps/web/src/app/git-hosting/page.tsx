@@ -4,21 +4,21 @@ import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { isSiteAdminEmail } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
-import { getGitHostingMetadataBaseUrl } from "@/lib/gitHosting";
+import { ghMetadataFetchJson } from "@/lib/gitHostingMetadataClient";
 
 async function getOwnerEvents(userId: string): Promise<Array<{ id: string; topic: string; aggregateId: string | null; status: string; createdAt: string }>> {
-  const baseUrl = getGitHostingMetadataBaseUrl();
-  const url = new URL('/events/owner', baseUrl);
-  url.searchParams.set('ownerType', 'USER');
-  url.searchParams.set('ownerId', userId);
-  url.searchParams.set('limit', '20');
-
-  const res = await fetch(url, { headers: { accept: 'application/json' }, cache: 'no-store' });
-  if (!res.ok) return [];
-  const data = (await res.json()) as {
-    events: Array<{ id: string; topic: string; aggregateId: string | null; status: string; createdAt: string }>;
-  };
-  return Array.isArray(data.events) ? data.events : [];
+  try {
+    const data = await ghMetadataFetchJson<{
+      events: Array<{ id: string; topic: string; aggregateId: string | null; status: string; createdAt: string }>;
+    }>({
+      method: "GET",
+      path: "/events/owner",
+      searchParams: { ownerType: "USER", ownerId: userId, limit: 20 },
+    });
+    return Array.isArray(data.events) ? data.events : [];
+  } catch {
+    return [];
+  }
 }
 
 export default async function GitHostingPage() {

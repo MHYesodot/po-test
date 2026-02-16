@@ -6,8 +6,9 @@ import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getGitHostingMetadataBaseUrl, repoVisibilitySchema } from "@/lib/gitHosting";
+import { repoVisibilitySchema } from "@/lib/gitHosting";
 import { ghAuthFetchJson } from "@/lib/gitHostingAuthClient";
+import { ghMetadataFetchJson } from "@/lib/gitHostingMetadataClient";
 
 function normalizeRepoName(value: string) {
   return value
@@ -39,29 +40,17 @@ export async function createGitHostingRepo(formData: FormData) {
     ? repoVisibilitySchema.parse(visibilityRaw)
     : "PRIVATE";
 
-  const baseUrl = getGitHostingMetadataBaseUrl();
-  const res = await fetch(new URL("/repos", baseUrl), {
+  const data = await ghMetadataFetchJson<{ repo?: { id?: string } }>({
     method: "POST",
-    headers: {
-      "content-type": "application/json",
-      accept: "application/json",
-    },
-    body: JSON.stringify({
+    path: "/repos",
+    body: {
       ownerType: "USER",
       ownerId: me.id,
       ownerHandle: me.username,
       name,
       visibility,
-    }),
-    cache: "no-store",
+    },
   });
-
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`metadata error: ${res.status}: ${text}`);
-  }
-
-  const data = (await res.json()) as { repo?: { id?: string } };
   const repoId = data?.repo?.id;
   if (!repoId) {
     throw new Error("metadata error: missing repo id");

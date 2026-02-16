@@ -2,9 +2,10 @@ import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getGitHostingMetadataBaseUrl, type GhRepo } from "@/lib/gitHosting";
+import { type GhRepo } from "@/lib/gitHosting";
 import { createApiResponder } from "@/lib/observability/http";
 import { ghAuthFetchJson, getGitHostingAuthBaseUrl } from "@/lib/gitHostingAuthClient";
+import { ghMetadataFetchJson } from "@/lib/gitHostingMetadataClient";
 
 export const runtime = "nodejs";
 
@@ -17,18 +18,16 @@ function getInternalApiKey() {
 }
 
 async function fetchReposForOwner(ownerId: string): Promise<GhRepo[]> {
-  const baseUrl = getGitHostingMetadataBaseUrl();
-  const url = new URL("/repos", baseUrl);
-  url.searchParams.set("ownerType", "USER");
-  url.searchParams.set("ownerId", ownerId);
-
-  const res = await fetch(url, {
-    headers: { accept: "application/json" },
-    cache: "no-store",
-  });
-  if (!res.ok) return [];
-  const data = (await res.json()) as { repos?: GhRepo[] };
-  return Array.isArray(data.repos) ? data.repos : [];
+  try {
+    const data = await ghMetadataFetchJson<{ repos?: GhRepo[] }>({
+      method: "GET",
+      path: "/repos",
+      searchParams: { ownerType: "USER", ownerId },
+    });
+    return Array.isArray(data.repos) ? data.repos : [];
+  } catch {
+    return [];
+  }
 }
 
 async function userHasAnyGrant(req: Request, userId: string, repoId: string): Promise<boolean> {

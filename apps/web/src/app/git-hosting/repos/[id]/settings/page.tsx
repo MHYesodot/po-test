@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getGitHostingMetadataBaseUrl, type GhRepo } from "@/lib/gitHosting";
+import { type GhRepo } from "@/lib/gitHosting";
+import { ghMetadataFetchJson } from "@/lib/gitHostingMetadataClient";
 import { GitRepoRenameForm } from "@/components/GitRepoRenameForm";
 import { GitRepoTransferForm } from "@/components/GitRepoTransferForm";
 import { GitRepoArchiveForm } from "@/components/GitRepoArchiveForm";
@@ -12,13 +13,10 @@ import { GitRepoDefaultBranchForm } from "@/components/GitRepoDefaultBranchForm"
 import { browseBranches } from "@/lib/ghBrowse";
 
 async function getRepo(repoId: string): Promise<GhRepo> {
-  const baseUrl = getGitHostingMetadataBaseUrl();
-  const res = await fetch(new URL(`/repos/${encodeURIComponent(repoId)}`, baseUrl), {
-    headers: { accept: "application/json" },
-    cache: "no-store",
+  const data = await ghMetadataFetchJson<{ repo: GhRepo }>({
+    method: "GET",
+    path: `/repos/${encodeURIComponent(repoId)}`,
   });
-  if (!res.ok) throw new Error(`metadata error: ${res.status}`);
-  const data = (await res.json()) as { repo: GhRepo };
   return data.repo;
 }
 
