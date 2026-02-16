@@ -2,7 +2,7 @@
 
 מטרה: מסמך יחיד שמראה *בדיוק איפה אנחנו עומדים* ומה המשימה הבאה, ברזולוציה של ביצוע (paths/מסכים/API/שכבות).
 
-Note: this file lives under `git-hosting/docs/**` as a legacy/working tracker. Platform-wide standards and contracts are authoritative under `docs/**`.
+Note: this document lives under `git-hosting/docs/**` as a legacy/working planning artifact. Platform-wide standards and contracts are authoritative under `docs/**`.
 See: `docs/architecture/docs_topology_migration_plan.md`.
 
 ## איך משתמשים במסמך
