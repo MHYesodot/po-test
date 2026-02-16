@@ -94,6 +94,7 @@ function bestEffortClientIp(req: any): string | null {
 async function emitAuditEvent(
   app: FastifyInstance,
   opts: { authBaseUrl: string; internalApiKey: string },
+  correlationId: string,
   event: {
     action: 'REPO_CREATED' | 'REPO_UPDATED' | 'REPO_DELETED';
     userId: string;
@@ -115,7 +116,8 @@ async function emitAuditEvent(
       headers: {
         'content-type': 'application/json',
         accept: 'application/json',
-        'x-internal-api-key': opts.internalApiKey
+        'x-internal-api-key': opts.internalApiKey,
+        'x-correlation-id': correlationId
       },
       body: JSON.stringify(event),
       cache: 'no-store'
@@ -241,7 +243,7 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
     const subjectUserId = repo.ownerType === 'USER' ? repo.ownerId : null;
     const subjectUserHandle = repo.ownerType === 'USER' ? ((repo as any).ownerHandle ?? null) : null;
 
-    await emitAuditEvent(app, opts, {
+    await emitAuditEvent(app, opts, correlationId, {
       action: 'REPO_CREATED',
       userId: actorUserId ?? repo.ownerId,
       userHandle: actorUserHandle,
@@ -352,7 +354,7 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
     const subjectUserId = before.ownerType === 'USER' ? before.ownerId : null;
     const subjectUserHandle = before.ownerType === 'USER' ? (before.ownerHandle ?? null) : null;
 
-    await emitAuditEvent(app, opts, {
+    await emitAuditEvent(app, opts, correlationId, {
       action: 'REPO_UPDATED',
       userId: actorUserId ?? before.ownerId,
       userHandle: actorUserHandle,
@@ -448,7 +450,7 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
     const subjectUserId = before.ownerType === 'USER' ? before.ownerId : null;
     const subjectUserHandle = before.ownerType === 'USER' ? (before.ownerHandle ?? null) : null;
 
-    await emitAuditEvent(app, opts, {
+    await emitAuditEvent(app, opts, correlationId, {
       action: 'REPO_DELETED',
       userId: actorUserId ?? before.ownerId,
       userHandle: actorUserHandle,

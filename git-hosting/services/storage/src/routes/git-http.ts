@@ -118,12 +118,15 @@ async function authorizeOrThrow(opts: {
     throw Object.assign(new Error('missing_token'), { statusCode: 401 });
   }
 
+  const correlationId = getOrCreateCorrelationId((opts.reqHeaders ?? {}) as any);
+
   const url = new URL('/authorize', opts.authBaseUrl);
   const resp = await request(url.toString(), {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
       accept: 'application/json',
+      'x-correlation-id': correlationId,
       ...(opts.forwardedFor ? { 'x-forwarded-for': opts.forwardedFor } : {}),
       ...(opts.realIp ? { 'x-real-ip': opts.realIp } : {}),
       ...(opts.cfConnectingIp ? { 'cf-connecting-ip': opts.cfConnectingIp } : {})

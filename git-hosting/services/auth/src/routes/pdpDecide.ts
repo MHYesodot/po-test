@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { getOrCreateCorrelationId } from '@po/kernel';
 
 import { checkInternalApiKey } from '../internalKey.js';
 
@@ -36,20 +37,33 @@ function roleAllows(role: import('@prisma/client').RepoRole, action: RepoAction)
   return rank[role] >= required;
 }
 
-async function getRepoState(opts: { metadataBaseUrl: string; internalApiKey: string; repoId: string }): Promise<RepoState | null> {
+async function getRepoState(opts: {
+  metadataBaseUrl: string;
+  internalApiKey: string;
+  repoId: string;
+  correlationId: string;
+}): Promise<RepoState | null> {
   const url = new URL(`/repos/${encodeURIComponent(opts.repoId)}`, opts.metadataBaseUrl);
-  const res = await fetch(url.toString(), { headers: { accept: 'application/json', 'x-internal-api-key': opts.internalApiKey } });
+  const res = await fetch(url.toString(), {
+    headers: { accept: 'application/json', 'x-internal-api-key': opts.internalApiKey, 'x-correlation-id': opts.correlationId }
+  });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`metadata_error:${res.status}`);
   const data = (await res.json()) as { repo?: RepoState };
   return data?.repo ?? null;
 }
 
-async function ownerFallbackAllow(opts: { metadataBaseUrl: string; internalApiKey: string; repoId: string; userId: string }): Promise<boolean> {
+async function ownerFallbackAllow(opts: {
+  metadataBaseUrl: string;
+  internalApiKey: string;
+  repoId: string;
+  userId: string;
+  correlationId: string;
+}): Promise<boolean> {
   try {
     const url = new URL(`/repos/${encodeURIComponent(opts.repoId)}`, opts.metadataBaseUrl);
     const res = await fetch(url.toString(), {
-      headers: { accept: 'application/json', 'x-internal-api-key': opts.internalApiKey }
+      headers: { accept: 'application/json', 'x-internal-api-key': opts.internalApiKey, 'x-correlation-id': opts.correlationId }
     });
     if (!res.ok) return false;
 
@@ -78,6 +92,8 @@ export async function registerPdpDecideRoutes(
     async (req, reply) => {
       if (!requireInternalKey(req as any, reply)) return;
 
+      const correlationId = getOrCreateCorrelationId((req as any).headers ?? undefined);
+
       const parsed = pdpDecideBody.safeParse(req.body);
       if (!parsed.success) {
         return reply.code(400).send({ error: 'invalid_request' });
@@ -100,7 +116,12 @@ export async function registerPdpDecideRoutes(
       // Enforce repo lifecycle constraints via metadata.
       let state: RepoState | null = null;
       try {
-        state = await getRepoState({ metadataBaseUrl: opts.metadataBaseUrl, internalApiKey: opts.internalApiKey, repoId: body.artifact_ref.id });
+        state = await getRepoState({
+          metadataBaseUrl: opts.metadataBaseUrl,
+          internalApiKey: opts.internalApiKey,
+          repoId: body.artifact_ref.id,
+          correlationId
+        });
         if (!state) {
           const out = { allowed: false, decision_id: decisionId, policy_ids: [] as string[], reason: 'deleted' };
           return reply.send(out);
@@ -137,7 +158,8 @@ export async function registerPdpDecideRoutes(
         metadataBaseUrl: opts.metadataBaseUrl,
         internalApiKey: opts.internalApiKey,
         repoId: body.artifact_ref.id,
-        userId: body.principal_id
+        userId: body.principal_id,
+        correlationId
       });
       if (!allowByOwner) {
         const out = { allowed: false, decision_id: decisionId, policy_ids: [] as string[], reason: 'forbidden' };

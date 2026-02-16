@@ -4,12 +4,22 @@ import Fastify from 'fastify';
 import { loadEnv } from './env.js';
 import { registerHealthRoutes } from './routes/health.js';
 import { registerBrowseRoutes } from './routes/browse.js';
+import { getOrCreateCorrelationId } from '@po/kernel';
 
 const env = loadEnv(process.env);
 
 const app = Fastify({
   logger: {
     level: env.LOG_LEVEL
+  }
+});
+
+app.addHook('onRequest', async (req, reply) => {
+  const correlationId = getOrCreateCorrelationId(req.headers as any);
+  reply.header('x-correlation-id', correlationId);
+  const anyLog = (req as any).log;
+  if (anyLog && typeof anyLog.child === 'function') {
+    (req as any).log = anyLog.child({ correlation_id: correlationId });
   }
 });
 

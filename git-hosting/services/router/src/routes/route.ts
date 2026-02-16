@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { request } from 'undici';
 import { z } from 'zod';
+import { getOrCreateCorrelationId } from '@po/kernel';
 
 const repoIdSchema = z.object({ repoId: z.string().min(1) });
 
@@ -20,9 +21,13 @@ async function ensureRepoInitialized(opts: {
   repoId: string;
   ownerHandle: string;
   name: string;
+  correlationId: string;
 }) {
   const existsUrl = new URL(`/repos/${encodeURIComponent(opts.repoId)}/exists`, opts.storageBaseUrl);
-  const existsResp = await request(existsUrl.toString(), { method: 'GET' });
+  const existsResp = await request(existsUrl.toString(), {
+    method: 'GET',
+    headers: { accept: 'application/json', 'x-correlation-id': opts.correlationId }
+  });
   if (existsResp.statusCode < 200 || existsResp.statusCode >= 300) {
     // If storage is unhealthy, don't fail routing; clone will fail anyway.
     return;
@@ -35,7 +40,7 @@ async function ensureRepoInitialized(opts: {
   // Idempotent init; ignore errors so routing still works.
   await request(initUrl.toString(), {
     method: 'POST',
-    headers: { 'content-type': 'application/json', accept: 'application/json' },
+    headers: { 'content-type': 'application/json', accept: 'application/json', 'x-correlation-id': opts.correlationId },
     body: JSON.stringify({ ownerHandle: opts.ownerHandle, name: opts.name })
   }).catch(() => undefined);
 }
@@ -51,6 +56,7 @@ export async function registerRouteRoutes(
   }
 ) {
   app.get<{ Params: { repoId: string } }>('/route/:repoId', async (req, reply) => {
+    const correlationId = getOrCreateCorrelationId((req as any).headers ?? undefined);
     const parsed = repoIdSchema.safeParse(req.params);
     if (!parsed.success) {
       return reply.code(400).send({ error: 'invalid_request' });
@@ -76,7 +82,7 @@ export async function registerRouteRoutes(
             const nameWithGit = parts[2];
             const name = nameWithGit.endsWith('.git') ? nameWithGit.slice(0, -'.git'.length) : nameWithGit;
             if (owner && name) {
-              await ensureRepoInitialized({ storageBaseUrl: opts.storageBaseUrl, repoId, ownerHandle: owner, name });
+              await ensureRepoInitialized({ storageBaseUrl: opts.storageBaseUrl, repoId, ownerHandle: owner, name, correlationId });
             }
           }
         } catch {
@@ -90,7 +96,11 @@ export async function registerRouteRoutes(
     const url = new URL(`/repos/${encodeURIComponent(parsed.data.repoId)}`, opts.metadataBaseUrl);
     const resp = await request(url.toString(), {
       method: 'GET',
-      headers: { accept: 'application/json', 'x-internal-api-key': opts.internalApiKey }
+      headers: {
+        accept: 'application/json',
+        'x-internal-api-key': opts.internalApiKey,
+        'x-correlation-id': correlationId
+      }
     });
 
     if (resp.statusCode === 404) {
@@ -111,7 +121,8 @@ export async function registerRouteRoutes(
       storageBaseUrl: opts.storageBaseUrl,
       repoId: body.repo.id,
       ownerHandle: owner,
-      name: repoName
+      name: repoName,
+      correlationId
     });
 
     const gitHttpBase = opts.publicGitHttpBaseUrl ?? opts.storageBaseUrl;

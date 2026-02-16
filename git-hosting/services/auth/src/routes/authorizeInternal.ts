@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { RepoRole } from '@prisma/client';
+import { getOrCreateCorrelationId } from '@po/kernel';
 
 import { checkInternalApiKey } from '../internalKey.js';
 
@@ -29,11 +30,17 @@ function roleAllows(role: RepoRole, action: AuthorizeInternalBody['action']): bo
   return rank[role] >= required;
 }
 
-async function ownerFallbackAllow(opts: { metadataBaseUrl: string; internalApiKey: string; repoId: string; userId: string }): Promise<boolean> {
+async function ownerFallbackAllow(opts: {
+  metadataBaseUrl: string;
+  internalApiKey: string;
+  repoId: string;
+  userId: string;
+  correlationId: string;
+}): Promise<boolean> {
   try {
     const url = new URL(`/repos/${encodeURIComponent(opts.repoId)}`, opts.metadataBaseUrl);
     const res = await fetch(url.toString(), {
-      headers: { accept: 'application/json', 'x-internal-api-key': opts.internalApiKey }
+      headers: { accept: 'application/json', 'x-internal-api-key': opts.internalApiKey, 'x-correlation-id': opts.correlationId }
     });
     if (!res.ok) return false;
 
@@ -45,9 +52,16 @@ async function ownerFallbackAllow(opts: { metadataBaseUrl: string; internalApiKe
   return false;
 }
 
-async function getRepoState(opts: { metadataBaseUrl: string; internalApiKey: string; repoId: string }): Promise<RepoState | null> {
+async function getRepoState(opts: {
+  metadataBaseUrl: string;
+  internalApiKey: string;
+  repoId: string;
+  correlationId: string;
+}): Promise<RepoState | null> {
   const url = new URL(`/repos/${encodeURIComponent(opts.repoId)}`, opts.metadataBaseUrl);
-  const res = await fetch(url.toString(), { headers: { accept: 'application/json', 'x-internal-api-key': opts.internalApiKey } });
+  const res = await fetch(url.toString(), {
+    headers: { accept: 'application/json', 'x-internal-api-key': opts.internalApiKey, 'x-correlation-id': opts.correlationId }
+  });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`metadata_error:${res.status}`);
   const data = (await res.json()) as { repo?: RepoState };
@@ -73,13 +87,20 @@ export async function registerAuthorizeInternalRoutes(
     async (req, reply) => {
       if (!requireInternalKey(req as any, reply)) return;
 
+      const correlationId = getOrCreateCorrelationId((req as any).headers ?? undefined);
+
       const parsed = authorizeInternalBody.safeParse(req.body);
       if (!parsed.success) {
         return reply.code(400).send({ error: 'invalid_request' });
       }
 
       try {
-        const state = await getRepoState({ metadataBaseUrl: opts.metadataBaseUrl, internalApiKey: opts.internalApiKey, repoId: parsed.data.repoId });
+        const state = await getRepoState({
+          metadataBaseUrl: opts.metadataBaseUrl,
+          internalApiKey: opts.internalApiKey,
+          repoId: parsed.data.repoId,
+          correlationId
+        });
         if (!state) return reply.send({ allow: false, reason: 'deleted' });
         if (state.deletedAt) return reply.send({ allow: false, reason: 'deleted' });
         if (parsed.data.action === 'repo.write' && state.archivedAt) return reply.send({ allow: false, reason: 'archived' });
@@ -103,7 +124,8 @@ export async function registerAuthorizeInternalRoutes(
         metadataBaseUrl: opts.metadataBaseUrl,
         internalApiKey: opts.internalApiKey,
         repoId: parsed.data.repoId,
-        userId: parsed.data.userId
+        userId: parsed.data.userId,
+        correlationId
       });
 
       if (!allowByOwner) return reply.send({ allow: false });

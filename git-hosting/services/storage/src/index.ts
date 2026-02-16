@@ -7,6 +7,7 @@ import { registerHealthRoutes } from './routes/health.js';
 import { registerGitHttpRoutes } from './routes/git-http.js';
 import { registerRepoAdminRoutes } from './routes/repo-admin.js';
 import { getLoggerOptions } from './logger.js';
+import { getOrCreateCorrelationId } from '@po/kernel';
 
 const env = loadEnv(process.env);
 
@@ -15,6 +16,15 @@ const app = Fastify({
   // Git pushes can exceed Fastify's small default body limit.
   // NOTE: requests for Git content-types are buffered by the parser in this Fastify version.
   bodyLimit: 256 * 1024 * 1024
+});
+
+app.addHook('onRequest', async (req, reply) => {
+  const correlationId = getOrCreateCorrelationId(req.headers as any);
+  reply.header('x-correlation-id', correlationId);
+  const anyLog = (req as any).log;
+  if (anyLog && typeof anyLog.child === 'function') {
+    (req as any).log = anyLog.child({ correlation_id: correlationId });
+  }
 });
 
 function pickClientIp(headers: Record<string, unknown>, fallback: string | undefined): string {

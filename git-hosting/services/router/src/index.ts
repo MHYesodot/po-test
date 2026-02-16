@@ -7,6 +7,7 @@ import Redis from 'ioredis';
 import { loadEnv } from './env.js';
 import { registerHealthRoutes } from './routes/health.js';
 import { registerRouteRoutes } from './routes/route.js';
+import { getOrCreateCorrelationId } from '@po/kernel';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -19,6 +20,15 @@ const env = loadEnv(process.env);
 const app = Fastify({
   logger: {
     level: env.LOG_LEVEL
+  }
+});
+
+app.addHook('onRequest', async (req, reply) => {
+  const correlationId = getOrCreateCorrelationId(req.headers as any);
+  reply.header('x-correlation-id', correlationId);
+  const anyLog = (req as any).log;
+  if (anyLog && typeof anyLog.child === 'function') {
+    (req as any).log = anyLog.child({ correlation_id: correlationId });
   }
 });
 

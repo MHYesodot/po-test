@@ -23,6 +23,7 @@ import { registerAuditRoutes } from './routes/audit.js';
 import { startAuditPruner } from './jobs/auditPruner.js';
 import { registerPrivilegedHardening } from './plugins/privilegedHardening.js';
 import { getLoggerOptions } from './logger.js';
+import { getOrCreateCorrelationId } from '@po/kernel';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -34,6 +35,15 @@ const env = loadEnv(process.env);
 
 const app = Fastify({
   logger: getLoggerOptions(env.LOG_LEVEL)
+});
+
+app.addHook('onRequest', async (req, reply) => {
+  const correlationId = getOrCreateCorrelationId(req.headers as any);
+  reply.header('x-correlation-id', correlationId);
+  const anyLog = (req as any).log;
+  if (anyLog && typeof anyLog.child === 'function') {
+    (req as any).log = anyLog.child({ correlation_id: correlationId });
+  }
 });
 
 app.decorate('prisma', createPrisma());

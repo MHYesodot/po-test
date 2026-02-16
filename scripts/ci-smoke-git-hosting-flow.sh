@@ -129,6 +129,33 @@ wait_for_ok "http://127.0.0.1:${router_port}/healthz"
 
 echo "[flow-smoke] ports: metadata=${metadata_port} auth=${auth_port} storage=${storage_port} router=${router_port}" >&2
 
+# Correlation-id propagation: services must echo x-correlation-id.
+corr_id="flow-smoke-corr-${RANDOM}-${RANDOM}"
+tmp_corr_headers="$(mktemp)"
+trap 'rm -f "$tmp_corr_headers"' RETURN
+
+corr_code="$(
+  curl -sS -o /dev/null -D "$tmp_corr_headers" -w '%{http_code}' \
+    -H 'accept: application/json' \
+    -H "x-correlation-id: ${corr_id}" \
+    "http://127.0.0.1:${router_port}/healthz" || true
+)"
+
+if [[ "$corr_code" != "200" ]]; then
+  echo "ERROR: expected 200 from router /healthz for correlation-id check; got ${corr_code}" >&2
+  echo "--- response headers ---" >&2
+  cat "$tmp_corr_headers" >&2 || true
+  exit 1
+fi
+
+if ! tr -d '\r' < "$tmp_corr_headers" | grep -qi "^x-correlation-id: ${corr_id}$"; then
+  echo "ERROR: expected x-correlation-id echoed back by router" >&2
+  echo "expected: ${corr_id}" >&2
+  echo "--- response headers ---" >&2
+  cat "$tmp_corr_headers" >&2 || true
+  exit 1
+fi
+
 # Use a deterministic owner user and a unique repo name.
 owner_id="u_smoke_1"
 owner_handle="smoke-user"

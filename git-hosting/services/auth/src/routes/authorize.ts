@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { RepoRole, TokenScope } from '@prisma/client';
+import { getOrCreateCorrelationId } from '@po/kernel';
 
 import { hashPatToken } from '../pat.js';
 
@@ -62,13 +63,13 @@ function roleAllows(role: RepoRole, action: AuthorizeBody['action']): boolean {
 }
 
 async function ownerFallbackAllow(
-  opts: { metadataBaseUrl: string; internalApiKey: string; repoId: string; userId: string },
+  opts: { metadataBaseUrl: string; internalApiKey: string; repoId: string; userId: string; correlationId: string },
   app: FastifyInstance
 ): Promise<{ allow: true; ownerHandle: string | null } | { allow: false }> {
   try {
     const url = new URL(`/repos/${encodeURIComponent(opts.repoId)}`, opts.metadataBaseUrl);
     const res = await fetch(url.toString(), {
-      headers: { accept: 'application/json', 'x-internal-api-key': opts.internalApiKey }
+      headers: { accept: 'application/json', 'x-internal-api-key': opts.internalApiKey, 'x-correlation-id': opts.correlationId }
     });
     if (!res.ok) return { allow: false };
 
@@ -83,9 +84,11 @@ async function ownerFallbackAllow(
   return { allow: false };
 }
 
-async function getRepoState(opts: { metadataBaseUrl: string; internalApiKey: string; repoId: string }): Promise<RepoMeta> {
+async function getRepoState(opts: { metadataBaseUrl: string; internalApiKey: string; repoId: string; correlationId: string }): Promise<RepoMeta> {
   const url = new URL(`/repos/${encodeURIComponent(opts.repoId)}`, opts.metadataBaseUrl);
-  const res = await fetch(url.toString(), { headers: { accept: 'application/json', 'x-internal-api-key': opts.internalApiKey } });
+  const res = await fetch(url.toString(), {
+    headers: { accept: 'application/json', 'x-internal-api-key': opts.internalApiKey, 'x-correlation-id': opts.correlationId }
+  });
   if (res.status === 404) {
     return { deletedAt: new Date(0).toISOString() };
   }
@@ -124,6 +127,8 @@ export async function registerAuthorizeRoutes(
     if (!parsed.success) {
       return reply.code(400).send({ error: 'invalid_request' });
     }
+
+    const correlationId = getOrCreateCorrelationId((req as any).headers ?? undefined);
 
     const hmacSecret = process.env.PAT_HMAC_SECRET ?? opts.jwtSecret;
 
@@ -182,7 +187,12 @@ export async function registerAuthorizeRoutes(
     // - archived => deny writes (read-only)
     let repoState: RepoMeta | null = null;
     try {
-      repoState = await getRepoState({ metadataBaseUrl: opts.metadataBaseUrl, internalApiKey: opts.internalApiKey, repoId: parsed.data.repoId });
+      repoState = await getRepoState({
+        metadataBaseUrl: opts.metadataBaseUrl,
+        internalApiKey: opts.internalApiKey,
+        repoId: parsed.data.repoId,
+        correlationId
+      });
     } catch (err: any) {
       req.log?.warn(
         { repoId: parsed.data.repoId, action: parsed.data.action, userId: principal.userId, kind: principal.kind, err },
@@ -223,7 +233,13 @@ export async function registerAuthorizeRoutes(
     const allowByGrant = grant ? roleAllows(grant.role, parsed.data.action) : false;
     if (!grant || !allowByGrant) {
       const owner = await ownerFallbackAllow(
-        { metadataBaseUrl: opts.metadataBaseUrl, internalApiKey: opts.internalApiKey, repoId: parsed.data.repoId, userId: principal.userId },
+        {
+          metadataBaseUrl: opts.metadataBaseUrl,
+          internalApiKey: opts.internalApiKey,
+          repoId: parsed.data.repoId,
+          userId: principal.userId,
+          correlationId
+        },
         app
       );
       if (owner.allow) {

@@ -5,6 +5,8 @@ FROM node:20-alpine
 WORKDIR /repo
 
 COPY git-hosting/services/router/package.json git-hosting/services/router/package-lock.json ./git-hosting/services/router/
+COPY kernel/package.json ./kernel/
+COPY kernel ./kernel
 
 WORKDIR /repo/git-hosting/services/router
 RUN npm ci
