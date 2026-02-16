@@ -43,6 +43,7 @@ repo:hygiene:
     - node ./scripts/no_bypass_check.mjs
     - node ./scripts/web_internal_header_guard.mjs
     - node ./scripts/observability_log_schema_guard.mjs
+    - node ./scripts/web_observability_field_case_guard.mjs
     - node ./scripts/metadata_internal_key_check.mjs
   rules:
     - when: on_success
