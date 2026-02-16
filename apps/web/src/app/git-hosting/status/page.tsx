@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { authOptions } from "@/lib/auth";
 import { getGitHostingMetadataBaseUrl, getGitHostingRouterBaseUrl } from "@/lib/gitHosting";
+import { getGitHostingAuthBaseUrl } from "@/lib/gitHostingAuthClient";
 
 export const runtime = "nodejs";
 
@@ -15,10 +16,6 @@ type CheckResult = {
   ms: number | null;
   error: string | null;
 };
-
-function getGhAuthBaseUrl() {
-  return process.env.GH_AUTH_BASE_URL ?? "http://localhost:7102";
-}
 
 function safeHost(url: string): string | null {
   try {
@@ -92,7 +89,7 @@ export default async function GitHostingStatusPage() {
 
   const metadataBase = getGitHostingMetadataBaseUrl();
   const routerBase = getGitHostingRouterBaseUrl();
-  const authBase = getGhAuthBaseUrl();
+  const authBase = getGitHostingAuthBaseUrl();
 
   const internalKeyConfigured = Boolean((process.env.GH_AUTH_INTERNAL_API_KEY ?? "").trim());
 

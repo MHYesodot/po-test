@@ -14,11 +14,62 @@ type GhAuthFetchJsonOpts = {
   accept?: string;
 };
 
+type GhAuthFetchOpts = {
+  req?: Request;
+  method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+  path: string;
+  searchParams?: Record<string, string | number | boolean | null | undefined>;
+  body?: unknown;
+  actorUserId?: string | null;
+  accept?: string;
+};
+
 function applySearchParams(url: URL, params: GhAuthFetchJsonOpts["searchParams"]) {
   if (!params) return;
   for (const [k, v] of Object.entries(params)) {
     if (v === undefined || v === null) continue;
     url.searchParams.set(k, String(v));
+  }
+}
+
+/**
+ * Streaming-safe gh-auth fetch wrapper.
+ *
+ * Use this when you need the raw Response body (e.g. NDJSON export).
+ * For JSON endpoints, prefer ghAuthFetchJson.
+ */
+export async function ghAuthFetch(opts: GhAuthFetchOpts): Promise<Response> {
+  const apiKey = requireGitHostingInternalApiKey();
+
+  const url = new URL(opts.path, getGitHostingAuthBaseUrl());
+  applySearchParams(url, opts.searchParams);
+
+  const headers: Record<string, string> = {
+    accept: opts.accept ?? "application/json",
+    ...buildGitHostingInternalHeaders({
+      apiKey,
+      req: opts.req,
+      actorUserId: opts.actorUserId ?? null,
+    }),
+  };
+
+  const hasBody = opts.body !== undefined;
+  const body = hasBody ? JSON.stringify(opts.body) : undefined;
+  if (hasBody) headers["content-type"] = "application/json";
+
+  try {
+    return await fetch(url.toString(), {
+      method: opts.method,
+      headers,
+      body,
+      cache: "no-store",
+    });
+  } catch (err) {
+    const e = new Error(
+      `upstream_unreachable:${url.toString()}:${err instanceof Error ? err.message : String(err)}`,
+    ) as Error & { cause?: unknown };
+    e.cause = err;
+    throw e;
   }
 }
 

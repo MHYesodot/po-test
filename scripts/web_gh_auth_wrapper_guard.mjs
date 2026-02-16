@@ -17,9 +17,6 @@ function isWebSourceFile(path) {
 const ALLOWLIST = new Set([
   // The only supported place to directly call gh-auth JSON endpoints.
   'apps/web/src/lib/gitHostingAuthClient.ts',
-
-  // This route streams a response; it cannot use the JSON wrapper.
-  'apps/web/src/app/api/git-hosting/audit/admin/export/route.ts',
 ]);
 
 const BAD_PATTERNS = [
@@ -57,8 +54,6 @@ async function main() {
     console.error('ERROR: web gh-auth wrapper guard failed.');
     console.error('Do not call gh-auth JSON endpoints directly from web source files.');
     console.error('Use the centralized wrapper in apps/web/src/lib/gitHostingAuthClient.ts (ghAuthFetchJson).');
-    console.error('');
-    console.error('Allowed exception: apps/web/src/app/api/git-hosting/audit/admin/export/route.ts (streaming).');
     console.error('');
     for (const o of offenders) {
       console.error(`- ${o.file}`);
