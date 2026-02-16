@@ -8,11 +8,11 @@ import { createApiResponder } from "@/lib/observability/http";
 export const runtime = "nodejs";
 
 function getGhAuthBaseUrl() {
-  return process.env.GIT_HOSTING_AUTH_BASE_URL || "http://localhost:3001";
+  return process.env.GH_AUTH_BASE_URL ?? "http://localhost:7102";
 }
 
 function getInternalApiKey() {
-  return process.env.GIT_HOSTING_INTERNAL_API_KEY || "";
+  return (process.env.GH_AUTH_INTERNAL_API_KEY ?? "").trim();
 }
 
 const listQuerySchema = z.object({
