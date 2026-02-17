@@ -1,8 +1,8 @@
-import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { z } from "zod";
 
 import { authOptions } from "@/lib/auth";
+import { createApiResponder } from "@/lib/observability/http";
 import { prisma } from "@/lib/prisma";
 import { type GhRepo } from "@/lib/gitHosting";
 import { ghMetadataFetchJson } from "@/lib/gitHostingMetadataClient";
@@ -27,30 +27,31 @@ const bodySchema = z.object({
 });
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const api = createApiResponder(req, "POST");
   const { id } = await params;
 
   const session = await getServerSession(authOptions);
   const email = session?.user?.email;
-  if (!email) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!email) return api.json({ error: "unauthorized" }, 401);
 
   const me = await prisma.user.findUnique({ where: { email }, select: { id: true, username: true } });
-  if (!me) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!me) return api.json({ error: "unauthorized" }, 401);
 
   const repo = await fetchRepo(id);
-  if (!repo) return NextResponse.json({ error: "not_found" }, { status: 404 });
+  if (!repo) return api.json({ error: "not_found" }, 404);
 
-  if (repo.ownerId !== me.id) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  if (repo.ownerId !== me.id) return api.json({ error: "forbidden" }, 403);
 
   let raw: unknown;
   try {
     raw = await req.json();
   } catch {
-    return NextResponse.json({ error: "invalid_request" }, { status: 400 });
+    return api.json({ error: "invalid_request" }, 400);
   }
 
   const parsed = bodySchema.safeParse(raw);
   if (!parsed.success) {
-    return NextResponse.json({ error: "invalid_request", details: parsed.error.issues }, { status: 400 });
+    return api.json({ error: "invalid_request", details: parsed.error.issues }, 400);
   }
 
   let updated: { repo?: GhRepo };
@@ -66,7 +67,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    return NextResponse.json({ error: "metadata_error", details: msg.slice(0, 2000) }, { status: 502 });
+    return api.json({ error: "metadata_error", details: msg.slice(0, 2000) }, 502);
   }
 
   // Best-effort: update bare repo HEAD to match defaultBranch.
@@ -81,5 +82,5 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     // ignore; browse uses metadata defaultBranch anyway
   }
 
-  return NextResponse.json({ ok: true, repo: updated.repo ?? null });
+  return api.json({ ok: true, repo: updated.repo ?? null }, 200);
 }

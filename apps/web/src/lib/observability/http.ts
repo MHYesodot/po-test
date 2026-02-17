@@ -88,6 +88,31 @@ export function createApiResponder(req: Request, methodOverride?: string) {
     return res;
   };
 
+  const response = (res: Response) => {
+    const status = typeof res.status === "number" ? res.status : 200;
+
+    logJson("info", "http.api", {
+      service,
+      env,
+      msg: "request complete",
+      correlation_id: correlationId,
+      http: {
+        method,
+        path: url.pathname,
+        status,
+        duration_ms: Date.now() - startMs,
+      },
+    });
+    emitHttpMetrics(status);
+
+    try {
+      res.headers.set("x-correlation-id", correlationId);
+    } catch {
+      // ignore
+    }
+    return res;
+  };
+
   const error = (err: unknown, status = 500, payload: unknown = { error: "internal_error" }) => {
     logJson("error", "http.api_error", {
       service,
@@ -105,5 +130,5 @@ export function createApiResponder(req: Request, methodOverride?: string) {
     return json(payload, status);
   };
 
-  return { correlationId, url, json, error };
+  return { correlationId, url, json, response, error };
 }

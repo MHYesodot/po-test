@@ -183,6 +183,9 @@ async function waitForOk(url) {
   if (!content.includes('metric.http_requests_total')) {
     throw new Error('missing metrics-as-logs: expected metric.http_requests_total in web logs');
   }
+  if (!content.includes('http.api')) {
+    throw new Error('missing api completion log: expected http.api in web logs');
+  }
 })();
 NODE
 

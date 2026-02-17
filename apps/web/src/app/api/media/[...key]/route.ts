@@ -2,6 +2,7 @@ import { GetObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
 import type { NextRequest } from "next/server";
 import { Readable } from "node:stream";
 
+import { createApiResponder } from "@/lib/observability/http";
 import { getS3Client, getUploadsBucket } from "@/lib/uploads";
 
 export const runtime = "nodejs";
@@ -47,9 +48,10 @@ export async function GET(
   req: NextRequest,
   ctx: { params: Promise<{ key: string[] }> },
 ) {
+  const api = createApiResponder(req, "GET");
   const { key: raw } = await ctx.params;
   const key = joinKey(raw);
-  if (!key) return new Response("Not found", { status: 404 });
+  if (!key) return api.response(new Response("Not found", { status: 404 }));
 
   const bucket = getUploadsBucket();
   const s3 = getS3Client();
@@ -64,7 +66,7 @@ export async function GET(
 
     const size = head.ContentLength;
     const contentType = head.ContentType || "application/octet-stream";
-    if (!Number.isFinite(size) || !size || size <= 0) return new Response("Not found", { status: 404 });
+    if (!Number.isFinite(size) || !size || size <= 0) return api.response(new Response("Not found", { status: 404 }));
 
     const rangeHeader = req.headers.get("range");
     const range = rangeHeader ? parseRange(rangeHeader, size) : null;
@@ -80,12 +82,12 @@ export async function GET(
       );
 
       const body = obj.Body;
-      if (!body) return new Response("Not found", { status: 404 });
+      if (!body) return api.response(new Response("Not found", { status: 404 }));
       const responseBody = body instanceof Readable ? (Readable.toWeb(body) as unknown) : body;
 
       const chunkSize = end - start + 1;
 
-      return new Response(responseBody as BodyInit, {
+      return api.response(new Response(responseBody as BodyInit, {
         status: 206,
         headers: {
           "content-type": contentType,
@@ -94,7 +96,7 @@ export async function GET(
           "content-length": String(chunkSize),
           "cache-control": "public, max-age=3600",
         },
-      });
+      }));
     }
 
     const obj = await s3.send(
@@ -105,10 +107,10 @@ export async function GET(
     );
 
     const body = obj.Body;
-    if (!body) return new Response("Not found", { status: 404 });
+    if (!body) return api.response(new Response("Not found", { status: 404 }));
     const responseBody = body instanceof Readable ? (Readable.toWeb(body) as unknown) : body;
 
-    return new Response(responseBody as BodyInit, {
+    return api.response(new Response(responseBody as BodyInit, {
       status: 200,
       headers: {
         "content-type": contentType,
@@ -117,8 +119,8 @@ export async function GET(
         // Media objects are immutable in practice (UUID keys). Cache a bit.
         "cache-control": "public, max-age=3600",
       },
-    });
+    }));
   } catch {
-    return new Response("Not found", { status: 404 });
+    return api.response(new Response("Not found", { status: 404 }));
   }
 }

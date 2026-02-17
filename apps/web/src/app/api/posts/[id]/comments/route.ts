@@ -1,12 +1,8 @@
-import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
+import { createApiResponder } from "@/lib/observability/http";
 import { prisma } from "@/lib/prisma";
-
-function json(data: unknown, init?: ResponseInit) {
-  return NextResponse.json(data, init);
-}
 
 async function requireUserId() {
   const session = await getServerSession(authOptions);
@@ -51,12 +47,13 @@ async function canViewPost(viewerId: string, postId: string) {
 }
 
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const api = createApiResponder(req, "GET");
   const { id } = await ctx.params;
   const viewerId = await requireUserId();
-  if (!viewerId) return json({ error: "Unauthorized" }, { status: 401 });
+  if (!viewerId) return api.json({ error: "Unauthorized" }, 401);
 
   const ok = await canViewPost(viewerId, id);
-  if (!ok) return json({ error: "Not allowed" }, { status: 403 });
+  if (!ok) return api.json({ error: "Not allowed" }, 403);
 
   const url = new URL(req.url);
   const take = Math.min(Math.max(Number(url.searchParams.get("take") ?? 20), 1), 50);
@@ -82,7 +79,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const page = hasMore ? rows.slice(0, take) : rows;
   const nextCursor = hasMore ? page[page.length - 1]?.id ?? null : null;
 
-  return json({
+  return api.json({
     items: page.map((c) => ({
       id: c.id,
       content: c.content,
@@ -92,5 +89,5 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
       replyCount: c._count.replies,
     })),
     nextCursor,
-  });
+  }, 200);
 }

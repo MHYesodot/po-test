@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
+import { createApiResponder } from "@/lib/observability/http";
 import { prisma } from "@/lib/prisma";
 import { type GhRepo } from "@/lib/gitHosting";
 import { ghMetadataFetchJson } from "@/lib/gitHostingMetadataClient";
@@ -20,20 +20,21 @@ async function fetchRepo(repoId: string): Promise<GhRepo | null> {
   }
 }
 
-export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const api = createApiResponder(req, "POST");
   const { id } = await params;
 
   const session = await getServerSession(authOptions);
   const email = session?.user?.email;
-  if (!email) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!email) return api.json({ error: "unauthorized" }, 401);
 
   const me = await prisma.user.findUnique({ where: { email }, select: { id: true, username: true } });
-  if (!me) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!me) return api.json({ error: "unauthorized" }, 401);
 
   const repo = await fetchRepo(id);
-  if (!repo) return NextResponse.json({ error: "not_found" }, { status: 404 });
+  if (!repo) return api.json({ error: "not_found" }, 404);
 
-  if (repo.ownerId !== me.id) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  if (repo.ownerId !== me.id) return api.json({ error: "forbidden" }, 403);
 
   try {
     await ghMetadataFetchJson({
@@ -46,8 +47,8 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    return NextResponse.json({ error: "metadata_error", details: msg.slice(0, 2000) }, { status: 502 });
+    return api.json({ error: "metadata_error", details: msg.slice(0, 2000) }, 502);
   }
 
-  return NextResponse.json({ ok: true });
+  return api.json({ ok: true }, 200);
 }

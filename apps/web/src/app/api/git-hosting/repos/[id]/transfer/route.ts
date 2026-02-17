@@ -1,8 +1,8 @@
-import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { z } from "zod";
 
 import { authOptions } from "@/lib/auth";
+import { createApiResponder } from "@/lib/observability/http";
 import { prisma } from "@/lib/prisma";
 import { type GhRepo } from "@/lib/gitHosting";
 import { getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
@@ -37,52 +37,53 @@ const bodySchema = z.object({
 });
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const api = createApiResponder(req, "POST");
   const { id } = await params;
 
   const session = await getServerSession(authOptions);
   const email = session?.user?.email;
   if (!email) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+    return api.json({ error: "unauthorized" }, 401);
   }
 
   const me = await prisma.user.findUnique({ where: { email }, select: { id: true, username: true } });
   if (!me) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+    return api.json({ error: "unauthorized" }, 401);
   }
 
   const repo = await fetchRepo(id);
   if (!repo) {
-    return NextResponse.json({ error: "not_found" }, { status: 404 });
+    return api.json({ error: "not_found" }, 404);
   }
 
   if (repo.ownerId !== me.id) {
-    return NextResponse.json({ error: "forbidden" }, { status: 403 });
+    return api.json({ error: "forbidden" }, 403);
   }
 
   let raw: unknown;
   try {
     raw = await req.json();
   } catch {
-    return NextResponse.json({ error: "invalid_request" }, { status: 400 });
+    return api.json({ error: "invalid_request" }, 400);
   }
 
   const parsed = bodySchema.safeParse(raw);
   if (!parsed.success) {
-    return NextResponse.json({ error: "invalid_request", details: parsed.error.issues }, { status: 400 });
+    return api.json({ error: "invalid_request", details: parsed.error.issues }, 400);
   }
 
   const toHandle = normalizeHandle(parsed.data.toHandle);
   if (!toHandle) {
-    return NextResponse.json({ error: "invalid_request", message: "Target handle is required" }, { status: 400 });
+    return api.json({ error: "invalid_request", message: "Target handle is required" }, 400);
   }
 
   const target = await prisma.user.findUnique({ where: { username: toHandle }, select: { id: true, username: true } });
   if (!target) {
-    return NextResponse.json({ error: "not_found", message: `User @${toHandle} not found` }, { status: 404 });
+    return api.json({ error: "not_found", message: `User @${toHandle} not found` }, 404);
   }
 
   if (target.id === me.id) {
-    return NextResponse.json({ error: "invalid_request", message: "Repo is already owned by that user" }, { status: 400 });
+    return api.json({ error: "invalid_request", message: "Repo is already owned by that user" }, 400);
   }
 
   let updated: { repo?: GhRepo };
@@ -101,9 +102,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     if (msg.includes("upstream_error:409")) {
-      return NextResponse.json({ error: "conflict", message: "repo name already exists for target owner" }, { status: 409 });
+      return api.json({ error: "conflict", message: "repo name already exists for target owner" }, 409);
     }
-    return NextResponse.json({ error: "metadata_error", details: msg.slice(0, 2000) }, { status: 502 });
+    return api.json({ error: "metadata_error", details: msg.slice(0, 2000) }, 502);
   }
 
   const internalApiKey = getGhAuthInternalApiKey();
@@ -160,5 +161,5 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     // Best-effort; router can also self-heal.
   }
 
-  return NextResponse.json({ ok: true, repo: updated.repo ?? null, newOwner: { id: target.id, handle: target.username } });
+  return api.json({ ok: true, repo: updated.repo ?? null, newOwner: { id: target.id, handle: target.username } }, 200);
 }

@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
+import { createApiResponder } from "@/lib/observability/http";
 import { prisma } from "@/lib/prisma";
 import { type GhRepo } from "@/lib/gitHosting";
 import { ghAuthFetchJson } from "@/lib/gitHostingAuthClient";
@@ -51,30 +51,31 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const api = createApiResponder(req, "GET");
   const { id } = await params;
 
   const session = await getServerSession(authOptions);
   const email = session?.user?.email;
   if (!email) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+    return api.json({ error: "unauthorized" }, 401);
   }
 
   const me = await prisma.user.findUnique({ where: { email }, select: { id: true } });
   if (!me) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+    return api.json({ error: "unauthorized" }, 401);
   }
 
   const repo = await fetchRepo(id);
   if (!repo) {
-    return NextResponse.json({ error: "not_found" }, { status: 404 });
+    return api.json({ error: "not_found" }, 404);
   }
 
   const allowed = repo.ownerId === me.id || (await userHasAnyGrant(req, me.id, repo.id));
   if (!allowed) {
-    return NextResponse.json({ error: "forbidden" }, { status: 403 });
+    return api.json({ error: "forbidden" }, 403);
   }
 
-  return NextResponse.json({
+  return api.json({
     repo: {
       id: repo.id,
       name: repo.name,
@@ -83,5 +84,5 @@ export async function GET(
       archivedAt: repo.archivedAt ?? null,
       deletedAt: repo.deletedAt ?? null,
     },
-  });
+  }, 200);
 }
