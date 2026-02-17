@@ -20,6 +20,11 @@ async function main() {
   assertIncludes(http, 'env', 'env field');
   assertIncludes(http, 'x-correlation-id', 'x-correlation-id response header');
 
+  // Metrics baseline (Phase 1: metrics-as-logs)
+  assertIncludes(http, 'metric.http_requests_total', 'http_requests_total metric event');
+  assertIncludes(http, 'metric.http_request_duration_ms', 'http_request_duration_ms metric event');
+  assertIncludes(http, 'metric.http_errors_total', 'http_errors_total metric event');
+
   console.log('OK: observability log schema guard passed');
 }
 

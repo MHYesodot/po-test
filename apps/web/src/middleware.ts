@@ -42,6 +42,9 @@ function isPublicPath(pathname: string) {
   if (pathname === AUTH_ROUTE) return true;
   if (pathname.startsWith("/api/auth")) return true;
 
+  // Push subscription bootstrap can happen before login.
+  if (pathname === "/api/push/public-key") return true;
+
   // Git Smart HTTP is served via /git/* and must never redirect to an interactive login.
   // The storage backend enforces auth via Authorization headers.
   if (pathname === "/git" || pathname.startsWith("/git/")) return true;
