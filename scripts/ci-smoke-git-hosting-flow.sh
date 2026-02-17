@@ -48,6 +48,10 @@ if [[ -z "${GH_AUTH_INTERNAL_API_KEY:-}" || -z "${GH_AUTH_JWT_SECRET:-}" ]]; the
   load_dotenv_if_present
 fi
 
+# For structured log assertions we need request logs. Keep default CI output quiet
+# by allowing an override, but default to info for this smoke.
+export GH_LOG_LEVEL="${GH_LOG_LEVEL:-info}"
+
 if [[ -z "${CI:-}" ]] && [[ "${SMOKE_STRICT_SECRETS:-0}" != "1" ]]; then
   echo "[flow-smoke] using ephemeral internal secrets for local run (set SMOKE_STRICT_SECRETS=1 to disable)" >&2
   export GH_AUTH_INTERNAL_API_KEY GH_AUTH_JWT_SECRET
@@ -121,13 +125,15 @@ metadata_port="$(get_host_port gh-metadata 7101)"
 auth_port="$(get_host_port gh-auth 7102)"
 storage_port="$(get_host_port gh-storage 7104)"
 router_port="$(get_host_port gh-router 7103)"
+browse_port="$(get_host_port gh-browse 7105)"
 
 wait_for_ok "http://127.0.0.1:${metadata_port}/healthz"
 wait_for_ok "http://127.0.0.1:${auth_port}/healthz"
 wait_for_ok "http://127.0.0.1:${storage_port}/healthz"
 wait_for_ok "http://127.0.0.1:${router_port}/healthz"
+wait_for_ok "http://127.0.0.1:${browse_port}/healthz"
 
-echo "[flow-smoke] ports: metadata=${metadata_port} auth=${auth_port} storage=${storage_port} router=${router_port}" >&2
+echo "[flow-smoke] ports: metadata=${metadata_port} auth=${auth_port} storage=${storage_port} router=${router_port} browse=${browse_port}" >&2
 
 # Correlation-id propagation: services must echo x-correlation-id.
 corr_id="flow-smoke-corr-${RANDOM}-${RANDOM}"
@@ -155,6 +161,40 @@ if ! tr -d '\r' < "$tmp_corr_headers" | grep -qi "^x-correlation-id: ${corr_id}$
   cat "$tmp_corr_headers" >&2 || true
   exit 1
 fi
+
+# Correlation-id structured logs: correlation_id must appear in JSON logs.
+# Hit each service once with the same id, then assert it appears in container logs.
+curl -fsS -o /dev/null -H 'accept: application/json' -H "x-correlation-id: ${corr_id}" "http://127.0.0.1:${metadata_port}/healthz"
+curl -fsS -o /dev/null -H 'accept: application/json' -H "x-correlation-id: ${corr_id}" "http://127.0.0.1:${auth_port}/healthz"
+curl -fsS -o /dev/null -H 'accept: application/json' -H "x-correlation-id: ${corr_id}" "http://127.0.0.1:${storage_port}/healthz"
+curl -fsS -o /dev/null -H 'accept: application/json' -H "x-correlation-id: ${corr_id}" "http://127.0.0.1:${router_port}/healthz"
+curl -fsS -o /dev/null -H 'accept: application/json' -H "x-correlation-id: ${corr_id}" "http://127.0.0.1:${browse_port}/healthz"
+
+wait_for_log_token() {
+  local service="$1"
+  local token="$2"
+  local deadline=$((SECONDS + 30))
+
+  while (( SECONDS < deadline )); do
+    if docker compose -f "$COMPOSE_FILE" logs --no-color --tail 300 "$service" 2>/dev/null | tr -d '\r' | grep -F "$token" >/dev/null; then
+      return 0
+    fi
+    sleep "$SLEEP_SECS"
+  done
+
+  echo "ERROR: expected to find token in ${service} logs" >&2
+  echo "token: ${token}" >&2
+  echo "--- ${service} logs (tail) ---" >&2
+  docker compose -f "$COMPOSE_FILE" logs --no-color --tail 200 "$service" 2>/dev/null || true
+  return 1
+}
+
+log_token="\"correlation_id\":\"${corr_id}\""
+wait_for_log_token gh-metadata "$log_token"
+wait_for_log_token gh-auth "$log_token"
+wait_for_log_token gh-storage "$log_token"
+wait_for_log_token gh-router "$log_token"
+wait_for_log_token gh-browse "$log_token"
 
 # Use a deterministic owner user and a unique repo name.
 owner_id="u_smoke_1"

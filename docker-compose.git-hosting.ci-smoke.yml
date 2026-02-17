@@ -28,7 +28,7 @@ services:
         condition: service_healthy
     environment:
       PORT: 7101
-      LOG_LEVEL: warn
+      LOG_LEVEL: ${GH_LOG_LEVEL:-warn}
       DATABASE_URL: "postgresql://gh:gh@gh-postgres:5432/gh_metadata?schema=public"
       AUTH_BASE_URL: "http://gh-auth:7102"
       INTERNAL_API_KEY: ${GH_AUTH_INTERNAL_API_KEY}
@@ -51,7 +51,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: 7102
-      LOG_LEVEL: warn
+      LOG_LEVEL: ${GH_LOG_LEVEL:-warn}
       DATABASE_URL: "postgresql://gh:gh@gh-postgres:5432/gh_metadata?schema=auth"
       AUTH_JWT_SECRET: ${GH_AUTH_JWT_SECRET}
       PAT_HMAC_SECRET: ${GH_AUTH_JWT_SECRET}
@@ -74,7 +74,7 @@ services:
       - gh-auth
     environment:
       PORT: 7104
-      LOG_LEVEL: warn
+      LOG_LEVEL: ${GH_LOG_LEVEL:-warn}
       GIT_PROJECT_ROOT: "/data/repos"
       PUBLIC_BASE_URL: "http://gh-storage:7104"
       AUTH_BASE_URL: "http://gh-auth:7102"
@@ -100,7 +100,7 @@ services:
       - gh-storage
     environment:
       PORT: 7103
-      LOG_LEVEL: warn
+      LOG_LEVEL: ${GH_LOG_LEVEL:-warn}
       METADATA_BASE_URL: "http://gh-metadata:7101"
       INTERNAL_API_KEY: ${GH_AUTH_INTERNAL_API_KEY}
       STORAGE_BASE_URL: "http://gh-storage:7104"
@@ -123,7 +123,7 @@ services:
       - gh-storage
     environment:
       PORT: 7105
-      LOG_LEVEL: warn
+      LOG_LEVEL: ${GH_LOG_LEVEL:-warn}
       GIT_PROJECT_ROOT: "/data/repos"
       METADATA_BASE_URL: "http://gh-metadata:7101"
       AUTH_BASE_URL: "http://gh-auth:7102"

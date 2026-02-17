@@ -8,6 +8,7 @@ import { registerGitHttpRoutes } from './routes/git-http.js';
 import { registerRepoAdminRoutes } from './routes/repo-admin.js';
 import { getLoggerOptions } from './logger.js';
 import { getOrCreateCorrelationId } from '@po/kernel';
+import { enterLogContext } from '@po/kernel/logContext';
 
 const env = loadEnv(process.env);
 
@@ -20,6 +21,7 @@ const app = Fastify({
 
 app.addHook('onRequest', async (req, reply) => {
   const correlationId = getOrCreateCorrelationId(req.headers as any);
+  enterLogContext({ correlation_id: correlationId });
   reply.header('x-correlation-id', correlationId);
   const anyLog = (req as any).log;
   if (anyLog && typeof anyLog.child === 'function') {

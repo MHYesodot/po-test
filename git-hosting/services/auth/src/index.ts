@@ -24,6 +24,7 @@ import { startAuditPruner } from './jobs/auditPruner.js';
 import { registerPrivilegedHardening } from './plugins/privilegedHardening.js';
 import { getLoggerOptions } from './logger.js';
 import { getOrCreateCorrelationId } from '@po/kernel';
+import { enterLogContext } from '@po/kernel/logContext';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -39,6 +40,7 @@ const app = Fastify({
 
 app.addHook('onRequest', async (req, reply) => {
   const correlationId = getOrCreateCorrelationId(req.headers as any);
+  enterLogContext({ correlation_id: correlationId });
   reply.header('x-correlation-id', correlationId);
   const anyLog = (req as any).log;
   if (anyLog && typeof anyLog.child === 'function') {

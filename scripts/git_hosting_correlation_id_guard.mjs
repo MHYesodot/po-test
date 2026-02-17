@@ -28,7 +28,8 @@ const ENTRYPOINTS = [
 const ENTRYPOINT_REQUIRED = [
   /getOrCreateCorrelationId/, // must compute or inherit
   /addHook\(\s*['"]onRequest['"]/,
-  /header\(\s*['"]x-correlation-id['"]/
+  /header\(\s*['"]x-correlation-id['"]/,
+  /child\(\s*\{[^\}]*correlation_id\s*:/
 ];
 
 const OUTBOUND_FORWARDING_FILES = [
@@ -75,7 +76,7 @@ async function main() {
   if (offenders.length > 0) {
     console.error("ERROR: git-hosting correlation-id guard failed.");
     console.error(
-      "Services must set x-correlation-id on responses and forward it on internal HTTP calls (per docs/architecture/observability_correlation_id_standard_v0.md)."
+      "Services must set x-correlation-id on responses, bind correlation_id into request logs, and forward it on internal HTTP calls (per docs/architecture/observability_correlation_id_standard_v0.md and docs/architecture/observability_structured_logging_standard_v0.md)."
     );
     console.error("");
 
@@ -85,7 +86,7 @@ async function main() {
 
     console.error("");
     console.error(
-      "Fix: add an onRequest hook that computes getOrCreateCorrelationId(req.headers) and reply.header('x-correlation-id', id); then include 'x-correlation-id' on internal fetch/undici requests."
+      "Fix: add an onRequest hook that computes getOrCreateCorrelationId(req.headers), reply.header('x-correlation-id', id), and binds req.log = req.log.child({ correlation_id: id }); then include 'x-correlation-id' on internal fetch/undici requests."
     );
     process.exit(1);
   }
