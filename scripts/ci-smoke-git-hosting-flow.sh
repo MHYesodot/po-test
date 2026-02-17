@@ -189,7 +189,27 @@ wait_for_log_token() {
   return 1
 }
 
-expected_env="ci"
+get_container_env_var() {
+  local service="$1"
+  local var_name="$2"
+
+  local container_id
+  container_id="$(docker compose -f "$COMPOSE_FILE" ps -q "$service" 2>/dev/null || true)"
+  if [[ -z "$container_id" ]]; then
+    return 1
+  fi
+
+  docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$container_id" 2>/dev/null \
+    | awk -F= -v v="$var_name" '$1==v {print substr($0, length(v)+2); exit}'
+}
+
+expected_env="${EXPECTED_ENV:-}"
+if [[ -z "$expected_env" ]]; then
+  expected_env="$(get_container_env_var gh-auth ENV || true)"
+fi
+if [[ -z "$expected_env" ]]; then
+  expected_env="ci"
+fi
 
 wait_for_structured_request_log() {
   local compose_service="$1"
