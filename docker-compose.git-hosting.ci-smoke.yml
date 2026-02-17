@@ -27,6 +27,7 @@ services:
       gh-postgres:
         condition: service_healthy
     environment:
+      ENV: ci
       PORT: 7101
       LOG_LEVEL: ${GH_LOG_LEVEL:-warn}
       DATABASE_URL: "postgresql://gh:gh@gh-postgres:5432/gh_metadata?schema=public"
@@ -49,6 +50,7 @@ services:
       gh-redis:
         condition: service_healthy
     environment:
+      ENV: ci
       NODE_ENV: production
       PORT: 7102
       LOG_LEVEL: ${GH_LOG_LEVEL:-warn}
@@ -73,6 +75,7 @@ services:
     depends_on:
       - gh-auth
     environment:
+      ENV: ci
       PORT: 7104
       LOG_LEVEL: ${GH_LOG_LEVEL:-warn}
       GIT_PROJECT_ROOT: "/data/repos"
@@ -99,6 +102,7 @@ services:
       - gh-metadata
       - gh-storage
     environment:
+      ENV: ci
       PORT: 7103
       LOG_LEVEL: ${GH_LOG_LEVEL:-warn}
       METADATA_BASE_URL: "http://gh-metadata:7101"
@@ -122,6 +126,7 @@ services:
       - gh-metadata
       - gh-storage
     environment:
+      ENV: ci
       PORT: 7105
       LOG_LEVEL: ${GH_LOG_LEVEL:-warn}
       GIT_PROJECT_ROOT: "/data/repos"

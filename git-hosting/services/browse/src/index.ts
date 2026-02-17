@@ -5,18 +5,13 @@ import { loadEnv } from './env.js';
 import { registerHealthRoutes } from './routes/health.js';
 import { registerBrowseRoutes } from './routes/browse.js';
 import { getOrCreateCorrelationId } from '@po/kernel';
-import { enterLogContext, getCorrelationIdFromLogContext } from '@po/kernel/logContext';
+import { enterLogContext } from '@po/kernel/logContext';
+import { getLoggerOptions } from './logger.js';
 
 const env = loadEnv(process.env);
 
 const app = Fastify({
-  logger: {
-    level: env.LOG_LEVEL,
-    mixin() {
-      const correlationId = getCorrelationIdFromLogContext();
-      return correlationId ? { correlation_id: correlationId } : {};
-    }
-  }
+  logger: getLoggerOptions(env.LOG_LEVEL)
 });
 
 app.addHook('onRequest', async (req, reply) => {

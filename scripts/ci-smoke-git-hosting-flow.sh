@@ -189,12 +189,44 @@ wait_for_log_token() {
   return 1
 }
 
-log_token="\"correlation_id\":\"${corr_id}\""
-wait_for_log_token gh-metadata "$log_token"
-wait_for_log_token gh-auth "$log_token"
-wait_for_log_token gh-storage "$log_token"
-wait_for_log_token gh-router "$log_token"
-wait_for_log_token gh-browse "$log_token"
+expected_env="ci"
+
+wait_for_structured_request_log() {
+  local compose_service="$1"
+  local expected_service_name="$2"
+  local deadline=$((SECONDS + 30))
+
+  local corr_token="\"correlation_id\":\"${corr_id}\""
+  local service_token="\"service\":\"${expected_service_name}\""
+  local env_token="\"env\":\"${expected_env}\""
+  local ts_token="\"ts\":\""
+  local level_token="\"level\":\"info\""
+
+  while (( SECONDS < deadline )); do
+    if docker compose -f "$COMPOSE_FILE" logs --no-color --tail 400 "$compose_service" 2>/dev/null \
+      | tr -d '\r' \
+      | grep -F "$corr_token" \
+      | grep -F "$service_token" \
+      | grep -F "$env_token" \
+      | grep -F "$ts_token" \
+      | grep -F "$level_token" >/dev/null; then
+      return 0
+    fi
+    sleep "$SLEEP_SECS"
+  done
+
+  echo "ERROR: expected structured request log with platform fields in ${compose_service} logs" >&2
+  echo "expected: ${corr_token} ${service_token} ${env_token} ${level_token} ${ts_token}..." >&2
+  echo "--- ${compose_service} logs (tail) ---" >&2
+  docker compose -f "$COMPOSE_FILE" logs --no-color --tail 250 "$compose_service" 2>/dev/null || true
+  return 1
+}
+
+wait_for_structured_request_log gh-metadata "git-metadata"
+wait_for_structured_request_log gh-auth "git-auth"
+wait_for_structured_request_log gh-storage "git-storage"
+wait_for_structured_request_log gh-router "git-router"
+wait_for_structured_request_log gh-browse "git-browse"
 
 # Use a deterministic owner user and a unique repo name.
 owner_id="u_smoke_1"

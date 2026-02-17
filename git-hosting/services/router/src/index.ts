@@ -8,7 +8,8 @@ import { loadEnv } from './env.js';
 import { registerHealthRoutes } from './routes/health.js';
 import { registerRouteRoutes } from './routes/route.js';
 import { getOrCreateCorrelationId } from '@po/kernel';
-import { enterLogContext, getCorrelationIdFromLogContext } from '@po/kernel/logContext';
+import { enterLogContext } from '@po/kernel/logContext';
+import { getLoggerOptions } from './logger.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -19,13 +20,7 @@ declare module 'fastify' {
 const env = loadEnv(process.env);
 
 const app = Fastify({
-  logger: {
-    level: env.LOG_LEVEL,
-    mixin() {
-      const correlationId = getCorrelationIdFromLogContext();
-      return correlationId ? { correlation_id: correlationId } : {};
-    }
-  }
+  logger: getLoggerOptions(env.LOG_LEVEL)
 });
 
 app.addHook('onRequest', async (req, reply) => {

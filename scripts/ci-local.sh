@@ -175,6 +175,7 @@ run_step_if_selected "repo:hygiene (CI-equivalent)" bash -lc '
   node ./scripts/git_hosting_docs_governance_guard.mjs
   node ./scripts/git_hosting_internal_header_trust_guard.mjs
   node ./scripts/git_hosting_correlation_id_guard.mjs
+  node ./scripts/git_hosting_structured_logging_guard.mjs
 '
 
 # ------------------------

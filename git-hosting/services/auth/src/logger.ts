@@ -17,8 +17,28 @@ export const LOG_REDACT_PATHS = [
 ];
 
 export function getLoggerOptions(level: string) {
+  const envVar = (process.env.ENV || '').toLowerCase();
+  const env: 'dev' | 'staging' | 'prod' | 'ci' =
+    envVar === 'ci' || envVar === 'prod' || envVar === 'staging' || envVar === 'dev'
+      ? (envVar as 'dev' | 'staging' | 'prod' | 'ci')
+      : process.env.CI
+        ? 'ci'
+        : process.env.NODE_ENV === 'production'
+          ? 'prod'
+          : process.env.NODE_ENV === 'staging'
+            ? 'staging'
+            : 'dev';
+
   return {
     level,
+    base: { service: 'git-auth', env },
+    messageKey: 'msg',
+    timestamp: () => `,"ts":"${new Date().toISOString()}"`,
+    formatters: {
+      level(label: string) {
+        return { level: label };
+      }
+    },
     mixin() {
       const correlationId = getCorrelationIdFromLogContext();
       return correlationId ? { correlation_id: correlationId } : {};
