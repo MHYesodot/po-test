@@ -48,6 +48,10 @@ if [[ -z "${GH_AUTH_INTERNAL_API_KEY:-}" || -z "${GH_AUTH_JWT_SECRET:-}" ]]; the
   load_dotenv_if_present
 fi
 
+# For metrics-as-logs assertions we need request logs. Keep default CI output
+# quiet by allowing an override, but default to info for this smoke.
+export GH_LOG_LEVEL="${GH_LOG_LEVEL:-info}"
+
 if [[ -z "${CI:-}" ]] && [[ "${SMOKE_STRICT_SECRETS:-0}" != "1" ]]; then
   echo "[smoke] using ephemeral internal secrets for local run (set SMOKE_STRICT_SECRETS=1 to disable)" >&2
   export GH_AUTH_INTERNAL_API_KEY GH_AUTH_JWT_SECRET
@@ -132,5 +136,31 @@ wait_for_ok "http://127.0.0.1:${gh_auth_port}/healthz"
 wait_for_ok "http://127.0.0.1:${gh_storage_port}/healthz"
 wait_for_ok "http://127.0.0.1:${gh_router_port}/healthz"
 wait_for_ok "http://127.0.0.1:${gh_browse_port}/healthz"
+
+wait_for_log_token() {
+  local service="$1"
+  local token="$2"
+  local deadline=$((SECONDS + 30))
+
+  while (( SECONDS < deadline )); do
+    if docker compose -f "$COMPOSE_FILE" logs --no-color --tail 300 "$service" 2>/dev/null | tr -d '\r' | grep -F "$token" >/dev/null; then
+      return 0
+    fi
+    sleep "$SLEEP_SECS"
+  done
+
+  echo "ERROR: expected to find token in ${service} logs" >&2
+  echo "token: ${token}" >&2
+  echo "--- ${service} logs (tail) ---" >&2
+  docker compose -f "$COMPOSE_FILE" logs --no-color --tail 200 "$service" 2>/dev/null || true
+  return 1
+}
+
+metric_token='"event":"metric.http_requests_total"'
+wait_for_log_token gh-metadata "$metric_token"
+wait_for_log_token gh-auth "$metric_token"
+wait_for_log_token gh-storage "$metric_token"
+wait_for_log_token gh-router "$metric_token"
+wait_for_log_token gh-browse "$metric_token"
 
 echo "[smoke] ok: gh-auth + gh-metadata + gh-router + gh-storage + gh-browse" >&2
