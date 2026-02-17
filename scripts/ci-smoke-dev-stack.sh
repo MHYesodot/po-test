@@ -84,6 +84,63 @@ wait_for_health realtime
 echo "[smoke] probing endpoints" >&2
 curl -fsS "http://127.0.0.1:${MINIO_PORT}/minio/health/live" >/dev/null
 curl -fsS "http://127.0.0.1:${NEO4J_HTTP_PORT}" >/dev/null
-curl -fsS "http://127.0.0.1:${REALTIME_PORT}/health" >/dev/null
+
+corr_id="smoke-corr-${RANDOM}-${RANDOM}"
+curl -fsS -H "x-correlation-id: ${corr_id}" "http://127.0.0.1:${REALTIME_PORT}/health" >/dev/null
+
+get_container_env_var() {
+  local service="$1"
+  local var_name="$2"
+
+  local container_id
+  container_id="$(docker compose -f "$COMPOSE_FILE" ps -q "$service" 2>/dev/null || true)"
+  if [[ -z "$container_id" ]]; then
+    return 1
+  fi
+
+  docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$container_id" 2>/dev/null \
+    | awk -F= -v v="$var_name" '$1==v {print substr($0, length(v)+2); exit}'
+}
+
+expected_env="${EXPECTED_ENV:-}"
+if [[ -z "$expected_env" ]]; then
+  expected_env="$(get_container_env_var realtime ENV || true)"
+fi
+if [[ -z "$expected_env" ]]; then
+  expected_env="ci"
+fi
+
+wait_for_structured_request_log() {
+  local compose_service="$1"
+  local expected_service_name="$2"
+  local deadline=$((SECONDS + 30))
+
+  local corr_token="\"correlation_id\":\"${corr_id}\""
+  local service_token="\"service\":\"${expected_service_name}\""
+  local env_token="\"env\":\"${expected_env}\""
+  local ts_token="\"ts\":\""
+  local level_token="\"level\":\"info\""
+
+  while (( SECONDS < deadline )); do
+    if docker compose -f "$COMPOSE_FILE" logs --no-color --tail 400 "$compose_service" 2>/dev/null \
+      | tr -d '\r' \
+      | grep -F "$corr_token" \
+      | grep -F "$service_token" \
+      | grep -F "$env_token" \
+      | grep -F "$ts_token" \
+      | grep -F "$level_token" >/dev/null; then
+      return 0
+    fi
+    sleep "$SLEEP_SECS"
+  done
+
+  echo "ERROR: expected structured request log with platform fields in ${compose_service} logs" >&2
+  echo "expected: ${corr_token} ${service_token} ${env_token} ${level_token} ${ts_token}..." >&2
+  echo "--- ${compose_service} logs (tail) ---" >&2
+  docker compose -f "$COMPOSE_FILE" logs --no-color --tail 250 "$compose_service" 2>/dev/null || true
+  return 1
+}
+
+wait_for_structured_request_log realtime "realtime"
 
 echo "[smoke] ok: db + minio + neo4j + realtime" >&2

@@ -21,6 +21,11 @@ const SERVICES = [
     logger: 'git-hosting/services/auth/src/logger.ts'
   },
   {
+    name: 'provisioner',
+    entrypoint: 'git-hosting/services/provisioner/src/index.ts',
+    logger: 'git-hosting/services/provisioner/src/logger.ts'
+  },
+  {
     name: 'metadata',
     entrypoint: 'git-hosting/services/metadata/src/index.ts',
     logger: 'git-hosting/services/metadata/src/logger.ts'
@@ -42,7 +47,7 @@ const SERVICES = [
   }
 ];
 
-const ENTRYPOINT_REQUIRED = [/logger:\s*getLoggerOptions\(/, /enterLogContext\(\s*\{\s*correlation_id/];
+const ENTRYPOINT_REQUIRED = [/getLoggerOptions\(/, /(enterLogContext\(\s*\{\s*correlation_id|runWithLogContext\(\s*\{\s*correlation_id)/];
 
 const LOGGER_REQUIRED = [
   /base:\s*\{[^}]*service:\s*['"]/,

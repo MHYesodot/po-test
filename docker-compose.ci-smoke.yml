@@ -60,6 +60,7 @@ services:
       context: .
       dockerfile: apps/realtime/Dockerfile.ci
     environment:
+      ENV: ci
       PORT: 8787
       REALTIME_SECRET: ${REALTIME_SECRET}
       REALTIME_PUBLISH_SECRET: ${REALTIME_PUBLISH_SECRET}

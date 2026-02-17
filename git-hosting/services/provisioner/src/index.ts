@@ -1,14 +1,22 @@
 import 'dotenv/config';
 
+import crypto from 'node:crypto';
 import { connect, StringCodec, type Subscription } from 'nats';
 import { request } from 'undici';
 import { z } from 'zod';
 import pino from 'pino';
 
 import { loadEnv } from './env.js';
+import { getCorrelationIdFromLogContext, getLoggerOptions, runWithLogContext } from './logger.js';
 
 const env = loadEnv(process.env);
-const log = pino({ level: env.LOG_LEVEL });
+const log = pino(getLoggerOptions(env.LOG_LEVEL));
+
+function generateCorrelationId(): string {
+  const uuid = crypto.randomUUID?.();
+  if (uuid) return uuid;
+  return `cid_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+}
 
 const repoCreatedEnvelopeSchema = z.object({
   type: z.string(),
@@ -42,9 +50,14 @@ async function initRepo(
 
   const ownerHandle = (repo.ownerHandle ?? repo.ownerId)?.trim();
 
+  const correlationId = getCorrelationIdFromLogContext();
   const resp = await request(url.toString(), {
     method: 'POST',
-    headers: { 'content-type': 'application/json', accept: 'application/json' },
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json',
+      ...(correlationId ? { 'x-correlation-id': correlationId } : {})
+    },
     body: JSON.stringify({ ownerHandle, name: repo.name })
   });
   const text = await resp.body.text();
@@ -64,9 +77,14 @@ async function purgeRepo(
 
   const ownerHandle = (repo.ownerHandle ?? repo.ownerId)?.trim();
 
+  const correlationId = getCorrelationIdFromLogContext();
   const resp = await request(url.toString(), {
     method: 'POST',
-    headers: { 'content-type': 'application/json', accept: 'application/json' },
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json',
+      ...(correlationId ? { 'x-correlation-id': correlationId } : {})
+    },
     body: JSON.stringify({ ownerHandle, name: repo.name })
   });
   const text = await resp.body.text();
@@ -79,82 +97,88 @@ async function purgeRepo(
 }
 
 async function main() {
-  const nc = await connect({ servers: env.NATS_URL });
-  log.info({ nats: env.NATS_URL }, 'provisioner connected');
+  await runWithLogContext({ correlation_id: generateCorrelationId() }, async () => {
+    const nc = await connect({ servers: env.NATS_URL });
+    log.info({ nats: env.NATS_URL }, 'provisioner connected');
 
-  const sc = StringCodec();
+    const sc = StringCodec();
 
-  const createdSub: Subscription = nc.subscribe('repo.created');
-  const deletedSub: Subscription = nc.subscribe('repo.deleted');
+    const createdSub: Subscription = nc.subscribe('repo.created');
+    const deletedSub: Subscription = nc.subscribe('repo.deleted');
 
-  async function handleCreated(raw: string) {
-    const parsed = (() => {
-      try {
-        return repoCreatedEnvelopeSchema.safeParse(JSON.parse(raw));
-      } catch {
-        return { success: false as const, error: new Error('invalid json') };
-      }
-    })();
+    async function handleCreated(raw: string) {
+      return runWithLogContext({ correlation_id: generateCorrelationId() }, async () => {
+        const parsed = (() => {
+          try {
+            return repoCreatedEnvelopeSchema.safeParse(JSON.parse(raw));
+          } catch {
+            return { success: false as const, error: new Error('invalid json') };
+          }
+        })();
 
-    if (!parsed.success) {
-      log.warn({ raw }, 'skipping invalid repo.created event');
-      return;
+        if (!parsed.success) {
+          log.warn({ raw }, 'skipping invalid repo.created event');
+          return;
+        }
+
+        const repo = parsed.data.data.repo;
+        const repoId = repo.id;
+
+        if (!env.ENABLE_REPO_INIT) {
+          log.info({ repoId }, 'repo init disabled; ignoring');
+          return;
+        }
+
+        try {
+          await initRepo(env.STORAGE_BASE_URL, repo);
+          log.info({ repoId }, 'repo initialized in storage');
+        } catch (err) {
+          log.error({ repoId, err }, 'failed to initialize repo');
+        }
+      });
     }
 
-    const repo = parsed.data.data.repo;
-    const repoId = repo.id;
+    async function handleDeleted(raw: string) {
+      return runWithLogContext({ correlation_id: generateCorrelationId() }, async () => {
+        const parsed = (() => {
+          try {
+            return repoDeletedEnvelopeSchema.safeParse(JSON.parse(raw));
+          } catch {
+            return { success: false as const, error: new Error('invalid json') };
+          }
+        })();
 
-    if (!env.ENABLE_REPO_INIT) {
-      log.info({ repoId }, 'repo init disabled; ignoring');
-      return;
+        if (!parsed.success) {
+          log.warn({ raw }, 'skipping invalid repo.deleted event');
+          return;
+        }
+
+        const repo = parsed.data.data.repo;
+        const repoId = repo.id;
+
+        if (!env.ENABLE_REPO_PURGE) {
+          log.info({ repoId }, 'repo purge disabled; ignoring');
+          return;
+        }
+
+        try {
+          await purgeRepo(env.STORAGE_BASE_URL, repo);
+          log.info({ repoId }, 'repo purged from storage');
+        } catch (err) {
+          log.error({ repoId, err }, 'failed to purge repo');
+        }
+      });
     }
 
-    try {
-      await initRepo(env.STORAGE_BASE_URL, repo);
-      log.info({ repoId }, 'repo initialized in storage');
-    } catch (err) {
-      log.error({ repoId, err }, 'failed to initialize repo');
-    }
-  }
-
-  async function handleDeleted(raw: string) {
-    const parsed = (() => {
-      try {
-        return repoDeletedEnvelopeSchema.safeParse(JSON.parse(raw));
-      } catch {
-        return { success: false as const, error: new Error('invalid json') };
-      }
-    })();
-
-    if (!parsed.success) {
-      log.warn({ raw }, 'skipping invalid repo.deleted event');
-      return;
-    }
-
-    const repo = parsed.data.data.repo;
-    const repoId = repo.id;
-
-    if (!env.ENABLE_REPO_PURGE) {
-      log.info({ repoId }, 'repo purge disabled; ignoring');
-      return;
-    }
-
-    try {
-      await purgeRepo(env.STORAGE_BASE_URL, repo);
-      log.info({ repoId }, 'repo purged from storage');
-    } catch (err) {
-      log.error({ repoId, err }, 'failed to purge repo');
-    }
-  }
-
-  await Promise.all([
-    (async () => {
-      for await (const msg of createdSub) await handleCreated(sc.decode(msg.data));
-    })(),
-    (async () => {
-      for await (const msg of deletedSub) await handleDeleted(sc.decode(msg.data));
-    })()
-  ]);
+    await Promise.all([
+      (async () => {
+        for await (const msg of createdSub) await handleCreated(sc.decode(msg.data));
+      })(),
+      (async () => {
+        for await (const msg of deletedSub) await handleDeleted(sc.decode(msg.data));
+      })()
+    ]);
+  });
 }
 
 await main();

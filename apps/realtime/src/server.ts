@@ -6,10 +6,20 @@ import { getOrCreateCorrelationId } from "@po/kernel";
 type LogLevel = "debug" | "info" | "warn" | "error";
 
 function getEnv(): "dev" | "staging" | "prod" | "ci" {
+  const envVar = (process.env.ENV ?? "").toLowerCase();
+  if (envVar === "dev" || envVar === "staging" || envVar === "prod" || envVar === "ci") return envVar;
   if (process.env.CI) return "ci";
   if (process.env.NODE_ENV === "production") return "prod";
   if (process.env.NODE_ENV === "staging") return "staging";
   return "dev";
+}
+
+function generateCorrelationId(): string {
+  const uuid = globalThis.crypto?.randomUUID?.();
+  if (uuid) return uuid;
+  const nodeUuid = (crypto as any).randomUUID?.();
+  if (typeof nodeUuid === "string") return nodeUuid;
+  return `cid_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
 function log(level: LogLevel, msg: string, extra?: Record<string, unknown>) {
@@ -113,8 +123,17 @@ function verifyToken(token: string): { ok: true; userId: string } | { ok: false 
 type Conn = {
   ws: import("ws").WebSocket;
   userId: string;
-  correlationId?: string;
+  correlationId: string;
 };
+
+let wsConnectionsActive = 0;
+
+function emitMetric(name: string, fields: Record<string, unknown>) {
+  log("info", "metric", {
+    event: `metric.${name}`,
+    metric: { name, ...fields },
+  });
+}
 
 const server = http.createServer(async (req, res) => {
   const start = process.hrtime.bigint();
@@ -206,6 +225,12 @@ const server = http.createServer(async (req, res) => {
       delivered,
       kind: body.kind,
     });
+
+    emitMetric("ws_messages_sent_total", {
+      type: "counter",
+      inc: delivered,
+      labels: { kind: body.kind },
+    });
     return;
   }
 
@@ -222,14 +247,39 @@ const server = http.createServer(async (req, res) => {
 const wss = new WebSocketServer({ server, path: "/ws" });
 
 const connections = new Map<string, Conn>();
+const pendingConnections = new Map<string, { correlationId: string }>();
+
+function getCorrelationIdForConnection(connectionId: string): string | undefined {
+  return connections.get(connectionId)?.correlationId ?? pendingConnections.get(connectionId)?.correlationId;
+}
+
+function logForConnection(
+  connectionId: string,
+  level: LogLevel,
+  msg: string,
+  extra: Record<string, unknown> = {}
+) {
+  const correlationId = getCorrelationIdForConnection(connectionId);
+  log(level, msg, {
+    correlation_id: correlationId,
+    connection_id: connectionId,
+    ...extra,
+  });
+}
 
 wss.on("connection", (ws) => {
   const id = crypto.randomUUID();
   let authedUserId: string | null = null;
 
-  log("info", "ws connection opened", { connection_id: id });
+  pendingConnections.set(id, { correlationId: generateCorrelationId() });
+
+  wsConnectionsActive += 1;
+  emitMetric("ws_connections_active", { type: "gauge", value: wsConnectionsActive });
+
+  logForConnection(id, "info", "ws connection opened");
 
   const authTimeout = setTimeout(() => {
+    emitMetric("ws_auth_failures_total", { type: "counter", inc: 1, labels: { reason: "timeout" } });
     try {
       ws.close(4001, "Auth timeout");
     } catch {
@@ -254,7 +304,8 @@ wss.on("connection", (ws) => {
         (msg as { type?: unknown }).type !== "auth" ||
         typeof (msg as { token?: unknown }).token !== "string"
       ) {
-        log("warn", "ws auth failed", { connection_id: id, reason: "invalid_format" });
+        emitMetric("ws_auth_failures_total", { type: "counter", inc: 1, labels: { reason: "invalid_format" } });
+        logForConnection(id, "warn", "ws auth failed", { reason: "invalid_format" });
         try {
           ws.close(4002, "Unauthorized");
         } catch {
@@ -266,7 +317,8 @@ wss.on("connection", (ws) => {
       const token = (msg as { token: string }).token;
       const verified = verifyToken(token);
       if (!verified.ok) {
-        log("warn", "ws auth failed", { connection_id: id, reason: "invalid_token" });
+        emitMetric("ws_auth_failures_total", { type: "counter", inc: 1, labels: { reason: "invalid_token" } });
+        logForConnection(id, "warn", "ws auth failed", { reason: "invalid_token" });
         try {
           ws.close(4002, "Unauthorized");
         } catch {
@@ -281,15 +333,15 @@ wss.on("connection", (ws) => {
           : undefined;
 
       authedUserId = verified.userId;
-      connections.set(id, { ws, userId: authedUserId, correlationId: providedCorrelationId });
+
+      const existing = pendingConnections.get(id)?.correlationId;
+      const correlationId = providedCorrelationId ?? existing ?? generateCorrelationId();
+      pendingConnections.delete(id);
+      connections.set(id, { ws, userId: authedUserId, correlationId });
       clearTimeout(authTimeout);
       ws.send(JSON.stringify({ type: "ready" }));
 
-      log("info", "ws auth ok", {
-        connection_id: id,
-        correlation_id: providedCorrelationId,
-        user_id: authedUserId,
-      });
+      logForConnection(id, "info", "ws auth ok", { user_id: authedUserId });
       return;
     }
   });
@@ -297,7 +349,11 @@ wss.on("connection", (ws) => {
   ws.on("close", () => {
     clearTimeout(authTimeout);
     connections.delete(id);
-    log("info", "ws connection closed", { connection_id: id, user_id: authedUserId });
+    logForConnection(id, "info", "ws connection closed", { user_id: authedUserId });
+    pendingConnections.delete(id);
+
+    wsConnectionsActive = Math.max(0, wsConnectionsActive - 1);
+    emitMetric("ws_connections_active", { type: "gauge", value: wsConnectionsActive });
   });
 });
 
