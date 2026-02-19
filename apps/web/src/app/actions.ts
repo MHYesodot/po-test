@@ -227,6 +227,190 @@ async function requireUser() {
   return user;
 }
 
+export async function getNavUserAndUnreadCounts(args: { meId: string }) {
+  const me = await prisma.user.findUnique({
+    where: { id: args.meId },
+    select: { id: true, username: true, name: true, avatarUrl: true },
+  });
+
+  if (!me) {
+    return {
+      me: null as null | { id: string; username: string; name: string | null; avatarUrl: string | null },
+      unreadNotifications: 0,
+      unreadMessages: 0,
+    };
+  }
+
+  const [unreadNotifications, unreadMessages] = await Promise.all([
+    prisma.notification.count({ where: { userId: me.id, readAt: null, type: { not: "DM" } } }),
+    prisma.directMessage.count({ where: { recipientId: me.id, readAt: null } }),
+  ]);
+
+  return {
+    me,
+    unreadNotifications,
+    unreadMessages,
+  };
+}
+
+export async function getFriendsPageData(args: { meId: string; q: string }) {
+  const me = await prisma.user.findUnique({ where: { id: args.meId }, select: { id: true, username: true } });
+  if (!me) return null;
+
+  const accepted = await prisma.friendship.findMany({
+    where: {
+      status: "ACCEPTED",
+      OR: [{ requesterId: me.id }, { addresseeId: me.id }],
+    },
+    select: {
+      requesterId: true,
+      addresseeId: true,
+      requester: { select: { username: true, name: true, avatarUrl: true } },
+      addressee: { select: { username: true, name: true, avatarUrl: true } },
+    },
+    orderBy: { updatedAt: "desc" },
+  });
+
+  const myFriends: Array<{ username: string; name: string | null; avatarUrl: string | null }> = [];
+  for (const f of accepted as Array<{
+    requesterId: string;
+    addresseeId: string;
+    requester: { username: string; name: string | null; avatarUrl: string | null };
+    addressee: { username: string; name: string | null; avatarUrl: string | null };
+  }>) {
+    const u = f.requesterId === me.id ? f.addressee : f.requester;
+    if (u.username !== me.username) myFriends.push(u);
+  }
+
+  const incoming = await prisma.friendship.findMany({
+    where: { status: "PENDING", addresseeId: me.id },
+    select: { id: true, requesterId: true, requester: { select: { id: true, username: true, name: true } } },
+    orderBy: { updatedAt: "desc" },
+  });
+
+  const outgoing = await prisma.friendship.findMany({
+    where: { status: "PENDING", requesterId: me.id },
+    select: { id: true, addresseeId: true, addressee: { select: { id: true, username: true, name: true } } },
+    orderBy: { updatedAt: "desc" },
+  });
+
+  const q = args.q.trim();
+
+  const rawResults = q
+    ? await prisma.user.findMany({
+        where: {
+          AND: [
+            { id: { not: me.id } },
+            {
+              OR: [
+                { username: { contains: q, mode: "insensitive" } },
+                { name: { contains: q, mode: "insensitive" } },
+              ],
+            },
+          ],
+        },
+        select: { id: true, username: true, name: true },
+        take: 20,
+      })
+    : [];
+
+  const candidateIds = rawResults.map((r) => r.id);
+  const candidateFriendships =
+    candidateIds.length > 0
+      ? await prisma.friendship.findMany({
+          where: {
+            OR: [
+              { requesterId: me.id, addresseeId: { in: candidateIds } },
+              { addresseeId: me.id, requesterId: { in: candidateIds } },
+            ],
+          },
+          select: { requesterId: true, addresseeId: true, status: true },
+        })
+      : [];
+
+  const friendshipByOtherId = new Map<string, "PENDING" | "ACCEPTED" | "REJECTED">();
+  for (const f of candidateFriendships) {
+    const otherId = f.requesterId === me.id ? f.addresseeId : f.requesterId;
+    friendshipByOtherId.set(otherId, f.status);
+  }
+
+  const following =
+    candidateIds.length > 0
+      ? await prisma.userFollow.findMany({
+          where: { followerId: me.id, followingId: { in: candidateIds } },
+          select: { followingId: true },
+        })
+      : [];
+  const followingSet = new Set<string>();
+  for (const f of following as Array<{ followingId: string }>) followingSet.add(f.followingId);
+
+  const results = rawResults.map((u) => ({
+    ...u,
+    friendshipStatus: friendshipByOtherId.get(u.id) ?? null,
+    isFollowing: followingSet.has(u.id),
+  }));
+
+  return {
+    meUsername: me.username,
+    myFriends,
+    incoming,
+    outgoing,
+    results,
+  };
+}
+
+export async function getNotificationsPageData(args: { meId: string }) {
+  const me = await prisma.user.findUnique({ where: { id: args.meId }, select: { id: true, username: true } });
+  if (!me) return null;
+
+  const items = await prisma.notification.findMany({
+    where: { userId: me.id, type: { not: "DM" } },
+    orderBy: { createdAt: "desc" },
+    take: 100,
+    include: { actor: { select: { username: true, name: true, avatarUrl: true } } },
+  });
+
+  return {
+    meUsername: me.username,
+    items: items.map((n) => ({
+      id: n.id,
+      type: n.type,
+      title: n.title,
+      body: n.body,
+      href: n.href,
+      createdAt: n.createdAt.toISOString(),
+      readAt: n.readAt ? n.readAt.toISOString() : null,
+      actor: n.actor,
+    })),
+  };
+}
+
+export async function getProfileSettingsPageData(args: { meId: string }) {
+  const me = await prisma.user.findUnique({
+    where: { id: args.meId },
+    include: {
+      interests: { include: { topic: { select: { name: true } } } },
+      topicFollows: { include: { topic: { select: { name: true } } } },
+    },
+  });
+  if (!me) return null;
+
+  const interestNames: string[] = [];
+  for (const i of me.interests as Array<{ topic: { name: string } }>) {
+    interestNames.push(i.topic.name);
+  }
+  const followNames: string[] = [];
+  for (const f of me.topicFollows as Array<{ topic: { name: string } }>) {
+    followNames.push(f.topic.name);
+  }
+
+  return {
+    me,
+    interestsText: interestNames.join(", "),
+    followsText: followNames.join(", "),
+  };
+}
+
 export async function getHomeFeedData(args: { meId: string }) {
   const me = await prisma.user.findUnique({ where: { id: args.meId } });
   if (!me) return null;

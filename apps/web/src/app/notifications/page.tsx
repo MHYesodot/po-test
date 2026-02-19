@@ -2,12 +2,12 @@ import Link from "next/link";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 
-import { markAllNotificationsRead, markNotificationRead } from "@/app/actions";
+import { getNotificationsPageData, markAllNotificationsRead, markNotificationRead } from "@/app/actions";
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
 import { SubmitButton } from "@/components/SubmitButton";
 import { formatUtcYmdHm } from "@/lib/time";
 import { RealtimeRefreshOnEvents } from "@/components/RealtimeRefreshOnEvents";
+import { getSessionUser } from "@/lib/userDirectory";
 
 type NotificationItem = {
   id: string;
@@ -15,25 +15,20 @@ type NotificationItem = {
   title: string;
   body: string | null;
   href: string | null;
-  createdAt: Date;
-  readAt: Date | null;
+  createdAt: string;
+  readAt: string | null;
   actor: { username: string; name: string | null; avatarUrl: string | null } | null;
 };
 
 export default async function NotificationsPage() {
   const session = await getServerSession(authOptions);
-  const email = session?.user?.email;
-  if (!email) redirect("/auth");
+  const me = getSessionUser(session);
+  if (!me?.id) redirect("/auth");
 
-  const me = await prisma.user.findUnique({ where: { email }, select: { id: true, username: true } });
-  if (!me) redirect("/auth");
+  const data = await getNotificationsPageData({ meId: me.id });
+  if (!data) redirect("/auth");
 
-  const items: NotificationItem[] = await prisma.notification.findMany({
-    where: { userId: me.id, type: { not: "DM" } },
-    orderBy: { createdAt: "desc" },
-    take: 100,
-    include: { actor: { select: { username: true, name: true, avatarUrl: true } } },
-  });
+  const items: NotificationItem[] = data.items;
 
   const unreadCount = items.filter((n: NotificationItem) => !n.readAt).length;
 
@@ -49,7 +44,7 @@ export default async function NotificationsPage() {
         </div>
 
         <div className="flex items-center gap-3">
-          <Link href={`/u/${me.username}`} className="ui-link text-sm">
+          <Link href={`/u/${data.meUsername}`} className="ui-link text-sm">
             Back
           </Link>
           <form action={markAllNotificationsRead}>

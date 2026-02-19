@@ -6,14 +6,14 @@ import "./globals.css";
 
 import { authOptions } from "@/lib/auth";
 import { isSiteAdminEmail } from "@/lib/admin";
-import { prisma } from "@/lib/prisma";
 import { AppNav } from "@/components/AppNav";
 import { CreatePostLauncher } from "@/components/CreatePostLauncher";
 import { ToastHost } from "@/components/ToastHost";
 import { InstallPwaPrompt } from "@/components/InstallPwaPrompt";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { PostInstallNotificationsPrompt } from "@/components/PostInstallNotificationsPrompt";
-import { createPost } from "@/app/actions";
+import { createPost, getNavUserAndUnreadCounts } from "@/app/actions";
+import { getSessionUser } from "@/lib/userDirectory";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -43,21 +43,13 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const session = await getServerSession(authOptions);
-  const email = session?.user?.email;
-  const isAdmin = email ? isSiteAdminEmail(email) : false;
-  const me = email
-    ? await prisma.user.findUnique({
-        where: { email },
-        select: { id: true, username: true, name: true, avatarUrl: true },
-      })
-    : null;
+  const sessionUser = getSessionUser(session);
+  const isAdmin = sessionUser?.email ? isSiteAdminEmail(sessionUser.email) : false;
 
-  const [unreadNotifications, unreadMessages] = me
-    ? await Promise.all([
-        prisma.notification.count({ where: { userId: me.id, readAt: null, type: { not: "DM" } } }),
-        prisma.directMessage.count({ where: { recipientId: me.id, readAt: null } }),
-      ])
-    : [0, 0];
+  const navData = sessionUser?.id ? await getNavUserAndUnreadCounts({ meId: sessionUser.id }) : null;
+  const me = navData?.me ?? null;
+  const unreadNotifications = navData?.unreadNotifications ?? 0;
+  const unreadMessages = navData?.unreadMessages ?? 0;
 
   return (
     <html lang="en">

@@ -2,9 +2,9 @@ import Link from "next/link";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 
-import { friendAction, toggleFollowUser } from "@/app/actions";
+import { friendAction, getFriendsPageData, toggleFollowUser } from "@/app/actions";
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getSessionUser } from "@/lib/userDirectory";
 
 function FriendAvatar({
   name,
@@ -40,105 +40,21 @@ export default async function FriendsPage({
   searchParams?: Promise<{ q?: string }>;
 }) {
   const session = await getServerSession(authOptions);
-  const email = session?.user?.email;
-  if (!email) redirect("/auth");
-
-  const me = await prisma.user.findUnique({ where: { email }, select: { id: true, username: true } });
-  if (!me) redirect("/auth");
+  const me = getSessionUser(session);
+  if (!me?.id) redirect("/auth");
 
   const q = (await searchParams)?.q?.trim() ?? "";
 
-  const accepted = await prisma.friendship.findMany({
-    where: {
-      status: "ACCEPTED",
-      OR: [{ requesterId: me.id }, { addresseeId: me.id }],
-    },
-    select: {
-      requesterId: true,
-      addresseeId: true,
-      requester: { select: { username: true, name: true, avatarUrl: true } },
-      addressee: { select: { username: true, name: true, avatarUrl: true } },
-    },
-    orderBy: { updatedAt: "desc" },
-  });
+  const data = await getFriendsPageData({ meId: me.id, q });
+  if (!data) redirect("/auth");
 
-  const myFriends: Array<{ username: string; name: string | null; avatarUrl: string | null }> = [];
-  for (const f of accepted as Array<{
-    requesterId: string;
-    addresseeId: string;
-    requester: { username: string; name: string | null; avatarUrl: string | null };
-    addressee: { username: string; name: string | null; avatarUrl: string | null };
-  }>) {
-    const u = f.requesterId === me.id ? f.addressee : f.requester;
-    if (u.username !== me.username) myFriends.push(u);
-  }
-
-  const incoming = await prisma.friendship.findMany({
-    where: { status: "PENDING", addresseeId: me.id },
-    select: { id: true, requesterId: true, requester: { select: { id: true, username: true, name: true } } },
-    orderBy: { updatedAt: "desc" },
-  });
-
-  const outgoing = await prisma.friendship.findMany({
-    where: { status: "PENDING", requesterId: me.id },
-    select: { id: true, addresseeId: true, addressee: { select: { id: true, username: true, name: true } } },
-    orderBy: { updatedAt: "desc" },
-  });
-
-  const results = q
-    ? await prisma.user.findMany({
-        where: {
-          AND: [
-            { id: { not: me.id } },
-            {
-              OR: [
-                { username: { contains: q, mode: "insensitive" } },
-                { name: { contains: q, mode: "insensitive" } },
-              ],
-            },
-          ],
-        },
-        select: { id: true, username: true, name: true },
-        take: 20,
-      })
-    : [];
-
-  const candidateIds: string[] = [];
-  for (const r of results as Array<{ id: string }>) candidateIds.push(r.id);
-  const candidateFriendships =
-    candidateIds.length > 0
-      ? await prisma.friendship.findMany({
-          where: {
-            OR: [
-              { requesterId: me.id, addresseeId: { in: candidateIds } },
-              { addresseeId: me.id, requesterId: { in: candidateIds } },
-            ],
-          },
-          select: { requesterId: true, addresseeId: true, status: true },
-        })
-      : [];
-
-  const friendshipByOtherId = new Map<string, "PENDING" | "ACCEPTED" | "REJECTED">();
-  for (const f of candidateFriendships) {
-    const otherId = f.requesterId === me.id ? f.addresseeId : f.requesterId;
-    friendshipByOtherId.set(otherId, f.status);
-  }
-
-  const following =
-    candidateIds.length > 0
-      ? await prisma.userFollow.findMany({
-          where: { followerId: me.id, followingId: { in: candidateIds } },
-          select: { followingId: true },
-        })
-      : [];
-  const followingSet = new Set<string>();
-  for (const f of following as Array<{ followingId: string }>) followingSet.add(f.followingId);
+  const { meUsername, myFriends, incoming, outgoing, results } = data;
 
   return (
     <main className="space-y-8">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Friends</h1>
-        <Link href={`/u/${me.username}`} className="ui-link text-sm">
+        <Link href={`/u/${meUsername}`} className="ui-link text-sm">
           Back to profile
         </Link>
       </div>
@@ -220,9 +136,9 @@ export default async function FriendsPage({
 
         {results.length ? (
           <div className="space-y-2">
-            {(results as Array<{ id: string; username: string; name: string | null }>).map((u) => {
-              const status = friendshipByOtherId.get(u.id);
-              const isFollowing = followingSet.has(u.id);
+            {(results as Array<{ id: string; username: string; name: string | null; friendshipStatus: "PENDING" | "ACCEPTED" | "REJECTED" | null; isFollowing: boolean }>).map((u) => {
+              const status = u.friendshipStatus;
+              const isFollowing = u.isFollowing;
 
               return (
                 <div
