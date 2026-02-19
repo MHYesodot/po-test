@@ -1,5 +1,3 @@
-import { prisma } from "@/lib/prisma";
-
 export type SessionUser = {
   id: string;
   email?: string | null;
@@ -15,16 +13,4 @@ export function getSessionUser(session: unknown): SessionUser | null {
   const username = typeof s?.user?.username === "string" ? s.user.username : null;
 
   return { id, email, username };
-}
-
-export async function findUserByHandle(handle: string): Promise<{ id: string; username: string } | null> {
-  const normalized = handle.trim().replace(/^@+/, "").toLowerCase();
-  if (!normalized) return null;
-
-  const u = await prisma.user.findUnique({
-    where: { username: normalized },
-    select: { id: true, username: true },
-  });
-
-  return u ?? null;
 }

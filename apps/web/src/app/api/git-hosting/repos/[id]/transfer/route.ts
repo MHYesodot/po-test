@@ -8,7 +8,7 @@ import { getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
 import { ghAuthFetchJson } from "@/lib/gitHostingAuthClient";
 import { ghMetadataFetchJson } from "@/lib/gitHostingMetadataClient";
 import { ghStorageFetchJson } from "@/lib/gitHostingStorageClient";
-import { findUserByHandle, getSessionUser } from "@/lib/userDirectory";
+import { getSessionUser } from "@/lib/userDirectory";
 
 export const runtime = "nodejs";
 
@@ -18,6 +18,35 @@ function getGhAuthInternalApiKey() {
 
 function normalizeHandle(value: string) {
   return value.trim().replace(/^@+/, "").toLowerCase().slice(0, 50);
+}
+
+async function resolveUserByHandleViaWeb(req: Request, handle: string): Promise<{ id: string; username: string } | null> {
+  const cookie = req.headers.get("cookie") ?? "";
+  const origin = new URL(req.url).origin;
+  const url = new URL("/api/internal/users/resolve", origin);
+  url.searchParams.set("handle", handle);
+
+  const res = await fetch(url, {
+    method: "GET",
+    headers: {
+      accept: "application/json",
+      cookie,
+    },
+    cache: "no-store",
+  });
+
+  if (res.status === 404) return null;
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`user_resolve_error:${res.status}:${text.slice(0, 500)}`);
+  }
+
+  const data = (await res.json()) as { user?: { id?: unknown; username?: unknown } };
+  const id = typeof data.user?.id === "string" ? data.user.id : null;
+  const username = typeof data.user?.username === "string" ? data.user.username : null;
+  if (!id || !username) return null;
+
+  return { id, username };
 }
 
 async function fetchRepo(repoId: string): Promise<GhRepo | null> {
@@ -71,10 +100,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     return api.json({ error: "invalid_request", message: "Target handle is required" }, 400);
   }
 
-  const target = await findUserByHandle(toHandle);
-  if (!target) {
-    return api.json({ error: "not_found", message: `User @${toHandle} not found` }, 404);
+  let target: { id: string; username: string } | null = null;
+  try {
+    target = await resolveUserByHandleViaWeb(req, toHandle);
+  } catch (err) {
+    return api.json({ error: "upstream_error", details: err instanceof Error ? err.message : String(err) }, 502);
   }
+  if (!target) return api.json({ error: "not_found", message: `User @${toHandle} not found` }, 404);
 
   if (target.id === me.id) {
     return api.json({ error: "invalid_request", message: "Repo is already owned by that user" }, 400);
