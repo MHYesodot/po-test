@@ -2,10 +2,10 @@ import { getServerSession } from "next-auth";
 import { z } from "zod";
 
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
 import { createApiResponder } from "@/lib/observability/http";
 import { ghAuthFetchJson, getGitHostingAuthBaseUrl } from "@/lib/gitHostingAuthClient";
 import { getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
+import { getSessionUser } from "@/lib/userDirectory";
 
 export const runtime = "nodejs";
 
@@ -38,15 +38,8 @@ export async function GET(req: Request) {
 
   try {
     const session = await getServerSession(authOptions);
-    const email = session?.user?.email;
-    if (!email) {
-      return api.json({ error: "unauthorized" }, 401);
-    }
-
-    const me = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-    if (!me) {
-      return api.json({ error: "unauthorized" }, 401);
-    }
+    const me = getSessionUser(session);
+    if (!me?.id) return api.json({ error: "unauthorized" }, 401);
 
     const apiKey = getInternalApiKey();
     if (!apiKey) {

@@ -148,13 +148,31 @@ export const authOptions: NextAuthOptions = {
         token.sub = dbUser.id;
         token.email = dbUser.email;
         token.name = dbUser.name ?? dbUser.username;
+        (token as { handle?: string }).handle = dbUser.username;
         (token as { picture?: string | null }).picture = dbUser.avatarUrl;
       }
+
+      // Backfill for existing sessions after we introduced token.handle.
+      // Without this, users would need to re-login before git-hosting routes can read session.user.username.
+      if (token.sub && !(token as { handle?: string | null }).handle) {
+        const u = await prisma.user.findUnique({
+          where: { id: String(token.sub) },
+          select: { username: true },
+        });
+        if (u?.username) {
+          (token as { handle?: string }).handle = u.username;
+        }
+      }
+
       return token;
     },
     async session({ session, token }) {
       if (session.user && token.sub) {
         (session.user as { id?: string }).id = token.sub;
+      }
+      const handle = (token as { handle?: string | null }).handle;
+      if (session.user && handle) {
+        (session.user as { username?: string }).username = String(handle);
       }
       if (session.user && token.email) {
         session.user.email = String(token.email);

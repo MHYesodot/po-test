@@ -3,12 +3,12 @@ import { z } from "zod";
 
 import { authOptions } from "@/lib/auth";
 import { createApiResponder } from "@/lib/observability/http";
-import { prisma } from "@/lib/prisma";
 import { type GhRepo } from "@/lib/gitHosting";
 import { getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
 import { ghAuthFetchJson } from "@/lib/gitHostingAuthClient";
 import { ghMetadataFetchJson } from "@/lib/gitHostingMetadataClient";
 import { ghStorageFetchJson } from "@/lib/gitHostingStorageClient";
+import { findUserByHandle, getSessionUser } from "@/lib/userDirectory";
 
 export const runtime = "nodejs";
 
@@ -41,15 +41,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
 
   const session = await getServerSession(authOptions);
-  const email = session?.user?.email;
-  if (!email) {
-    return api.json({ error: "unauthorized" }, 401);
-  }
-
-  const me = await prisma.user.findUnique({ where: { email }, select: { id: true, username: true } });
-  if (!me) {
-    return api.json({ error: "unauthorized" }, 401);
-  }
+  const me = getSessionUser(session);
+  if (!me?.id) return api.json({ error: "unauthorized" }, 401);
+  if (!me.username) return api.json({ error: "unauthorized" }, 401);
 
   const repo = await fetchRepo(id);
   if (!repo) {
@@ -77,7 +71,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     return api.json({ error: "invalid_request", message: "Target handle is required" }, 400);
   }
 
-  const target = await prisma.user.findUnique({ where: { username: toHandle }, select: { id: true, username: true } });
+  const target = await findUserByHandle(toHandle);
   if (!target) {
     return api.json({ error: "not_found", message: `User @${toHandle} not found` }, 404);
   }

@@ -2,11 +2,11 @@ import { getServerSession } from "next-auth";
 import { z } from "zod";
 
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
 import { isSiteAdminEmail } from "@/lib/admin";
 import { createApiResponder } from "@/lib/observability/http";
 import { ghAuthFetchJson, getGitHostingAuthBaseUrl } from "@/lib/gitHostingAuthClient";
 import { getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
+import { getSessionUser } from "@/lib/userDirectory";
 
 export const runtime = "nodejs";
 
@@ -53,9 +53,8 @@ export async function GET(req: Request) {
 
     if (!isSiteAdminEmail(email)) return api.json({ error: "forbidden" }, 403);
 
-    // best-effort: ensure user exists in DB (keeps behavior consistent with other proxies)
-    const me = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-    if (!me) return api.json({ error: "unauthorized" }, 401);
+    const me = getSessionUser(session);
+    if (!me?.id) return api.json({ error: "unauthorized" }, 401);
 
     const apiKey = getInternalApiKey();
     if (!apiKey) return api.json({ error: "missing_config" }, 500);

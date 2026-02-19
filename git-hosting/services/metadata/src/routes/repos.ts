@@ -143,6 +143,42 @@ export async function registerRepoRoutes(app: FastifyInstance, opts: { authBaseU
     if (!requireInternalKey(req, reply)) return reply;
   };
 
+  app.get<{ Querystring: { ownerType?: OwnerType; ownerHandle?: string; name?: string } }>(
+    '/repos/resolve',
+    { preHandler: internalOnly },
+    async (req, reply) => {
+      const querySchema = z.object({
+        ownerType: ownerTypeSchema.optional(),
+        ownerHandle: z.string().min(1),
+        name: z.string().min(1)
+      });
+
+      const parsed = querySchema.safeParse(req.query);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: 'invalid_request', details: parsed.error.issues });
+      }
+
+      const ownerType = parsed.data.ownerType ?? 'USER';
+      const ownerHandle = parsed.data.ownerHandle.trim();
+      const name = parsed.data.name.trim();
+
+      const repo = await app.prisma.repo.findFirst({
+        where: {
+          ownerType,
+          ownerHandle: { equals: ownerHandle, mode: 'insensitive' },
+          name: { equals: name, mode: 'insensitive' },
+          deletedAt: null
+        }
+      });
+
+      if (!repo) {
+        return reply.code(404).send({ error: 'not_found' });
+      }
+
+      return { repo };
+    }
+  );
+
   app.get<{ Querystring: { ownerType?: OwnerType; ownerId?: string } }>('/repos', { preHandler: internalOnly }, async (req) => {
     const querySchema = z.object({
       ownerType: ownerTypeSchema.optional(),

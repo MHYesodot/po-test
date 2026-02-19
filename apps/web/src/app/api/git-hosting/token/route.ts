@@ -2,8 +2,8 @@ import { getServerSession } from "next-auth";
 import { SignJWT } from "jose";
 
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
 import { createApiResponder } from "@/lib/observability/http";
+import { getSessionUser } from "@/lib/userDirectory";
 
 export const runtime = "nodejs";
 
@@ -14,18 +14,16 @@ export async function POST(req: Request) {
     if (!secret || secret.length < 16) return api.json({ error: "missing_config" }, 500);
 
     const session = await getServerSession(authOptions);
-    const email = session?.user?.email;
-    if (!email) return api.json({ error: "unauthorized" }, 401);
-
-    const user = await prisma.user.findUnique({ where: { email }, select: { id: true, username: true } });
-    if (!user) return api.json({ error: "unauthorized" }, 401);
+    const me = getSessionUser(session);
+    if (!me?.id) return api.json({ error: "unauthorized" }, 401);
+    if (!me.username) return api.json({ error: "unauthorized" }, 401);
 
     const ttlSeconds = Number(process.env.GH_AUTH_ACCESS_TOKEN_TTL_SECONDS ?? 3600);
     const expiresIn = Number.isFinite(ttlSeconds) && ttlSeconds >= 60 ? Math.floor(ttlSeconds) : 3600;
 
-    const accessToken = await new SignJWT({ handle: user.username })
+    const accessToken = await new SignJWT({ handle: me.username })
       .setProtectedHeader({ alg: "HS256", typ: "JWT" })
-      .setSubject(user.id)
+      .setSubject(me.id)
       .setIssuedAt()
       .setExpirationTime(Math.floor(Date.now() / 1000) + expiresIn)
       .sign(new TextEncoder().encode(secret));

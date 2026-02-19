@@ -3,10 +3,10 @@ import { z } from "zod";
 
 import { authOptions } from "@/lib/auth";
 import { createApiResponder } from "@/lib/observability/http";
-import { prisma } from "@/lib/prisma";
 import { isSiteAdminEmail } from "@/lib/admin";
 import { getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
 import { getGitHostingAuthBaseUrl, ghAuthFetch } from "@/lib/gitHostingAuthClient";
+import { getSessionUser } from "@/lib/userDirectory";
 
 export const runtime = "nodejs";
 
@@ -40,10 +40,8 @@ export async function GET(req: Request) {
     return api.json({ error: "forbidden" }, 403);
   }
 
-  const me = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-  if (!me) {
-    return api.json({ error: "unauthorized" }, 401);
-  }
+  const me = getSessionUser(session);
+  if (!me?.id) return api.json({ error: "unauthorized" }, 401);
 
   const apiKey = getInternalApiKey();
   if (!apiKey) {
