@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getSessionUser } from "@/lib/userDirectory";
 import { RepoMembersPanel } from "@/components/RepoMembersPanel";
 import { type GhRepo } from "@/lib/gitHosting";
 import { getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
@@ -55,7 +55,7 @@ export default async function RepoMembersPage({ params }: { params: Promise<{ id
   const email = session?.user?.email;
   if (!email) redirect("/auth");
 
-  const me = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+  const me = getSessionUser(session);
   if (!me) redirect("/auth");
 
   const repo = await getRepo(repoId);

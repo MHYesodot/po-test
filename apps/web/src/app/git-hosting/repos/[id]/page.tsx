@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getSessionUser } from "@/lib/userDirectory";
 import { type GhRepo, type GhRoute } from "@/lib/gitHosting";
 import { getGitHostingInternalApiKey } from "@/lib/gitHostingInternal";
 import { ghAuthFetchJson } from "@/lib/gitHostingAuthClient";
@@ -80,7 +80,7 @@ export default async function GitHostingRepoDetailsPage({ params }: { params: Pr
   const email = session?.user?.email;
   if (!email) redirect("/auth");
 
-  const me = await prisma.user.findUnique({ where: { email }, select: { id: true, username: true } });
+  const me = getSessionUser(session);
   if (!me) redirect("/auth");
 
   const repo = await getRepo(id);

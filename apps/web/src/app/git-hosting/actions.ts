@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getSessionUser } from "@/lib/userDirectory";
 import { repoVisibilitySchema } from "@/lib/gitHosting";
 import { ghAuthFetchJson } from "@/lib/gitHostingAuthClient";
 import { ghMetadataFetchJson } from "@/lib/gitHostingMetadataClient";
@@ -26,8 +26,8 @@ export async function createGitHostingRepo(formData: FormData) {
   const email = session?.user?.email;
   if (!email) redirect("/auth");
 
-  const me = await prisma.user.findUnique({ where: { email }, select: { id: true, username: true } });
-  if (!me) redirect("/auth");
+  const me = getSessionUser(session);
+  if (!me || !me.username) redirect("/auth");
 
   const nameRaw = String(formData.get("name") ?? "");
   const name = normalizeRepoName(nameRaw);

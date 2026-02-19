@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 
 import { authOptions } from "@/lib/auth";
 import { isSiteAdminEmail } from "@/lib/admin";
-import { prisma } from "@/lib/prisma";
+import { getSessionUser } from "@/lib/userDirectory";
 import { ghMetadataFetchJson } from "@/lib/gitHostingMetadataClient";
 
 async function getOwnerEvents(userId: string): Promise<Array<{ id: string; topic: string; aggregateId: string | null; status: string; createdAt: string }>> {
@@ -26,10 +26,10 @@ export default async function GitHostingPage() {
   const email = session?.user?.email;
   if (!email) redirect("/auth");
 
-  const isAdmin = isSiteAdminEmail(email);
+  const me = getSessionUser(session);
+  if (!me || !me.username) redirect("/auth");
 
-  const me = await prisma.user.findUnique({ where: { email }, select: { id: true, username: true } });
-  if (!me) redirect("/auth");
+  const isAdmin = isSiteAdminEmail(email);
 
   const events = await getOwnerEvents(me.id);
 

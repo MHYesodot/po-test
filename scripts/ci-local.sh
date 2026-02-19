@@ -167,6 +167,7 @@ run_step_if_selected "repo:hygiene (CI-equivalent)" bash -lc '
   node ./scripts/web_gh_storage_wrapper_guard.mjs
   node ./scripts/web_gh_browse_wrapper_guard.mjs
   node ./scripts/web_git_hosting_no_prisma_guard.mjs
+  node ./scripts/web_git_hosting_ui_no_prisma_guard.mjs
   node ./scripts/web_api_responder_wrapper_guard.mjs
   node ./scripts/observability_log_schema_guard.mjs
   node ./scripts/web_observability_field_case_guard.mjs
