@@ -2,67 +2,19 @@ import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
 import { createApiResponder } from "@/lib/observability/http";
-import { prisma } from "@/lib/prisma";
+import { mentionCandidates } from "@/lib/typeaheadQueries";
+import { getSessionUser } from "@/lib/userDirectory";
 
 export async function GET(req: Request) {
   const api = createApiResponder(req, "GET");
   const session = await getServerSession(authOptions);
-  const email = session?.user?.email;
-  if (!email) return api.json({ users: [] }, 200);
+  const me = getSessionUser(session);
+  if (!me?.id) return api.json({ users: [] }, 200);
 
   const url = new URL(req.url);
   const q = (url.searchParams.get("q") ?? "").trim();
 
-  const me = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-  if (!me) return api.json({ users: [] }, 200);
-
-  if (!q) {
-    const friendships = await prisma.friendship.findMany({
-      where: {
-        status: "ACCEPTED",
-        OR: [{ requesterId: me.id }, { addresseeId: me.id }],
-      },
-      select: { requesterId: true, addresseeId: true },
-      take: 200,
-    });
-
-    const friendIds = friendships
-      .map((f) => (f.requesterId === me.id ? f.addresseeId : f.requesterId))
-      .filter(Boolean);
-
-    const following = await prisma.userFollow.findMany({
-      where: { followerId: me.id },
-      select: { followingId: true },
-      take: 200,
-    });
-
-    const followingIds = following.map((f) => f.followingId);
-
-    const uniqueIds = Array.from(new Set([...friendIds, ...followingIds])).filter((id) => id !== me.id);
-    if (uniqueIds.length === 0) return api.json({ users: [] }, 200);
-
-    const users = await prisma.user.findMany({
-      where: { id: { in: uniqueIds } },
-      orderBy: [{ username: "asc" }],
-      take: 10,
-      select: { username: true, name: true, avatarUrl: true },
-    });
-
-    return api.json({ users }, 200);
-  }
-
-  const users = await prisma.user.findMany({
-    where: {
-      id: { not: me.id },
-      OR: [
-        { username: { contains: q, mode: "insensitive" } },
-        { name: { contains: q, mode: "insensitive" } },
-      ],
-    },
-    orderBy: [{ username: "asc" }],
-    take: 10,
-    select: { username: true, name: true, avatarUrl: true },
-  });
+  const users = await mentionCandidates({ meId: me.id, q });
 
   return api.json({ users }, 200);
 }
