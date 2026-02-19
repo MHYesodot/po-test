@@ -11,6 +11,7 @@ This `docs/` tree is **platform-owned** documentation. It is intentionally **not
 - Docs governance (binding rules): [docs/architecture/docs_governance.md](architecture/docs_governance.md)
 - README reliability audit: [docs/roadmap/readme_reliability_audit.md](roadmap/readme_reliability_audit.md)
 - CI baseline gates: [docs/roadmap/ci_baseline_gates.md](roadmap/ci_baseline_gates.md)
+- Web ↔ systems boundary: [docs/architecture/web_system_boundary_standard_v0.md](architecture/web_system_boundary_standard_v0.md)
 
 ## Structure
 

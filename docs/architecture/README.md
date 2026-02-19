@@ -15,3 +15,4 @@ Related:
 - Observability (structured logs): [docs/architecture/observability_structured_logging_standard_v0.md](observability_structured_logging_standard_v0.md)
 - Observability (correlation ids): [docs/architecture/observability_correlation_id_standard_v0.md](observability_correlation_id_standard_v0.md)
 - Observability (metrics baseline): [docs/architecture/observability_metrics_baseline_v0.md](observability_metrics_baseline_v0.md)
+- Web ↔ systems boundary: [docs/architecture/web_system_boundary_standard_v0.md](web_system_boundary_standard_v0.md)

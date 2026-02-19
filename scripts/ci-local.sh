@@ -187,6 +187,14 @@ run_step_if_selected "repo:hygiene (CI-equivalent)" bash -lc '
 run_step_if_selected "docs:links" bash ./scripts/docs_link_scan.sh
 
 # ------------------------
+# repo:separation_report (non-gating)
+# ------------------------
+run_step_if_selected "repo:separation_report (non-gating)" bash -lc '
+  set -euo pipefail
+  node ./scripts/web_separation_report.mjs
+'
+
+# ------------------------
 # kernel:event_envelope_examples
 # ------------------------
 run_step_if_selected "kernel:event_envelope_examples" python3 ./scripts/event_envelope_validate.py
