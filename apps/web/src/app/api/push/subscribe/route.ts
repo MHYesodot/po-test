@@ -1,8 +1,9 @@
 import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
 import { createApiResponder } from "@/lib/observability/http";
+import { upsertPushSubscription } from "@/lib/push";
+import { getSessionUser } from "@/lib/userDirectory";
 
 export const runtime = "nodejs";
 
@@ -16,11 +17,8 @@ export async function POST(req: Request) {
 
   try {
     const session = await getServerSession(authOptions);
-    const email = session?.user?.email;
-    if (!email) return api.json({ ok: false }, 401);
-
-    const me = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-    if (!me) return api.json({ ok: false }, 401);
+    const me = getSessionUser(session);
+    if (!me?.id) return api.json({ ok: false }, 401);
 
     let body: SubscribeBody;
     try {
@@ -39,11 +37,7 @@ export async function POST(req: Request) {
 
     const userAgent = req.headers.get("user-agent") ?? null;
 
-    await prisma.pushSubscription.upsert({
-      where: { endpoint },
-      create: { userId: me.id, endpoint, p256dh, auth, userAgent },
-      update: { userId: me.id, p256dh, auth, userAgent },
-    });
+    await upsertPushSubscription({ userId: me.id, endpoint, p256dh, auth, userAgent });
 
     return api.json({ ok: true }, 200);
   } catch (err: unknown) {

@@ -8,6 +8,14 @@ export type PushPayload = {
   url?: string;
 };
 
+export type PushSubscriptionInput = {
+  userId: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  userAgent: string | null;
+};
+
 function getVapidConfig() {
   const publicKey = process.env.VAPID_PUBLIC_KEY || process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const privateKey = process.env.VAPID_PRIVATE_KEY;
@@ -63,4 +71,27 @@ export async function sendPushToUser(userId: string, payload: PushPayload) {
       }
     }),
   );
+}
+
+export async function upsertPushSubscription(input: PushSubscriptionInput) {
+  await prisma.pushSubscription.upsert({
+    where: { endpoint: input.endpoint },
+    create: {
+      userId: input.userId,
+      endpoint: input.endpoint,
+      p256dh: input.p256dh,
+      auth: input.auth,
+      userAgent: input.userAgent,
+    },
+    update: {
+      userId: input.userId,
+      p256dh: input.p256dh,
+      auth: input.auth,
+      userAgent: input.userAgent,
+    },
+  });
+}
+
+export async function deletePushSubscription(args: { userId: string; endpoint: string }) {
+  await prisma.pushSubscription.deleteMany({ where: { userId: args.userId, endpoint: args.endpoint } });
 }

@@ -2,13 +2,12 @@ import Link from "next/link";
 import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-import { graph } from "@/lib/graph";
 import { formatTimeAgo } from "@/lib/time";
 import {
   addPostComment,
   createPost,
   deletePost,
+  getHomeFeedData,
   repostPost,
   sharePost,
   toggleFollowUser,
@@ -20,14 +19,13 @@ import { CreatePostWidget } from "@/components/CreatePostWidget";
 import { PostFooter } from "@/components/PostFooter";
 import { toPublicMediaUrl } from "@/lib/mediaUrl";
 import { RealtimeRefreshOnEvents } from "@/components/RealtimeRefreshOnEvents";
-
-import type { ReactionType } from "@prisma/client";
+import { getSessionUser } from "@/lib/userDirectory";
 
 export default async function Home() {
   const session = await getServerSession(authOptions);
-  const email = session?.user?.email;
+  const sessionUser = getSessionUser(session);
 
-  if (!email) {
+  if (!sessionUser?.id) {
     return (
       <main className="mx-auto max-w-md space-y-4 px-4 py-10">
         <h1 className="text-2xl font-semibold">Portfolio Network</h1>
@@ -44,8 +42,8 @@ export default async function Home() {
     );
   }
 
-  const me = await prisma.user.findUnique({ where: { email } });
-  if (!me) {
+  const feed = await getHomeFeedData({ meId: sessionUser.id });
+  if (!feed) {
     return (
       <main>
         <p>Account not found.</p>
@@ -53,225 +51,7 @@ export default async function Home() {
     );
   }
 
-  await graph.logEvent({ userId: me.id, type: "VIEW_FEED" });
-
-  const recommendedIds = await graph.recommendPostIds(me.id, 25);
-  const recommendedSet = new Set(recommendedIds);
-
-  const friendships = await prisma.friendship.findMany({
-    where: {
-      status: "ACCEPTED",
-      OR: [{ requesterId: me.id }, { addresseeId: me.id }],
-    },
-    select: { requesterId: true, addresseeId: true },
-  });
-
-  const friendIds = friendships.map((f) =>
-    f.requesterId === me.id ? f.addresseeId : f.requesterId,
-  );
-
-  const allowedAuthorIds = [me.id, ...friendIds];
-
-  const following = await prisma.userFollow.findMany({
-    where: { followerId: me.id },
-    select: { followingId: true },
-  });
-  const followingIds = following.map((f) => f.followingId);
-
-  const myTopics = await prisma.user.findUnique({
-    where: { id: me.id },
-    select: {
-      interests: { select: { topic: { select: { slug: true } } } },
-      topicFollows: { select: { topic: { select: { slug: true } } } },
-    },
-  });
-
-  const interestSlugs = new Set(myTopics?.interests.map((i) => i.topic.slug) ?? []);
-  const followTopicSlugs = new Set(myTopics?.topicFollows.map((i) => i.topic.slug) ?? []);
-
-  const recentPostLikes = await prisma.postLike.findMany({
-    where: { userId: me.id },
-    orderBy: { createdAt: "desc" },
-    take: 50,
-    select: {
-      post: {
-        select: {
-          topics: { select: { topic: { select: { slug: true } } } },
-        },
-      },
-    },
-  });
-
-  const recentPostComments = await prisma.postComment.findMany({
-    where: { authorId: me.id },
-    orderBy: { createdAt: "desc" },
-    take: 50,
-    select: {
-      post: {
-        select: {
-          topics: { select: { topic: { select: { slug: true } } } },
-        },
-      },
-    },
-  });
-
-  const activityCounts = new Map<string, number>();
-  for (const x of [...recentPostLikes, ...recentPostComments]) {
-    for (const t of x.post.topics) {
-      activityCounts.set(t.topic.slug, (activityCounts.get(t.topic.slug) ?? 0) + 1);
-    }
-  }
-  const activityTopSlugs = new Set(
-    Array.from(activityCounts.entries())
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 10)
-      .map(([slug]) => slug),
-  );
-
-  const now = new Date();
-
-  const rawPosts = await prisma.post.findMany({
-    where: {
-      createdAt: { lte: now },
-      OR: [
-        { authorId: me.id, visibility: "PRIVATE" },
-        { authorId: { in: allowedAuthorIds }, visibility: "FRIENDS" },
-        { visibility: "PUBLIC" },
-        { visibility: "PUBLIC_EXCEPT", visibilityExclusions: { none: { userId: me.id } } },
-      ],
-    },
-    orderBy: { createdAt: "desc" },
-    take: 200,
-    include: {
-      author: { select: { username: true, name: true, avatarUrl: true, headline: true } },
-      project: { select: { id: true, title: true, ownerId: true } },
-      repostOf: {
-        include: {
-          author: { select: { username: true, name: true, avatarUrl: true, headline: true } },
-          project: { select: { id: true, title: true, ownerId: true } },
-          topics: { include: { topic: { select: { name: true, slug: true } } } },
-        },
-      },
-      topics: { include: { topic: { select: { name: true, slug: true } } } },
-      likes: { where: { userId: me.id }, select: { id: true, reaction: true } },
-      comments: {
-        where: { parentId: null },
-        take: 3,
-        orderBy: { createdAt: "desc" },
-        include: {
-          author: { select: { username: true, name: true } },
-          _count: { select: { reactions: true, replies: true } },
-        },
-      },
-      _count: { select: { likes: true, comments: true } },
-    },
-  });
-
-  type FeedPost = (typeof rawPosts)[number];
-
-  const friendSet = new Set(friendIds);
-  const followingSet = new Set(followingIds);
-
-  const posts = rawPosts
-    .map((p) => {
-      const topicSlugs = p.topics.map((t) => t.topic.slug);
-      const interestMatches = topicSlugs.filter((s) => interestSlugs.has(s)).length;
-      const followMatches = topicSlugs.filter((s) => followTopicSlugs.has(s)).length;
-      const activityMatches = topicSlugs.filter((s) => activityTopSlugs.has(s)).length;
-
-      const score =
-        (friendSet.has(p.authorId) ? 100 : 0) +
-        (followingSet.has(p.authorId) ? 50 : 0) +
-        interestMatches * 30 +
-        followMatches * 20 +
-        activityMatches * 10 +
-        (recommendedSet.has(p.id) ? 60 : 0);
-
-      return { post: p, score };
-    })
-    .sort((a, b) => {
-      if (b.score !== a.score) return b.score - a.score;
-      return b.post.createdAt.getTime() - a.post.createdAt.getTime();
-    })
-    .slice(0, 50)
-    .map((x) => x.post);
-
-  const missingRecommended = recommendedIds.filter((id) => !posts.some((p) => p.id === id)).slice(0, 15);
-  const extraRecommended =
-    missingRecommended.length > 0
-      ? await prisma.post.findMany({
-          where: {
-            id: { in: missingRecommended },
-            createdAt: { lte: now },
-            OR: [
-              { authorId: me.id, visibility: "PRIVATE" },
-              { authorId: { in: allowedAuthorIds }, visibility: "FRIENDS" },
-              { visibility: "PUBLIC" },
-              { visibility: "PUBLIC_EXCEPT", visibilityExclusions: { none: { userId: me.id } } },
-            ],
-          },
-          include: {
-            author: { select: { username: true, name: true, avatarUrl: true, headline: true } },
-            project: { select: { id: true, title: true, ownerId: true } },
-            repostOf: {
-              include: {
-                author: { select: { username: true, name: true, avatarUrl: true, headline: true } },
-                project: { select: { id: true, title: true, ownerId: true } },
-                topics: { include: { topic: { select: { name: true, slug: true } } } },
-              },
-            },
-            topics: { include: { topic: { select: { name: true, slug: true } } } },
-            likes: { where: { userId: me.id }, select: { id: true, reaction: true } },
-            comments: {
-              where: { parentId: null },
-              take: 3,
-              orderBy: { createdAt: "desc" },
-              include: {
-                author: { select: { username: true, name: true } },
-                _count: { select: { reactions: true, replies: true } },
-              },
-            },
-            _count: { select: { likes: true, comments: true } },
-          },
-        })
-      : [];
-
-  const extraById = new Map(extraRecommended.map((p) => [p.id, p] as const));
-  const recommendedOrdered: FeedPost[] = recommendedIds
-    .map((id): FeedPost | undefined => extraById.get(id) ?? posts.find((p) => p.id === id))
-    .filter((p): p is FeedPost => Boolean(p));
-
-  const merged: FeedPost[] = [
-    ...recommendedOrdered,
-    ...posts.filter((p) => !recommendedSet.has(p.id)),
-  ].slice(0, 50);
-
-  const postIds = merged.map((p) => p.id);
-  const reactionGroups = postIds.length
-    ? await prisma.postLike.groupBy({
-        by: ["postId", "reaction"],
-        where: { postId: { in: postIds } },
-        _count: { _all: true },
-      })
-    : [];
-  const reactionByPostId = new Map<string, Array<{ reaction: ReactionType; count: number }>>();
-  for (const g of reactionGroups) {
-    const arr = reactionByPostId.get(g.postId) ?? [];
-    arr.push({ reaction: g.reaction, count: Number(g._count._all ?? 0) });
-    reactionByPostId.set(g.postId, arr);
-  }
-
-  const topLevelCommentGroups = postIds.length
-    ? await prisma.postComment.groupBy({
-        by: ["postId"],
-        where: { postId: { in: postIds }, parentId: null },
-        _count: { _all: true },
-      })
-    : [];
-  const topLevelCommentCountByPostId = new Map<string, number>();
-  for (const g of topLevelCommentGroups) {
-    topLevelCommentCountByPostId.set(g.postId, Number(g._count._all ?? 0));
-  }
+  const { me, merged, followingSet, reactionByPostId, topLevelCommentCountByPostId } = feed;
 
   return (
     <main className="space-y-6">
