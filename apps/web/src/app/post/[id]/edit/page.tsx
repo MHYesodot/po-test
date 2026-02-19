@@ -2,9 +2,9 @@ import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-import { updatePostComposer } from "@/app/actions";
+import { getEditPostPageData, updatePostComposer } from "@/app/actions";
 import { EditPostComposer } from "@/components/EditPostComposer";
+import { getSessionUser } from "@/lib/userDirectory";
 
 export default async function EditPostPage({
   params,
@@ -13,18 +13,11 @@ export default async function EditPostPage({
 }) {
   const { id } = await params;
   const session = await getServerSession(authOptions);
-  const email = session?.user?.email;
-  if (!email) redirect("/auth");
+  const me = getSessionUser(session);
+  if (!me?.id) redirect("/auth");
 
-  const me = await prisma.user.findUnique({ where: { email } });
-  if (!me) redirect("/auth");
-
-  const post = await prisma.post.findUnique({
-    where: { id },
-    select: { id: true, authorId: true, content: true, imageUrls: true },
-  });
-
-  if (!post || post.authorId !== me.id) {
+  const data = await getEditPostPageData({ meId: me.id, postId: id });
+  if (!data || data.status !== "ok") {
     return (
       <main>
         <p>Post not found.</p>
@@ -35,11 +28,11 @@ export default async function EditPostPage({
   return (
     <main>
       <EditPostComposer
-        me={{ username: me.username, name: me.name, avatarUrl: me.avatarUrl }}
-        postId={post.id}
+        me={{ username: data.me.username, name: data.me.name, avatarUrl: data.me.avatarUrl }}
+        postId={data.post.id}
         returnTo="/"
-        initialContent={post.content}
-        initialImageUrls={post.imageUrls}
+        initialContent={data.post.content}
+        initialImageUrls={data.post.imageUrls}
         action={updatePostComposer}
       />
     </main>

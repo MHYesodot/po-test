@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 
 import { addSpaceMember, removeSpaceMember } from "@/app/actions";
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getManageSpacePageData } from "@/app/actions";
+import { getSessionUser } from "@/lib/userDirectory";
 
 export default async function ManageSpacePage({
   params,
@@ -14,23 +15,11 @@ export default async function ManageSpacePage({
   const { slug } = await params;
 
   const session = await getServerSession(authOptions);
-  const email = session?.user?.email;
-  if (!email) redirect("/auth");
+  const me = getSessionUser(session);
+  if (!me?.id) redirect("/auth");
 
-  const me = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-  if (!me) redirect("/auth");
-
-  const space = await prisma.space.findUnique({
-    where: { slug },
-    include: {
-      members: {
-        include: { user: { select: { id: true, username: true, name: true } } },
-        orderBy: [{ role: "asc" }, { createdAt: "asc" }],
-      },
-    },
-  });
-
-  if (!space) {
+  const data = await getManageSpacePageData({ slug, meId: me.id });
+  if (!data || data.status === "not-found") {
     return (
       <main>
         <p>Not found.</p>
@@ -38,21 +27,16 @@ export default async function ManageSpacePage({
     );
   }
 
-  const members = space.members as Array<{
-    id: string;
-    userId: string;
-    role: "OWNER" | "ADMIN" | "EDITOR" | "MEMBER";
-    user: { id: string; username: string; name: string | null };
-  }>;
-
-  const isOwner = Boolean(members.find((m) => m.userId === me.id && m.role === "OWNER"));
-  if (!isOwner) {
+  if (data.status === "not-allowed") {
     return (
       <main>
         <p>Not allowed.</p>
       </main>
     );
   }
+
+  const space = data.space;
+  const members = data.members;
 
   return (
     <main className="max-w-3xl space-y-6">

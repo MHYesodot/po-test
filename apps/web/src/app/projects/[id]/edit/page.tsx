@@ -3,9 +3,9 @@ import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-import { updateProject } from "@/app/actions";
+import { getEditProjectPageData, updateProject } from "@/app/actions";
 import { SubmitButton } from "@/components/SubmitButton";
+import { getSessionUser } from "@/lib/userDirectory";
 
 export default async function EditProjectPage({
   params,
@@ -14,21 +14,11 @@ export default async function EditProjectPage({
 }) {
   const { id } = await params;
   const session = await getServerSession(authOptions);
-  const email = session?.user?.email;
-  if (!email) redirect("/auth");
+  const me = getSessionUser(session);
+  if (!me?.id) redirect("/auth");
 
-  const me = await prisma.user.findUnique({ where: { email } });
-  if (!me) redirect("/auth");
-
-  const project = await prisma.project.findUnique({
-    where: { id },
-    include: {
-      visibilityExclusions: { include: { user: { select: { username: true } } } },
-      topics: { include: { topic: { select: { name: true } } } },
-    },
-  });
-
-  if (!project || project.ownerId !== me.id) {
+  const data = await getEditProjectPageData({ meId: me.id, projectId: id });
+  if (!data || data.status !== "ok") {
     return (
       <main>
         <p>Project not found.</p>
@@ -36,15 +26,15 @@ export default async function EditProjectPage({
     );
   }
 
-  const action = updateProject.bind(null, project.id);
-  const excludeText = project.visibilityExclusions.map((x) => x.user.username).join("\n");
-  const topicsText = project.topics.map((t) => t.topic.name).join(", ");
+  const action = updateProject.bind(null, data.project.id);
+  const excludeText = data.excludeText;
+  const topicsText = data.topicsText;
 
   return (
     <main className="max-w-2xl space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Edit project</h1>
-        <Link href={`/u/${me.username}`} className="ui-link text-sm">
+        <Link href={`/u/${data.meUsername}`} className="ui-link text-sm">
           Back
         </Link>
       </div>
@@ -55,7 +45,7 @@ export default async function EditProjectPage({
           <input
             name="title"
             required
-            defaultValue={project.title}
+            defaultValue={data.project.title}
             className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
           />
         </label>
@@ -65,7 +55,7 @@ export default async function EditProjectPage({
           <textarea
             name="description"
             rows={4}
-            defaultValue={project.description ?? ""}
+            defaultValue={data.project.description ?? ""}
             className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
           />
         </label>
@@ -74,7 +64,7 @@ export default async function EditProjectPage({
           <span className="text-sm">Live demo URL (optional)</span>
           <input
             name="liveUrl"
-            defaultValue={project.liveUrl ?? ""}
+            defaultValue={data.project.liveUrl ?? ""}
             className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
           />
         </label>
@@ -83,7 +73,7 @@ export default async function EditProjectPage({
           <span className="text-sm">Repository URL (optional)</span>
           <input
             name="repoUrl"
-            defaultValue={project.repoUrl ?? ""}
+            defaultValue={data.project.repoUrl ?? ""}
             className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
           />
         </label>
@@ -93,7 +83,7 @@ export default async function EditProjectPage({
           <select
             name="visibility"
             className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
-            defaultValue={project.visibility}
+            defaultValue={data.project.visibility}
           >
             <option value="PRIVATE">Private (only me)</option>
             <option value="FRIENDS">Friends</option>
@@ -138,7 +128,7 @@ export default async function EditProjectPage({
           <span className="text-sm">Cover image URL (optional)</span>
           <input
             name="coverImageUrl"
-            defaultValue={project.coverImageUrl ?? ""}
+            defaultValue={data.project.coverImageUrl ?? ""}
             className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
           />
         </label>
@@ -159,7 +149,7 @@ export default async function EditProjectPage({
           <textarea
             name="imageUrls"
             rows={3}
-            defaultValue={project.imageUrls.join("\n")}
+            defaultValue={data.project.imageUrls.join("\n")}
             className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
           />
         </label>

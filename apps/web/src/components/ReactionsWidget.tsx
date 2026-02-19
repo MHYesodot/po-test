@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 
-type ReactionType = "LIKE" | "LOVE" | "CELEBRATE" | "SUPPORT" | "INSIGHTFUL" | "FUNNY";
+export type ReactionType = "LIKE" | "LOVE" | "CELEBRATE" | "SUPPORT" | "INSIGHTFUL" | "FUNNY";
 
 type ReactionMeta = { key: ReactionType; emoji: string; label: string };
 

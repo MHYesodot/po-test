@@ -11,11 +11,10 @@ import {
   toggleProjectLike,
 } from "@/app/actions";
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-import { ReactionsWidget } from "@/components/ReactionsWidget";
+import { getProfilePageData } from "@/app/actions";
+import { ReactionsWidget, type ReactionType } from "@/components/ReactionsWidget";
 import { formatUtcYmd } from "@/lib/time";
-
-import type { ReactionType } from "@prisma/client";
+import { getSessionUser } from "@/lib/userDirectory";
 
 const COMMENT_REACTIONS = ["LIKE", "LOVE", "CELEBRATE", "SUPPORT", "INSIGHTFUL", "FUNNY"] as const;
 const COMMENT_REACTION_META: Record<(typeof COMMENT_REACTIONS)[number], { emoji: string; label: string }> = {
@@ -34,15 +33,12 @@ export default async function ProfilePage({
 }) {
   const { username } = await params;
 
-  const profile = await prisma.user.findUnique({
-    where: { username },
-    include: {
-      interests: { include: { topic: { select: { name: true } } } },
-      topicFollows: { include: { topic: { select: { name: true } } } },
-    },
-  });
+  const session = await getServerSession(authOptions);
+  const sessionUser = getSessionUser(session);
 
-  if (!profile) {
+  const data = await getProfilePageData({ username, viewerId: sessionUser?.id ?? null });
+
+  if (!data || data.status !== "ok") {
     return (
       <main>
         <p>User not found.</p>
@@ -50,146 +46,24 @@ export default async function ProfilePage({
     );
   }
 
-  const session = await getServerSession(authOptions);
-  const email = session?.user?.email;
-  const me = email
-    ? await prisma.user.findUnique({ where: { email }, select: { id: true, username: true } })
-    : null;
-
-  const isMe = me?.id === profile.id;
-
-  const isFollowing =
-    me && !isMe
-      ? Boolean(
-          await prisma.userFollow.findFirst({
-            where: { followerId: me.id, followingId: profile.id },
-            select: { id: true },
-          }),
-        )
-      : false;
-
-  const friendship = me
-    ? await prisma.friendship.findFirst({
-        where: {
-          OR: [
-            { requesterId: me.id, addresseeId: profile.id },
-            { requesterId: profile.id, addresseeId: me.id },
-          ],
-        },
-        select: { requesterId: true, addresseeId: true, status: true },
-      })
-    : null;
+  const profile = data.profile;
+  const me = data.me;
+  const isMe = data.isMe;
+  const isFollowing = data.isFollowing;
+  const friendship = data.friendship;
+  const friendUsers = data.friendUsers;
+  const projects = data.projects;
+  const reactionByProjectId = new Map<string, Array<{ reaction: ReactionType; count: number }>>(
+    Object.entries(data.reactionByProjectId).map(([k, v]) => [k, v as Array<{ reaction: ReactionType; count: number }>]),
+  );
+  const topLevelProjectCommentCountByProjectId = new Map(
+    Object.entries(data.topLevelProjectCommentCountByProjectId).map(([k, v]) => [k, Number(v)] as const),
+  );
 
   const canRequest = me && !isMe && !friendship;
-  const canAccept =
-    me &&
-    !isMe &&
-    friendship?.status === "PENDING" &&
-    friendship.addresseeId === me.id;
-  const isPendingOutgoing =
-    me &&
-    !isMe &&
-    friendship?.status === "PENDING" &&
-    friendship.requesterId === me.id;
+  const canAccept = me && !isMe && friendship?.status === "PENDING" && friendship.addresseeId === me.id;
+  const isPendingOutgoing = me && !isMe && friendship?.status === "PENDING" && friendship.requesterId === me.id;
   const isFriends = me && !isMe && friendship?.status === "ACCEPTED";
-
-  const friends = await prisma.friendship.findMany({
-    where: {
-      status: "ACCEPTED",
-      OR: [{ requesterId: profile.id }, { addresseeId: profile.id }],
-    },
-    select: {
-      requesterId: true,
-      addresseeId: true,
-      requester: { select: { username: true, name: true } },
-      addressee: { select: { username: true, name: true } },
-    },
-    orderBy: { updatedAt: "desc" },
-    take: 24,
-  });
-
-  const friendUsers = friends
-    .map((f) => (f.requesterId === profile.id ? f.addressee : f.requester))
-    .filter((u) => u.username !== profile.username);
-
-  const projects = await prisma.project.findMany({
-    where: {
-      ownerId: profile.id,
-      OR: isMe
-        ? undefined
-        : me
-          ? [
-              { visibility: "PUBLIC" },
-              { visibility: "PUBLIC_EXCEPT", visibilityExclusions: { none: { userId: me.id } } },
-              ...(isFriends ? [{ visibility: "FRIENDS" } as const] : []),
-            ]
-          : [{ visibility: "PUBLIC" }, { visibility: "PUBLIC_EXCEPT" }],
-    },
-    orderBy: { createdAt: "desc" },
-    select: {
-      id: true,
-      title: true,
-      description: true,
-      liveUrl: true,
-      repoUrl: true,
-      coverImageUrl: true,
-      imageUrls: true,
-      createdAt: true,
-      visibility: true,
-      topics: { select: { topic: { select: { name: true } } } },
-      likes: {
-        where: { userId: me?.id ?? "" },
-        select: { id: true, reaction: true },
-      },
-      comments: {
-        where: { parentId: null },
-        take: 2,
-        orderBy: { createdAt: "desc" },
-        include: {
-          author: { select: { username: true, name: true } },
-          reactions: { where: { userId: me?.id ?? "" }, select: { reaction: true } },
-          _count: { select: { reactions: true, replies: true } },
-          replies: {
-            take: 2,
-            orderBy: { createdAt: "desc" },
-            include: {
-              author: { select: { username: true, name: true } },
-              reactions: { where: { userId: me?.id ?? "" }, select: { reaction: true } },
-              _count: { select: { reactions: true } },
-            },
-          },
-        },
-      },
-      _count: { select: { likes: true, comments: true } },
-    },
-  });
-
-  const projectIds = projects.map((p) => p.id);
-  const reactionGroups = projectIds.length
-    ? await prisma.projectLike.groupBy({
-        by: ["projectId", "reaction"],
-        where: { projectId: { in: projectIds } },
-        _count: { _all: true },
-      })
-    : [];
-  const reactionByProjectId = new Map<string, Array<{ reaction: ReactionType; count: number }>>();
-  for (const g of reactionGroups) {
-    const arr = reactionByProjectId.get(g.projectId) ?? [];
-    arr.push({ reaction: g.reaction, count: Number(g._count._all ?? 0) });
-    reactionByProjectId.set(g.projectId, arr);
-  }
-
-  const topLevelProjectCommentGroups = projectIds.length
-    ? await prisma.projectComment.groupBy({
-        by: ["projectId"],
-        where: { projectId: { in: projectIds }, parentId: null },
-        _count: { _all: true },
-      })
-    : [];
-  const topLevelProjectCommentCountByProjectId = new Map<string, number>();
-  for (const g of topLevelProjectCommentGroups) {
-    topLevelProjectCommentCountByProjectId.set(g.projectId, Number(g._count._all ?? 0));
-  }
 
   return (
     <main className="space-y-6">

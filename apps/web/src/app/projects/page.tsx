@@ -3,30 +3,18 @@ import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getProjectsPageData } from "@/app/actions";
+import { getSessionUser } from "@/lib/userDirectory";
 
 export default async function ProjectsPage() {
   const session = await getServerSession(authOptions);
-  const email = session?.user?.email;
-  if (!email) redirect("/auth");
+  const me = getSessionUser(session);
+  if (!me?.id) redirect("/auth");
 
-  const me = await prisma.user.findUnique({
-    where: { email },
-    select: { id: true, username: true },
-  });
-  if (!me) redirect("/auth");
+  const data = await getProjectsPageData({ meId: me.id });
+  if (!data) redirect("/auth");
 
-  const projects = await prisma.project.findMany({
-    where: { ownerId: me.id },
-    orderBy: { updatedAt: "desc" },
-    select: {
-      id: true,
-      title: true,
-      description: true,
-      visibility: true,
-      updatedAt: true,
-    },
-  });
+  const projects = data.projects;
 
   return (
     <main className="space-y-6">
@@ -80,7 +68,7 @@ export default async function ProjectsPage() {
       )}
 
       <div className="text-sm text-muted-foreground">
-        <Link href={`/u/${me.username}`} className="ui-link">
+        <Link href={`/u/${data.meUsername}`} className="ui-link">
           View my profile
         </Link>
       </div>

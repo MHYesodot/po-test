@@ -411,6 +411,328 @@ export async function getProfileSettingsPageData(args: { meId: string }) {
   };
 }
 
+export async function getEditPostPageData(args: { meId: string; postId: string }) {
+  const me = await prisma.user.findUnique({
+    where: { id: args.meId },
+    select: { id: true, username: true, name: true, avatarUrl: true },
+  });
+  if (!me) return null;
+
+  const post = await prisma.post.findUnique({
+    where: { id: args.postId },
+    select: { id: true, authorId: true, content: true, imageUrls: true },
+  });
+  if (!post || post.authorId !== me.id) {
+    return { status: "not-found" as const };
+  }
+
+  return {
+    status: "ok" as const,
+    me,
+    post,
+  };
+}
+
+export async function getProjectsPageData(args: { meId: string }) {
+  const me = await prisma.user.findUnique({
+    where: { id: args.meId },
+    select: { id: true, username: true },
+  });
+  if (!me) return null;
+
+  const projects = await prisma.project.findMany({
+    where: { ownerId: me.id },
+    orderBy: { updatedAt: "desc" },
+    select: {
+      id: true,
+      title: true,
+      description: true,
+      visibility: true,
+      updatedAt: true,
+    },
+  });
+
+  return {
+    meUsername: me.username,
+    projects,
+  };
+}
+
+export async function getEditProjectPageData(args: { meId: string; projectId: string }) {
+  const me = await prisma.user.findUnique({
+    where: { id: args.meId },
+    select: { id: true, username: true },
+  });
+  if (!me) return null;
+
+  const project = await prisma.project.findUnique({
+    where: { id: args.projectId },
+    include: {
+      visibilityExclusions: { include: { user: { select: { username: true } } } },
+      topics: { include: { topic: { select: { name: true } } } },
+    },
+  });
+
+  if (!project || project.ownerId !== me.id) {
+    return { status: "not-found" as const };
+  }
+
+  const excludeText = project.visibilityExclusions.map((x) => x.user.username).join("\n");
+  const topicsText = project.topics.map((t) => t.topic.name).join(", ");
+
+  return {
+    status: "ok" as const,
+    meUsername: me.username,
+    project,
+    excludeText,
+    topicsText,
+  };
+}
+
+export async function getSpacePageData(args: { slug: string; viewerId: string | null }) {
+  const space = await prisma.space.findUnique({
+    where: { slug: args.slug },
+    include: {
+      owner: { select: { id: true, username: true, name: true } },
+      members: {
+        include: { user: { select: { id: true, username: true, name: true } } },
+        orderBy: { createdAt: "desc" },
+        take: 24,
+      },
+      follows: {
+        include: { user: { select: { id: true, username: true, name: true } } },
+        orderBy: { createdAt: "desc" },
+        take: 24,
+      },
+      _count: { select: { members: true, follows: true } },
+    },
+  });
+
+  if (!space) {
+    return { status: "not-found" as const };
+  }
+
+  const viewerId = args.viewerId;
+  const myMembership = viewerId
+    ? await prisma.spaceMember.findFirst({
+        where: { spaceId: space.id, userId: viewerId },
+        select: { id: true, role: true },
+      })
+    : null;
+
+  const isFollowing = viewerId
+    ? Boolean(
+        await prisma.spaceFollow.findFirst({
+          where: { spaceId: space.id, userId: viewerId },
+          select: { id: true },
+        }),
+      )
+    : false;
+
+  return {
+    status: "ok" as const,
+    space,
+    myMembership,
+    isFollowing,
+    isOwner: myMembership?.role === "OWNER",
+  };
+}
+
+export async function getManageSpacePageData(args: { slug: string; meId: string }) {
+  const space = await prisma.space.findUnique({
+    where: { slug: args.slug },
+    include: {
+      members: {
+        include: { user: { select: { id: true, username: true, name: true } } },
+        orderBy: [{ role: "asc" }, { createdAt: "asc" }],
+      },
+    },
+  });
+
+  if (!space) {
+    return { status: "not-found" as const };
+  }
+
+  const members = space.members as Array<{
+    id: string;
+    userId: string;
+    role: "OWNER" | "ADMIN" | "EDITOR" | "MEMBER";
+    user: { id: string; username: string; name: string | null };
+  }>;
+
+  const isOwner = Boolean(members.find((m) => m.userId === args.meId && m.role === "OWNER"));
+  if (!isOwner) {
+    return { status: "not-allowed" as const };
+  }
+
+  return {
+    status: "ok" as const,
+    space,
+    members,
+  };
+}
+
+type ProfileReactionType = "LIKE" | "LOVE" | "CELEBRATE" | "SUPPORT" | "INSIGHTFUL" | "FUNNY";
+
+export async function getProfilePageData(args: { username: string; viewerId: string | null }) {
+  const profile = await prisma.user.findUnique({
+    where: { username: args.username },
+    include: {
+      interests: { include: { topic: { select: { name: true } } } },
+      topicFollows: { include: { topic: { select: { name: true } } } },
+    },
+  });
+
+  if (!profile) {
+    return { status: "not-found" as const };
+  }
+
+  const me = args.viewerId
+    ? await prisma.user.findUnique({ where: { id: args.viewerId }, select: { id: true, username: true } })
+    : null;
+
+  const isMe = me?.id === profile.id;
+
+  const isFollowing =
+    me && !isMe
+      ? Boolean(
+          await prisma.userFollow.findFirst({
+            where: { followerId: me.id, followingId: profile.id },
+            select: { id: true },
+          }),
+        )
+      : false;
+
+  const friendship =
+    me && !isMe
+      ? await prisma.friendship.findFirst({
+          where: {
+            OR: [
+              { requesterId: me.id, addresseeId: profile.id },
+              { requesterId: profile.id, addresseeId: me.id },
+            ],
+          },
+          select: { requesterId: true, addresseeId: true, status: true },
+        })
+      : null;
+
+  const friends = await prisma.friendship.findMany({
+    where: {
+      status: "ACCEPTED",
+      OR: [{ requesterId: profile.id }, { addresseeId: profile.id }],
+    },
+    select: {
+      requesterId: true,
+      addresseeId: true,
+      requester: { select: { username: true, name: true } },
+      addressee: { select: { username: true, name: true } },
+    },
+    orderBy: { updatedAt: "desc" },
+    take: 24,
+  });
+
+  const friendUsers = friends
+    .map((f) => (f.requesterId === profile.id ? f.addressee : f.requester))
+    .filter((u) => u.username !== profile.username);
+
+  const projects = await prisma.project.findMany({
+    where: {
+      ownerId: profile.id,
+      OR: isMe
+        ? undefined
+        : me
+          ? [
+              { visibility: "PUBLIC" },
+              { visibility: "PUBLIC_EXCEPT", visibilityExclusions: { none: { userId: me.id } } },
+              ...(friendship?.status === "ACCEPTED" ? [{ visibility: "FRIENDS" } as const] : []),
+            ]
+          : [{ visibility: "PUBLIC" }, { visibility: "PUBLIC_EXCEPT" }],
+    },
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      title: true,
+      description: true,
+      liveUrl: true,
+      repoUrl: true,
+      coverImageUrl: true,
+      imageUrls: true,
+      createdAt: true,
+      visibility: true,
+      topics: { select: { topic: { select: { name: true } } } },
+      likes: {
+        where: { userId: me?.id ?? "" },
+        select: { id: true, reaction: true },
+      },
+      comments: {
+        where: { parentId: null },
+        take: 2,
+        orderBy: { createdAt: "desc" },
+        include: {
+          author: { select: { username: true, name: true } },
+          _count: { select: { reactions: true, replies: true } },
+          replies: {
+            take: 2,
+            orderBy: { createdAt: "desc" },
+            include: {
+              author: { select: { username: true, name: true } },
+              _count: { select: { reactions: true } },
+            },
+          },
+        },
+      },
+      _count: { select: { likes: true, comments: true } },
+    },
+  });
+
+  const projectIds = projects.map((p) => p.id);
+  const reactionGroups = projectIds.length
+    ? await prisma.projectLike.groupBy({
+        by: ["projectId", "reaction"],
+        where: { projectId: { in: projectIds } },
+        _count: { _all: true },
+      })
+    : [];
+
+  const reactionByProjectId = new Map<string, Array<{ reaction: ProfileReactionType; count: number }>>();
+  for (const g of reactionGroups) {
+    const arr = reactionByProjectId.get(g.projectId) ?? [];
+    arr.push({ reaction: g.reaction as ProfileReactionType, count: Number(g._count._all ?? 0) });
+    reactionByProjectId.set(g.projectId, arr);
+  }
+
+  const topLevelProjectCommentGroups = projectIds.length
+    ? await prisma.projectComment.groupBy({
+        by: ["projectId"],
+        where: { projectId: { in: projectIds }, parentId: null },
+        _count: { _all: true },
+      })
+    : [];
+
+  const topLevelProjectCommentCountByProjectId = new Map<string, number>();
+  for (const g of topLevelProjectCommentGroups) {
+    topLevelProjectCommentCountByProjectId.set(g.projectId, Number(g._count._all ?? 0));
+  }
+
+  const projectsUi = projects.map((p) => ({
+    ...p,
+    createdAt: p.createdAt.toISOString(),
+  }));
+
+  return {
+    status: "ok" as const,
+    profile,
+    me,
+    isMe,
+    isFollowing,
+    friendship,
+    friendUsers,
+    projects: projectsUi,
+    reactionByProjectId: Object.fromEntries(reactionByProjectId.entries()),
+    topLevelProjectCommentCountByProjectId: Object.fromEntries(topLevelProjectCommentCountByProjectId.entries()),
+  };
+}
+
 export async function getHomeFeedData(args: { meId: string }) {
   const me = await prisma.user.findUnique({ where: { id: args.meId } });
   if (!me) return null;

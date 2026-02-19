@@ -3,7 +3,8 @@ import { getServerSession } from "next-auth";
 
 import { toggleSpaceFollow, toggleSpaceMembership } from "@/app/actions";
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getSpacePageData } from "@/app/actions";
+import { getSessionUser } from "@/lib/userDirectory";
 
 export default async function SpacePage({
   params,
@@ -12,25 +13,12 @@ export default async function SpacePage({
 }) {
   const { slug } = await params;
 
-  const space = await prisma.space.findUnique({
-    where: { slug },
-    include: {
-      owner: { select: { id: true, username: true, name: true } },
-      members: {
-        include: { user: { select: { id: true, username: true, name: true } } },
-        orderBy: { createdAt: "desc" },
-        take: 24,
-      },
-      follows: {
-        include: { user: { select: { id: true, username: true, name: true } } },
-        orderBy: { createdAt: "desc" },
-        take: 24,
-      },
-      _count: { select: { members: true, follows: true } },
-    },
-  });
+  const session = await getServerSession(authOptions);
+  const sessionUser = getSessionUser(session);
 
-  if (!space) {
+  const data = await getSpacePageData({ slug, viewerId: sessionUser?.id ?? null });
+
+  if (!data || data.status !== "ok") {
     return (
       <main>
         <p>Not found.</p>
@@ -38,29 +26,11 @@ export default async function SpacePage({
     );
   }
 
-  const session = await getServerSession(authOptions);
-  const email = session?.user?.email;
-  const me = email
-    ? await prisma.user.findUnique({ where: { email }, select: { id: true, username: true } })
-    : null;
-
-  const myMembership = me
-    ? await prisma.spaceMember.findFirst({
-        where: { spaceId: space.id, userId: me.id },
-        select: { id: true, role: true },
-      })
-    : null;
-
-  const isFollowing = me
-    ? Boolean(
-        await prisma.spaceFollow.findFirst({
-          where: { spaceId: space.id, userId: me.id },
-          select: { id: true },
-        }),
-      )
-    : false;
-
-  const isOwner = myMembership?.role === "OWNER";
+  const space = data.space;
+  const me = sessionUser;
+  const myMembership = data.myMembership;
+  const isFollowing = data.isFollowing;
+  const isOwner = data.isOwner;
 
   return (
     <main className="space-y-6">
