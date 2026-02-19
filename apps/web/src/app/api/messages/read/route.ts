@@ -1,9 +1,26 @@
 import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-import { publishRealtimeToUser } from "@/lib/realtimePublish";
 import { createApiResponder } from "@/lib/observability/http";
+
+async function proxyToInternal(req: Request): Promise<Response> {
+  const origin = new URL(req.url).origin;
+  const url = new URL("/api/internal/messages/read", origin);
+
+  const cookie = req.headers.get("cookie") ?? "";
+  const contentType = req.headers.get("content-type");
+  const correlationId = req.headers.get("x-correlation-id");
+
+  const headers: Record<string, string> = {
+    accept: req.headers.get("accept") ?? "application/json",
+    ...(contentType ? { "content-type": contentType } : {}),
+  };
+  if (cookie) headers.cookie = cookie;
+  if (correlationId) headers["x-correlation-id"] = correlationId;
+
+  const body = await req.arrayBuffer();
+  return fetch(url, { method: "POST", headers, body, cache: "no-store" });
+}
 
 export async function POST(req: Request) {
   const api = createApiResponder(req, "POST");
@@ -13,27 +30,8 @@ export async function POST(req: Request) {
     const email = session?.user?.email;
     if (!email) return api.json({ ok: false }, 401);
 
-    const me = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-    if (!me) return api.json({ ok: false }, 401);
-
-    let body: unknown;
-    try {
-      body = await req.json();
-    } catch {
-      return api.json({ ok: false }, 400);
-    }
-
-    const messageId = String((body as { messageId?: unknown })?.messageId ?? "").trim();
-    if (!messageId) return api.json({ ok: false }, 400);
-
-    await prisma.directMessage.updateMany({
-      where: { id: messageId, recipientId: me.id, readAt: null },
-      data: { readAt: new Date() },
-    });
-
-    await publishRealtimeToUser(me.id, { type: "unread:update" });
-
-    return api.json({ ok: true }, 200);
+    const res = await proxyToInternal(req);
+    return api.response(res);
   } catch (err: unknown) {
     return api.error(err, 500, { ok: false });
   }

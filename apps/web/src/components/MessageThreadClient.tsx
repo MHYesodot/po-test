@@ -418,7 +418,7 @@ function ImageLightboxModal({
       form.set("attachmentName", img.name ?? "");
       form.set("attachmentMime", mime);
 
-      const res = await fetch("/api/messages/forward", {
+      const res = await fetch("/api/internal/messages/forward", {
         method: "POST",
         headers: { accept: "application/json" },
         body: form,
@@ -1321,14 +1321,14 @@ export function MessageThreadClient({ meId, meUser, other, messages, lastReadMes
           form.set("recipientId", other.id);
           form.set("content", trimmed);
           form.set("attachment", fileToSend);
-          return fetch("/api/messages/send", {
+          return fetch("/api/internal/messages/send", {
             method: "POST",
             headers: { accept: "application/json" },
             body: form,
           });
         }
 
-        return fetch("/api/messages/send", {
+        return fetch("/api/internal/messages/send", {
           method: "POST",
           headers: { "content-type": "application/json", accept: "application/json" },
           body: JSON.stringify({ recipientId: other.id, content: trimmed }),
@@ -1563,7 +1563,7 @@ export function MessageThreadClient({ meId, meUser, other, messages, lastReadMes
 
   async function markRead(messageId: string) {
     try {
-      await fetch("/api/messages/read", {
+      await fetch("/api/internal/messages/read", {
         method: "POST",
         headers: { "content-type": "application/json", accept: "application/json" },
         body: JSON.stringify({ messageId }),
@@ -1676,7 +1676,7 @@ export function MessageThreadClient({ meId, meUser, other, messages, lastReadMes
 
         void (async () => {
           try {
-            const res = await fetch(`/api/messages/thread?${qs.toString()}`, {
+            const res = await fetch(`/api/internal/messages/thread?${qs.toString()}`, {
               headers: { accept: "application/json" },
               cache: "no-store",
             });

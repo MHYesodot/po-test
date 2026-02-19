@@ -1,10 +1,10 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { getServerSession } from "next-auth";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
-import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
 import { MessageThreadClient } from "@/components/MessageThreadClient";
+import { authOptions } from "@/lib/auth";
 import { toPublicMediaUrl } from "@/lib/mediaUrl";
 
 function IconArrowLeft({ className }: { className?: string }) {
@@ -15,7 +15,28 @@ function IconArrowLeft({ className }: { className?: string }) {
   );
 }
 
-type MessageRow = {
+async function getPublicOriginFromRequest(): Promise<string | null> {
+  const h = await headers();
+  const forwardedHost = h.get("x-forwarded-host") ?? h.get("host");
+  if (!forwardedHost) return null;
+  const forwardedProto = h.get("x-forwarded-proto") ?? "https";
+  return `${forwardedProto}://${forwardedHost}`;
+}
+
+type ThreadOtherUser = {
+  id: string;
+  username: string;
+  name: string | null;
+  avatarUrl: string | null;
+};
+
+type ThreadMeUser = {
+  username: string;
+  name: string | null;
+  avatarUrl: string | null;
+};
+
+type ThreadMessage = {
   id: string;
   senderId: string;
   recipientId: string;
@@ -23,8 +44,8 @@ type MessageRow = {
   attachmentUrl: string | null;
   attachmentName: string | null;
   attachmentMime: string | null;
-  createdAt: Date;
-  readAt: Date | null;
+  createdAt: string;
+  readAt: string | null;
 };
 
 export default async function MessageThreadPage({
@@ -38,70 +59,50 @@ export default async function MessageThreadPage({
   const email = session?.user?.email;
   if (!email) redirect("/auth");
 
-  const me = await prisma.user.findUnique({ where: { email }, select: { id: true, username: true } });
-  if (!me) redirect("/auth");
-  const meBadge = await prisma.user.findUnique({
-    where: { id: me.id },
-    select: { username: true, name: true, avatarUrl: true },
+  const origin = (await getPublicOriginFromRequest()) ?? process.env.NEXTAUTH_URL ?? null;
+  if (!origin) redirect("/auth");
+
+  const h = await headers();
+  const cookie = h.get("cookie") ?? "";
+
+  const url = new URL("/api/internal/messages/thread", origin);
+  url.searchParams.set("username", username);
+
+  const res = await fetch(url, {
+    method: "GET",
+    headers: {
+      accept: "application/json",
+      ...(cookie ? { cookie } : {}),
+    },
+    cache: "no-store",
   });
 
-  const other = await prisma.user.findUnique({
-    where: { username },
-    select: { id: true, username: true, name: true, avatarUrl: true },
-  });
-  if (!other) {
-    return (
-      <main className="space-y-4">
-        <p>User not found.</p>
-        <Link href="/messages" className="ui-link">
-          Back
-        </Link>
-      </main>
-    );
-  }
+  if (res.status === 401) redirect("/auth");
+  if (res.status === 404) notFound();
+  if (!res.ok) notFound();
 
-  if (other.id === me.id) {
-    redirect("/messages");
-  }
+  const data = (await res.json()) as {
+    ok?: boolean;
+    me?: { id?: string; username?: string | null };
+    meUser?: ThreadMeUser;
+    other?: ThreadOtherUser;
+    messages?: ThreadMessage[];
+  };
 
-  // Prisma TS server can get out of sync with generated client types.
-  // Cast via unknown to avoid noisy editor errors while keeping runtime behavior identical.
-  const findManyArgs =
-    ({
-      where: {
-        OR: [
-          { senderId: me.id, recipientId: other.id },
-          { senderId: other.id, recipientId: me.id },
-        ],
-      },
-      orderBy: { createdAt: "asc" },
-      take: 200,
-      select: {
-        id: true,
-        senderId: true,
-        recipientId: true,
-        content: true,
-        attachmentUrl: true,
-        attachmentName: true,
-        attachmentMime: true,
-        createdAt: true,
-        readAt: true,
-      },
-    } as unknown as Parameters<typeof prisma.directMessage.findMany>[0]);
+  if (!data.ok || !data.me?.id || !data.other?.id) notFound();
 
-  const messages = (await prisma.directMessage.findMany(findManyArgs)) as unknown as MessageRow[];
+  const messages = Array.isArray(data.messages) ? data.messages : [];
 
   const lastReadIncoming = [...messages]
     .reverse()
-    .find((m) => m.senderId === other.id && m.recipientId === me.id && m.readAt);
-
+    .find((m) => m.senderId === data.other!.id && m.recipientId === data.me!.id && m.readAt);
   const hasUnreadIncoming = messages.some(
-    (m) => m.senderId === other.id && m.recipientId === me.id && !m.readAt,
+    (m) => m.senderId === data.other!.id && m.recipientId === data.me!.id && !m.readAt,
   );
-
-  // If I'm fully caught up (no unread incoming), open at the bottom (latest).
-  // Otherwise, open at the last read incoming message for context.
   const lastReadMessageId = hasUnreadIncoming ? (lastReadIncoming?.id ?? null) : null;
+
+  const meUser: ThreadMeUser = data.meUser ?? { username: data.me.username ?? "", name: null, avatarUrl: null };
+  const other = data.other;
 
   return (
     <main className="fixed left-1/2 top-0 bottom-0 flex w-full max-w-5xl -translate-x-1/2 flex-col gap-3 overflow-hidden px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-0 sm:top-16 sm:gap-4 sm:px-6 sm:py-4 lg:px-8">
@@ -115,7 +116,11 @@ export default async function MessageThreadPage({
           <IconArrowLeft className="h-6 w-6" />
         </Link>
 
-        <Link href={`/u/${other.username}`} className="flex min-w-0 flex-1 items-center gap-3" aria-label="Open profile">
+        <Link
+          href={`/u/${other.username}`}
+          className="flex min-w-0 flex-1 items-center gap-3"
+          aria-label="Open profile"
+        >
           {other.avatarUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -136,21 +141,11 @@ export default async function MessageThreadPage({
       </div>
 
       <MessageThreadClient
-        meId={me.id}
-        meUser={meBadge ?? { username: me.username, name: null, avatarUrl: null }}
+        meId={data.me.id}
+        meUser={meUser}
         other={other}
         lastReadMessageId={lastReadMessageId}
-        messages={messages.map((m) => ({
-          id: m.id,
-          senderId: m.senderId,
-          recipientId: m.recipientId,
-          content: m.content,
-          attachmentUrl: m.attachmentUrl ?? null,
-          attachmentName: m.attachmentName ?? null,
-          attachmentMime: m.attachmentMime ?? null,
-          createdAt: m.createdAt.toISOString(),
-          readAt: m.readAt ? m.readAt.toISOString() : null,
-        }))}
+        messages={messages}
       />
     </main>
   );
