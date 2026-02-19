@@ -1,8 +1,9 @@
 import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
 import { ghBrowseFetch } from "@/lib/gitHostingBrowseClient";
+import { createApiResponder } from "@/lib/observability/http";
+import { getSessionUser } from "@/lib/userDirectory";
 
 export const runtime = "nodejs";
 
@@ -47,17 +48,17 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ owner: string; name: string; path: string[] }> },
 ) {
+  const api = createApiResponder(req, "GET");
   const { owner, name, path } = await params;
   const [ref, ...rest] = path;
   const filePath = rest.join("/");
 
   if (!ref || !filePath) {
-    return new Response("not found", { status: 404 });
+    return api.response(new Response("not found", { status: 404 }));
   }
 
   const session = await getServerSession(authOptions);
-  const email = session?.user?.email ?? null;
-  const me = email ? await prisma.user.findUnique({ where: { email }, select: { id: true } }) : null;
+  const me = getSessionUser(session);
 
   const incomingUrl = new URL(req.url);
   const extraSearchParams: Record<string, string> = {};
@@ -82,9 +83,11 @@ export async function GET(
     },
   });
 
-  return new Response(resp.body, {
-    status: resp.status,
-    statusText: resp.statusText,
-    headers: filterResponseHeaders(resp.headers),
-  });
+  return api.response(
+    new Response(resp.body, {
+      status: resp.status,
+      statusText: resp.statusText,
+      headers: filterResponseHeaders(resp.headers),
+    }),
+  );
 }
