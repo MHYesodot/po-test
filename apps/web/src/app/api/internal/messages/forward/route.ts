@@ -2,10 +2,16 @@ import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
 import { createApiResponder } from "@/lib/observability/http";
-import { prisma } from "@/lib/prisma";
 import { publishRealtimeToUser } from "@/lib/realtimePublish";
 import { sendPushToUser } from "@/lib/push";
 import { getSessionUser } from "@/lib/userDirectory";
+import {
+  canForwardToSpace,
+  createManyDirectMessages,
+  findUserIdsByUsernames,
+  listSpaceMemberRecipientIds,
+  resolveSpaceForForward,
+} from "@/lib/internalMessagesQueries";
 
 export const runtime = "nodejs";
 
@@ -95,38 +101,22 @@ export async function POST(req: Request) {
 
     if (usernames.length > 0) {
       const unique = Array.from(new Set(usernames)).slice(0, 25);
-      const users = await prisma.user.findMany({
-        where: { username: { in: unique } },
-        select: { id: true },
-      });
-      for (const u of users) recipientIds.add(u.id);
+      const ids = await findUserIdsByUsernames({ usernames: unique });
+      for (const id of ids) recipientIds.add(id);
     }
 
     if (spaceSlug) {
-      const space = await prisma.space.findUnique({ where: { slug: spaceSlug }, select: { id: true, type: true } });
+      const space = await resolveSpaceForForward({ slug: spaceSlug });
       if (!space) return api.json({ ok: false }, 404);
 
       // Sharing to a group/page means: forward as DMs to members.
       // Permission: group members can share to their group; pages require follow OR membership.
-      const canShare = await (async () => {
-        const member = await prisma.spaceMember.findFirst({ where: { spaceId: space.id, userId: me.id }, select: { id: true } });
-        if (member) return true;
-        if (space.type === "PAGE") {
-          const follow = await prisma.spaceFollow.findFirst({ where: { spaceId: space.id, userId: me.id }, select: { id: true } });
-          return Boolean(follow);
-        }
-        return false;
-      })();
+      const canShare = await canForwardToSpace({ spaceId: space.id, spaceType: space.type, meId: me.id });
 
       if (!canShare) return api.json({ ok: false }, 403);
 
-      const members = await prisma.spaceMember.findMany({
-        where: { spaceId: space.id, userId: { not: me.id } },
-        select: { userId: true },
-        take: 50,
-      });
-
-      for (const m of members) recipientIds.add(m.userId);
+      const memberIds = await listSpaceMemberRecipientIds({ spaceId: space.id, meId: me.id });
+      for (const id of memberIds) recipientIds.add(id);
     }
 
     const ids = Array.from(recipientIds).filter((id) => id !== me.id).slice(0, 50);
@@ -134,16 +124,14 @@ export async function POST(req: Request) {
 
     const now = new Date();
 
-    await prisma.directMessage.createMany({
-      data: ids.map((id) => ({
-        senderId: me.id,
-        recipientId: id,
-        content: content || "",
-        attachmentUrl,
-        attachmentName: attachmentName || null,
-        attachmentMime,
-        createdAt: now,
-      })),
+    await createManyDirectMessages({
+      senderId: me.id,
+      recipientIds: ids,
+      content: content || "",
+      attachmentUrl,
+      attachmentName: attachmentName || null,
+      attachmentMime,
+      createdAt: now,
     });
 
     await Promise.all(ids.map((id) => publishRealtimeToUser(id, { type: "unread:update" })));

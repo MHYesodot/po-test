@@ -1,26 +1,14 @@
 import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
 import { publishRealtimeToUser } from "@/lib/realtimePublish";
 import { sendPushToUser } from "@/lib/push";
 import { saveUploadedFile } from "@/lib/uploads";
 import { createApiResponder } from "@/lib/observability/http";
 import { getSessionUser } from "@/lib/userDirectory";
+import { createDirectMessage, getRecipientById } from "@/lib/internalMessagesQueries";
 
 export const runtime = "nodejs";
-
-type CreatedDirectMessageRow = {
-  id: string;
-  senderId: string;
-  recipientId: string;
-  content: string;
-  attachmentUrl: string | null;
-  attachmentName: string | null;
-  attachmentMime: string | null;
-  createdAt: Date;
-  readAt: Date | null;
-};
 
 const MAX_MESSAGE_ATTACHMENT_BYTES = {
   image: 10 * 1024 * 1024,
@@ -69,10 +57,7 @@ export async function POST(req: Request) {
     if (!content && !attachmentFile) return api.json({ ok: false }, 400);
     if (recipientId === me.id) return api.json({ ok: false }, 400);
 
-    const recipient = await prisma.user.findUnique({
-      where: { id: recipientId },
-      select: { id: true, username: true },
-    });
+    const recipient = await getRecipientById({ recipientId });
     if (!recipient) return api.json({ ok: false }, 404);
 
     let attachmentUrl: string | null = null;
@@ -100,29 +85,14 @@ export async function POST(req: Request) {
       if (!attachmentUrl) return api.json({ ok: false }, 400);
     }
 
-    const createArgs = {
-      data: {
-        senderId: me.id,
-        recipientId,
-        content: content || "",
-        attachmentUrl,
-        attachmentName,
-        attachmentMime,
-      },
-      select: {
-        id: true,
-        senderId: true,
-        recipientId: true,
-        content: true,
-        attachmentUrl: true,
-        attachmentName: true,
-        attachmentMime: true,
-        createdAt: true,
-        readAt: true,
-      },
-    } as unknown as Parameters<typeof prisma.directMessage.create>[0];
-
-    const message = (await prisma.directMessage.create(createArgs)) as unknown as CreatedDirectMessageRow;
+    const message = await createDirectMessage({
+      senderId: me.id,
+      recipientId,
+      content: content || "",
+      attachmentUrl,
+      attachmentName,
+      attachmentMime,
+    });
 
     await publishRealtimeToUser(recipientId, { type: "unread:update" });
     await publishRealtimeToUser(recipientId, { type: "dm:new", fromUserId: me.id, toUserId: recipientId });

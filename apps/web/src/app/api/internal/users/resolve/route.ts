@@ -3,7 +3,8 @@ import { z } from "zod";
 
 import { authOptions } from "@/lib/auth";
 import { createApiResponder } from "@/lib/observability/http";
-import { prisma } from "@/lib/prisma";
+import { resolveUserByUsername } from "@/lib/typeaheadQueries";
+import { getSessionUser } from "@/lib/userDirectory";
 
 export const runtime = "nodejs";
 
@@ -15,8 +16,8 @@ export async function GET(req: Request) {
   const api = createApiResponder(req, "GET");
 
   const session = await getServerSession(authOptions);
-  const email = session?.user?.email;
-  if (!email) return api.json({ error: "unauthorized" }, 401);
+  const me = getSessionUser(session);
+  if (!me?.id) return api.json({ error: "unauthorized" }, 401);
 
   const url = new URL(req.url);
 
@@ -34,10 +35,7 @@ export async function GET(req: Request) {
     return api.json({ error: "invalid_request" }, 400);
   }
 
-  const user = await prisma.user.findUnique({
-    where: { username: handle },
-    select: { id: true, username: true },
-  });
+  const user = await resolveUserByUsername({ username: handle });
 
   if (!user) {
     return api.json({ error: "not_found" }, 404);

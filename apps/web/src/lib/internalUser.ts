@@ -1,13 +1,11 @@
 import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getSessionUser } from "@/lib/userDirectory";
 
 export async function getInternalUserIdFromSession(): Promise<string | null> {
   const session = await getServerSession(authOptions);
-  const email = session?.user?.email ?? null;
-  if (!email) return null;
-
-  const me = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+  const me = getSessionUser(session);
   return me?.id ?? null;
 }
+

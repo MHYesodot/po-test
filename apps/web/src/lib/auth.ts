@@ -69,6 +69,38 @@ async function ensureUserForOAuth(params: { email: string; name?: string | null;
   });
 }
 
+export async function signupLocalUser(args: {
+  email: string;
+  username: string;
+  password: string;
+  name: string | null;
+}): Promise<
+  | { ok: true; user: { id: string; email: string; username: string } }
+  | { ok: false; error: "exists" }
+> {
+  const email = args.email.trim().toLowerCase();
+  const username = args.username.trim();
+
+  const existing = await prisma.user.findFirst({
+    where: { OR: [{ email }, { username }] },
+    select: { id: true },
+  });
+  if (existing) return { ok: false, error: "exists" };
+
+  const passwordHash = await bcrypt.hash(args.password, 12);
+  const user = await prisma.user.create({
+    data: {
+      email,
+      username,
+      name: args.name,
+      passwordHash,
+    },
+    select: { id: true, email: true, username: true },
+  });
+
+  return { ok: true, user };
+}
+
 export const authOptions: NextAuthOptions = {
   session: { strategy: "jwt" },
   providers: [

@@ -4,6 +4,12 @@ export type TypeaheadUser = { username: string; name: string | null; avatarUrl: 
 export type TypeaheadTopic = { name: string; slug: string };
 export type TypeaheadSpace = { slug: string; name: string; type: "GROUP" | "PAGE"; avatarUrl: string | null };
 
+export async function resolveUserByUsername(args: { username: string }): Promise<{ id: string; username: string } | null> {
+  const handle = args.username.trim().replace(/^@+/, "");
+  if (!handle) return null;
+  return prisma.user.findUnique({ where: { username: handle }, select: { id: true, username: true } });
+}
+
 export async function searchUsers(args: { meId: string; q: string }): Promise<TypeaheadUser[]> {
   const q = args.q.trim();
   if (!q) return [];

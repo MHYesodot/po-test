@@ -1,23 +1,11 @@
 import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
 import { createApiResponder } from "@/lib/observability/http";
 import { getSessionUser } from "@/lib/userDirectory";
+import { getMeUser, listThreadMessages, resolveUserForThread } from "@/lib/internalMessagesQueries";
 
 export const runtime = "nodejs";
-
-type ThreadMessageRow = {
-  id: string;
-  senderId: string;
-  recipientId: string;
-  content: string;
-  attachmentUrl: string | null;
-  attachmentName: string | null;
-  attachmentMime: string | null;
-  createdAt: Date;
-  readAt: Date | null;
-};
 
 export async function GET(req: Request) {
   const api = createApiResponder(req, "GET");
@@ -33,19 +21,10 @@ export async function GET(req: Request) {
 
     if (!otherIdRaw && !usernameRaw) return api.json({ ok: false }, 400);
 
-    const other = await (async () => {
-      if (otherIdRaw) {
-        return prisma.user.findUnique({
-          where: { id: otherIdRaw },
-          select: { id: true, username: true, name: true, avatarUrl: true },
-        });
-      }
-
-      return prisma.user.findUnique({
-        where: { username: usernameRaw },
-        select: { id: true, username: true, name: true, avatarUrl: true },
-      });
-    })();
+    const other = await resolveUserForThread({
+      otherId: otherIdRaw || null,
+      username: usernameRaw || null,
+    });
 
     if (!other) return api.json({ ok: false }, 404);
     if (other.id === me.id) return api.json({ ok: false }, 400);
@@ -56,35 +35,9 @@ export async function GET(req: Request) {
       if (Number.isFinite(d.getTime())) after = d;
     }
 
-    const findManyArgs = {
-      where: {
-        OR: [
-          { senderId: me.id, recipientId: other.id },
-          { senderId: other.id, recipientId: me.id },
-        ],
-        ...(after ? { createdAt: { gt: after } } : {}),
-      },
-      orderBy: { createdAt: "asc" },
-      take: 50,
-      select: {
-        id: true,
-        senderId: true,
-        recipientId: true,
-        content: true,
-        attachmentUrl: true,
-        attachmentName: true,
-        attachmentMime: true,
-        createdAt: true,
-        readAt: true,
-      },
-    } as unknown as Parameters<typeof prisma.directMessage.findMany>[0];
+    const messages = await listThreadMessages({ meId: me.id, otherId: other.id, after });
 
-    const messages = (await prisma.directMessage.findMany(findManyArgs)) as unknown as ThreadMessageRow[];
-
-    const meUser = await prisma.user.findUnique({
-      where: { id: me.id },
-      select: { username: true, name: true, avatarUrl: true },
-    });
+    const meUser = await getMeUser({ meId: me.id });
 
     return api.json(
       {

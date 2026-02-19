@@ -1,10 +1,10 @@
 import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
 import { publishRealtimeToUser } from "@/lib/realtimePublish";
 import { createApiResponder } from "@/lib/observability/http";
 import { getSessionUser } from "@/lib/userDirectory";
+import { markMessageRead } from "@/lib/internalMessagesQueries";
 
 export const runtime = "nodejs";
 
@@ -26,10 +26,7 @@ export async function POST(req: Request) {
     const messageId = String((body as { messageId?: unknown })?.messageId ?? "").trim();
     if (!messageId) return api.json({ ok: false }, 400);
 
-    await prisma.directMessage.updateMany({
-      where: { id: messageId, recipientId: me.id, readAt: null },
-      data: { readAt: new Date() },
-    });
+    await markMessageRead({ meId: me.id, messageId });
 
     await publishRealtimeToUser(me.id, { type: "unread:update" });
 

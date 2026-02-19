@@ -2,19 +2,14 @@ import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
 import { createApiResponder } from "@/lib/observability/http";
-import { prisma } from "@/lib/prisma";
 import { createRealtimeToken } from "@/lib/realtimeToken";
+import { getSessionUser } from "@/lib/userDirectory";
 
 export async function GET(req: Request) {
   const api = createApiResponder(req, "GET");
   const session = await getServerSession(authOptions);
-  const email = session?.user?.email;
-  if (!email) {
-    return api.json({ error: "Unauthorized" }, 401);
-  }
-
-  const me = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-  if (!me) {
+  const me = getSessionUser(session);
+  if (!me?.id) {
     return api.json({ error: "Unauthorized" }, 401);
   }
 
