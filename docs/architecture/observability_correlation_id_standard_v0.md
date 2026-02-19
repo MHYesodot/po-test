@@ -31,6 +31,15 @@ Purpose: ensure every request/flow can be followed across layers (web â†’ APIs â
 - For internal calls, forward `x-correlation-id`.
 - Set `x-correlation-id` on responses so clients can report issues.
 
+### Web (Next.js) enforcement
+
+In the web app, API route handlers **must** use the API responder wrapper (`createApiResponder`) so:
+
+- `x-correlation-id` is consistently set on responses.
+- request completion logs and metrics-as-logs are emitted uniformly.
+
+This is enforced in CI via a static guard to prevent `NextResponse.*`/`NextResponse.json(...)` bypasses.
+
 ## 4) Transport: background jobs
 
 - Every job must have a `correlation_id`.

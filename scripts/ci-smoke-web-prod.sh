@@ -151,6 +151,8 @@ async function waitForOk(url) {
 }
 
 (async () => {
+  const expectedCorrelationId = 'smoke-web-prod-metrics';
+
   for (const p of endpoints) {
     const url = base + p;
     await waitForOk(url);
@@ -159,7 +161,7 @@ async function waitForOk(url) {
       redirect: 'manual',
       headers: {
         accept: '*/*',
-        'x-correlation-id': 'smoke-web-prod-metrics',
+        'x-correlation-id': expectedCorrelationId,
       },
     });
     console.log(`[smoke] ${p}: ${res.status} ${res.statusText}`);
@@ -171,6 +173,17 @@ async function waitForOk(url) {
 
     if (p === '/api/push/public-key' && ct && !ct.includes('application/json')) {
       throw new Error(`unexpected content-type for ${p}: ${ct}`);
+    }
+
+    // Correlation propagation must be observable by clients.
+    if (p.startsWith('/api/')) {
+      const got = res.headers.get('x-correlation-id');
+      if (!got) {
+        throw new Error(`missing x-correlation-id response header for ${p}`);
+      }
+      if (got !== expectedCorrelationId) {
+        throw new Error(`unexpected x-correlation-id for ${p}: got ${got}, expected ${expectedCorrelationId}`);
+      }
     }
   }
 
